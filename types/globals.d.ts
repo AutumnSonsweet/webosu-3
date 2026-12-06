@@ -36,4 +36,6 @@ interface Window {
   oszCache?: unknown;
   /** settingspanel.js */
   settingsPanel: { open(): Promise<void>; close(): void; isOpen(): boolean };
+  /** views.js: the views of index.html (absent on the other pages). */
+  webosuViews?: { current(): string | null; refresh(): void };
 }

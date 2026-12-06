@@ -54,6 +54,12 @@ jobs:
           check scripts/settings.js "function setOptionPanel"
           check scripts/settings.js "MOD_SETTING_KEYS"
           check scripts/modspanel.js "modsPanel"
+          check scripts/addbeatmaplist.js "function createBeatmapPager"
+          check scripts/addbeatmaplist.js "function renderBeatmapRows"
+          check scripts/addbeatmaplist.js "function closeDifficultyList"
+          check scripts/sayosearch.js "window.sayoSearch"
+          check scripts/views.js "window.webosuViews"
+          check scripts/fullscreen.js "fullscreenchange"
           check scripts/osu.js "export default"
           check scripts/playback.js "export default"
           exit $fail
