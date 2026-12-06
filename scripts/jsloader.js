@@ -46,7 +46,10 @@ function loadGameScripts() {
 		// NOTE: pixi is an ES module (scripts/lib/pixi.mjs) imported by
 		// the game modules themselves, not a classic script anymore.
 		loadScript("scripts/lib/mp3parse.min.js", checkdep);
-		loadScript("scripts/lib/localforage.min.js", checkdep);
+		// index.html loads localforage in its head (the cache and the
+		// favourites need it before the cards come)
+		if (window.localforage) checkdep();
+		else loadScript("scripts/lib/localforage.min.js", checkdep);
 		loadScript("scripts/lib/underscore.js", checkdep);
 		loadScript("scripts/lib/sound.js", checkdep);
 		function checkdep() {
@@ -57,71 +60,77 @@ function loadGameScripts() {
 				// scripts). It uses underscore and sound as it evaluates, so
 				// it comes after all of them.
 				loadScript("scripts/initgame.js", null, { type: "module" });
-				// the beatmap cache needs localforage (scripts/oszcache.js)
-				if (window.oszCache) window.oszCache.init();
-				// load Liked list
-				if (window.localforage) {
-					if (!window.liked_sid_set_callbacks) window.liked_sid_set_callbacks = [];
-					if (!window.video_sid_set_callbacks) window.video_sid_set_callbacks = [];
-					localforage.getItem("likedsidset", function(err, item) {
-	                    if (!err) {
-	                    	// Migrate legacy Set storage to plain Array (JSON-safe).
-	                    	// Old Set values serialized via localStorage fallback became {},
-	                    	// which wiped favourites. normalizeLikedList is defined in
-	                    	// addbeatmaplist.js when that script has loaded; fall back
-	                    	// to a local minimal normalization otherwise.
-	                    	var normalize = (typeof normalizeLikedList === "function")
-	                    		? normalizeLikedList
-	                    		: function (val) {
-	                    			if (!val) return [];
-	                    			if (typeof Set !== "undefined" && val instanceof Set) return Array.from(val);
-	                    			if (Array.isArray(val)) return val.filter(function (x) { return x || x === 0; });
-	                    			return [];
-	                    		};
-	                    	window.liked_sid_set = normalize(item);
-	                    	// persist migrated form so old corrupt values don't linger
-	                    	try {
-	                    		if (item && !(Array.isArray(item))) {
-	                    			localforage.setItem("likedsidset", window.liked_sid_set, function () {});
-	                    		}
-	                    	} catch (e) { /* ignore */ }
-	                    	var cbs = window.liked_sid_set_callbacks || [];
-	                    	for (let i=0; i<cbs.length; ++i) {
-	                    		try { cbs[i](); } catch (e) { console.error(e); }
-	                    	}
-	                    	window.liked_sid_set_callbacks = [];
-	                    }
-	                    else {
-	                    	console.error("failed loading liked list");
-	                    	window.liked_sid_set = [];
-	                    }
-                	});
-					// known-video registry (drives VIDEO badges independently
-					// of provider flags); same load/drain pattern as liked.
-					localforage.getItem("videosidset", function (err, item) {
-						if (!err) {
-							window.video_sid_set = (typeof normalizeSidList === "function")
-								? normalizeSidList(item)
-								: (Array.isArray(item) ? item : []);
-						} else {
-							console.error("failed loading video list");
-							window.video_sid_set = [];
-						}
-						var vcbs = window.video_sid_set_callbacks || [];
-						for (let i = 0; i < vcbs.length; ++i) {
-							try { vcbs[i](); } catch (e) { console.error(e); }
-						}
-						window.video_sid_set_callbacks = [];
-					});
-				}
+				loadUserLists();
 			}
 		}
 
 	}, 0);
 }
 
+// The beatmap cache index, the favourites and the maps known to have a
+// video: as soon as localforage is there, once.
+let userListsLoaded = false;
+function loadUserLists() {
+	if (userListsLoaded || !window.localforage) return;
+	userListsLoaded = true;
+	// the beatmap cache (scripts/oszcache.js)
+	if (window.oszCache) window.oszCache.init();
+	if (!window.liked_sid_set_callbacks) window.liked_sid_set_callbacks = [];
+	if (!window.video_sid_set_callbacks) window.video_sid_set_callbacks = [];
+	localforage.getItem("likedsidset", function (err, item) {
+		if (!err) {
+			// Migrate legacy Set storage to plain Array (JSON-safe).
+			// Old Set values serialized via localStorage fallback became {},
+			// which wiped favourites. normalizeLikedList is defined in
+			// addbeatmaplist.js when that script has loaded; fall back
+			// to a local minimal normalization otherwise.
+			var normalize = (typeof normalizeLikedList === "function")
+				? normalizeLikedList
+				: function (val) {
+					if (!val) return [];
+					if (typeof Set !== "undefined" && val instanceof Set) return Array.from(val);
+					if (Array.isArray(val)) return val.filter(function (x) { return x || x === 0; });
+					return [];
+				};
+			window.liked_sid_set = normalize(item);
+			// persist migrated form so old corrupt values don't linger
+			try {
+				if (item && !(Array.isArray(item))) {
+					localforage.setItem("likedsidset", window.liked_sid_set, function () {});
+				}
+			} catch (e) { /* ignore */ }
+		} else {
+			console.error("failed loading liked list");
+			window.liked_sid_set = [];
+		}
+		var cbs = window.liked_sid_set_callbacks || [];
+		window.liked_sid_set_callbacks = [];
+		for (let i = 0; i < cbs.length; ++i) {
+			try { cbs[i](); } catch (e) { console.error(e); }
+		}
+	});
+	// known-video registry (drives VIDEO badges independently
+	// of provider flags); same load/drain pattern as liked.
+	localforage.getItem("videosidset", function (err, item) {
+		if (!err) {
+			window.video_sid_set = (typeof normalizeSidList === "function")
+				? normalizeSidList(item)
+				: (Array.isArray(item) ? item : []);
+		} else {
+			console.error("failed loading video list");
+			window.video_sid_set = [];
+		}
+		var vcbs = window.video_sid_set_callbacks || [];
+		window.video_sid_set_callbacks = [];
+		for (let i = 0; i < vcbs.length; ++i) {
+			try { vcbs[i](); } catch (e) { console.error(e); }
+		}
+	});
+}
+
 // The beatmap list still calls this once it has loaded; by then it does nothing.
 window.beatmaplistLoadedCallback = loadGameScripts;
+loadUserLists();
 if (document.readyState === "loading")
 	document.addEventListener("DOMContentLoaded", loadGameScripts);
 else

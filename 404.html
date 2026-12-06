@@ -18,6 +18,7 @@
 
   <script src="scripts/settingspanel.js" defer></script>
   <script src="scripts/modspanel.js" defer></script>
+  <script src="scripts/fullscreen.js" defer></script>
 </head>
 
 <body>
@@ -25,27 +26,22 @@
       <nav class="topbar">
         <a href="index.html" class="brand">WebOsu 3.0!</a>
 
+        <!-- the views of this page (scripts/views.js); the old pages forward here -->
         <div class="topbar-links">
           <a href="index.html">Home</a>
-          <a href="latest.html">Latest</a>
-          <a href="popular.html">Popular</a>
-          <a href="genres.html">Genres</a>
-          <a href="favourites.html">Favourites</a>
-          <a href="history.html">History</a>
-          <a href="faq.html">FAQ</a>
-        </div>
-
-        <div class="nav-search topbar-search">
-          <form action="search.html">
-            <input type="text" name="q" placeholder="Beatmap name or Set ID" />
-            <input type="image" class="search-button" src="research.svg" />
-          </form>
+          <a href="index.html#latest">Latest</a>
+          <a href="index.html#popular">Popular</a>
+          <a href="index.html#search">Search</a>
+          <a href="index.html#favourites">Favourites</a>
+          <a href="index.html#cached">Cached</a>
+          <a href="index.html#history">History</a>
+          <a href="index.html#faq">FAQ</a>
         </div>
 
         <div class="topbar-actions">
           <button type="button" class="pseudo button mods-button">Mods<span class="mods-summary" translate="no" hidden></span></button>
           <a href="settings.html" class="pseudo button">Settings</a>
-          <a onclick="document.documentElement.requestFullscreen();" class="pseudo button">Fullscreen</a>
+          <button type="button" class="pseudo button fullscreen-button">Fullscreen</button>
         </div>
       </nav>
     </nav>

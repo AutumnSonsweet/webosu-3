@@ -1582,7 +1582,7 @@ progress.failed::-webkit-progress-value {
 
 .beatmaptitle {
   top: 8px;
-  right: 84px;
+  right: 92px; /* clear of the status, GRAVEYARD the longest */
   font-size: 15px;
   font-weight: 600;
   line-height: 20px;
@@ -1612,7 +1612,7 @@ progress.failed::-webkit-progress-value {
   position: absolute;
   top: 9px;
   right: 9px;
-  max-width: 72px;
+  max-width: 84px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -2628,14 +2628,33 @@ div[hidden=""] {
 }
 
 
+/* under its card, or over it when only that has room (addbeatmaplist.js
+   adds .up); scrolls when a set has many difficulties */
 .difficulty-box {
   width: auto;
   min-width: 360px;
   height: auto;
   position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
   z-index: 2;
-  animation: 0.4s unfold ease;
+  max-height: min(60vh, 480px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 7px 1px 0; /* room for the items' shadows */
+  scrollbar-width: thin;
+  animation: 0.25s unfold ease;
   transform-origin: top left;
+}
+
+.difficulty-box.up {
+  top: auto;
+  bottom: calc(100% + 6px);
+  transform-origin: bottom left;
+}
+
+.difficulty-box > .difficulty-item:last-child {
+  margin-bottom: 4px;
 }
 
 @keyframes unfold {
@@ -3674,5 +3693,285 @@ button.ov-desc:hover,
   .mod-name {
     max-width: 100%;
     font-size: 11.5px;
+  }
+}
+
+/* ---- index.html's views (scripts/views.js) ---- */
+.view[hidden] {
+  display: none !important;
+}
+
+/* the links take the room the search box had; the buttons stay right */
+.topbar-links {
+  flex: 1 1 auto;
+}
+
+/* where a card is still on its way: keeps the order, takes no room */
+.beatmap-list > .card-slot {
+  display: none;
+}
+
+/* a search card waiting for its difficulties to be checked */
+.beatmapbox.checking {
+  opacity: 0.45;
+}
+
+.view-head {
+  align-items: center;
+  margin: 2px 0 4px;
+}
+
+.view-head .view-sub {
+  font-size: 13px;
+  color: #9a9aa6;
+}
+
+.view-note {
+  margin: 0 0 12px;
+  font-size: 13px;
+  color: #9a9aa6;
+}
+
+/* ---- the Search view ---- */
+.view-search .search-bar {
+  max-width: none;
+  flex-wrap: wrap;
+  align-items: center;
+  margin: 2px 0 0;
+}
+
+.view-search .search-q {
+  flex: 1 1 260px;
+  min-width: 0;
+  height: 36px;
+  margin: 0;
+  padding: 0 12px;
+  border: 1px solid var(--field-line);
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.04);
+  box-shadow: none;
+  color: #fff;
+  font-size: 14px;
+  outline: none;
+}
+
+.view-search .search-q:focus {
+  border-color: var(--accent);
+  background: rgba(255, 255, 255, 0.07);
+}
+
+.view-search .search-q::placeholder {
+  color: rgba(255, 255, 255, 0.45);
+}
+
+.search-sort {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 0 auto;
+  padding: 0;
+  font-size: 13px;
+  color: #b9b9c4;
+  white-space: nowrap;
+}
+
+.search-sort select {
+  width: auto;
+  height: 36px;
+  margin: 0;
+  padding: 0 28px 0 10px;
+  border: 1px solid var(--field-line);
+  border-radius: 3px;
+  background: transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23aaa' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 10px center / 10px 6px;
+  color: #e6e6ea;
+  font-size: 13px;
+  cursor: pointer;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.search-sort select:hover {
+  border-color: rgba(255, 255, 255, 0.36);
+}
+
+.search-sort select:focus {
+  border-color: var(--accent);
+  outline: none;
+}
+
+.search-sort select option {
+  background: #1d1d23;
+  color: #eee;
+}
+
+.view-search .search-filters {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 8px 14px;
+  align-items: start;
+  margin: 10px 0 14px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.025);
+}
+
+.filter-row {
+  display: contents;
+}
+
+.filter-name {
+  font-size: 13px;
+  line-height: 24px;
+  color: #b9b9c4;
+  white-space: nowrap;
+}
+
+.filter-row .chips {
+  margin: 0;
+  gap: 5px;
+}
+
+.filter-row .chips .chip {
+  padding: 0 9px;
+  line-height: 22px;
+}
+
+.filter-ranges {
+  grid-column: 2;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  padding-top: 2px;
+}
+
+.filter-ranges .range {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin: 0;
+  padding: 0;
+  font-size: 13px;
+  color: #b9b9c4;
+  white-space: nowrap;
+}
+
+.filter-ranges .range-name {
+  margin-right: 2px;
+}
+
+.filter-ranges .range-dash {
+  color: #6a6a74;
+}
+
+.filter-ranges input[type="number"] {
+  width: 58px;
+  height: 26px;
+  margin: 0;
+  padding: 0 6px;
+  border: 1px solid var(--field-line);
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.04);
+  box-shadow: none;
+  color: #fff;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  outline: none;
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+
+.filter-ranges input[type="number"]::-webkit-inner-spin-button,
+.filter-ranges input[type="number"]::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+.filter-ranges input[type="number"]:focus {
+  border-color: var(--accent);
+}
+
+.filter-ranges input[type="number"]::placeholder {
+  color: rgba(255, 255, 255, 0.3);
+}
+
+.filter-reset {
+  grid-column: 2;
+  justify-self: start;
+  font-size: 13px;
+  color: #ff8cc4;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.filter-reset:hover,
+.filter-reset:focus-visible {
+  color: #fff;
+}
+
+.search-note {
+  margin: -4px 0 12px;
+  font-size: 13px;
+  color: #9a9aa6;
+}
+
+.search-note[hidden] {
+  display: none;
+}
+
+/* phones: the filters fold away under a button (scripts/views.js) */
+.filters-toggle {
+  display: none;
+}
+
+@media (max-width: 560px) {
+  .view-search .filters-toggle {
+    display: flex;
+    align-items: center;
+    height: 36px;
+    margin: 0;
+    padding: 0 12px;
+    border: 1px solid var(--field-line);
+    border-radius: 3px;
+    background: transparent;
+    box-shadow: none;
+    color: #e6e6ea;
+    font-size: 13px;
+  }
+
+  .view-search .filters-toggle[aria-expanded="true"] {
+    border-color: var(--accent);
+  }
+
+  .view-search .filter-count {
+    margin-left: 4px;
+    color: var(--accent);
+    font-weight: 600;
+  }
+
+  .view-search.filters-folded .search-filters {
+    display: none;
+  }
+
+  .view-search.filters-folded .search-bar {
+    margin-bottom: 12px;
+  }
+
+  .view-search .search-filters {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+
+  .filter-row .chips {
+    margin-bottom: 6px;
+  }
+
+  .filter-ranges,
+  .filter-reset {
+    grid-column: 1;
+  }
+
+  .search-sort {
+    margin-left: 0;
   }
 }

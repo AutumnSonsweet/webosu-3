@@ -214,38 +214,43 @@ function createStarRow(star) {
     }
     return row;
 }
-// creates a difficulty selection menu
-function createDifficultyList(boxclicked, event) {
-    // check if a list of this kind is already there
-    if (window.currentDifficultyList) {
-        window.removeEventListener("click", window.currentDifficultyList.clicklistener);
-        const owner = window.currentDifficultyList.parentElement;
-        owner.removeChild(window.currentDifficultyList);
+// Closes the open difficulty list, if any; returns the card it was on.
+function closeDifficultyList() {
+    const list = window.currentDifficultyList;
+    if (!list) return null;
+    window.currentDifficultyList = null;
+    window.removeEventListener("click", list.clicklistener, false);
+    if (list.keylistener) document.removeEventListener("keydown", list.keylistener, true);
+    const owner = list.parentElement;
+    if (owner) {
+        owner.removeChild(list);
         if (owner.classList) owner.classList.remove("open");
-        window.currentDifficultyList = null;
     }
-    // window.showingDifficultyList = true;
-    event.stopPropagation();
-    // calculate list position on page
+    return owner;
+}
+// The difficulties of a card, in a list that opens under it (over it when
+// only that has room), so the card stays in sight. One list at a time: a
+// click outside, Esc or a second click on the card closes it. Returns false
+// when the click closed the card's list.
+function createDifficultyList(boxclicked, event) {
+    if (event && event.stopPropagation) event.stopPropagation();
+    if (closeDifficultyList() === boxclicked) return false;
     let rect = boxclicked.getBoundingClientRect();
-    let x = event.clientX - rect.left;
-    let y = event.clientY - rect.top;
     // create list
     let difficultyBox = document.createElement("div");
     window.currentDifficultyList = difficultyBox;
     difficultyBox.className = "difficulty-box";
-    difficultyBox.style.left = x + "px";
-    difficultyBox.style.top = y + "px";
     boxclicked.appendChild(difficultyBox);
-    // close list if clicked outside
-    var closeDifficultyList = function () {
-        boxclicked.removeChild(difficultyBox);
-        boxclicked.classList.remove("open");
-        window.currentDifficultyList = null;
-        window.removeEventListener('click', closeDifficultyList, false);
+    var closeOutside = function () { closeDifficultyList(); };
+    window.addEventListener("click", closeOutside, false);
+    difficultyBox.clicklistener = closeOutside;
+    var closeOnEsc = function (e) {
+        if (e.key !== "Escape" || window.currentDifficultyList !== difficultyBox) return;
+        e.stopPropagation();
+        closeDifficultyList();
     };
-    window.addEventListener("click", closeDifficultyList, false);
-    difficultyBox.clicklistener = closeDifficultyList;
+    document.addEventListener("keydown", closeOnEsc, true);
+    difficultyBox.keylistener = closeOnEsc;
     // fill list
     for (let i = 0; i < boxclicked.data.length; ++i) {
         // add a row
@@ -253,6 +258,7 @@ function createDifficultyList(boxclicked, event) {
         difficultyItem.className = "difficulty-item";
         difficultyBox.appendChild(difficultyItem);
         difficultyItem.data = boxclicked.data[i];
+        difficultyItem.box = boxclicked;
         // add ring icon representing star
         let ringbase = document.createElement("div");
         let ring = document.createElement("div");
@@ -289,7 +295,7 @@ function createDifficultyList(boxclicked, event) {
             if (!window.scriptReady || !window.soundReady || !window.skinReady) {
                 return;
             }
-            var box = this.parentElement.parentElement;
+            var box = this.box;
             var bid = this.data.bid;
             var version = this.data.version;
             // lazy: fetch full .osz only when a difficulty is picked
@@ -304,6 +310,7 @@ function createDifficultyList(boxclicked, event) {
                 });
                 return;
             }
+            closeDifficultyList();
             launchGame(box.oszblob, bid, version);
         };
         difficultyItem.onclick = function (e) {
@@ -320,13 +327,26 @@ function createDifficultyList(boxclicked, event) {
     difficultyBox.onclick = function (e) {
         e.stopPropagation();
     }
-    // over the cards after it, and on screen: a card near the right edge
-    // opens it leftwards
+    // over the cards after it (style/main.css: .beatmapbox.open), on screen
+    // sideways: a card near the right edge opens it leftwards
     boxclicked.classList.add("open");
     try {
-        const room = document.documentElement.clientWidth - 8 - rect.left - difficultyBox.offsetWidth;
-        if (x > room) difficultyBox.style.left = Math.max(8 - rect.left, room) + "px";
+        const vw = document.documentElement.clientWidth;
+        const vh = window.innerHeight || document.documentElement.clientHeight;
+        const nav = document.getElementById("main-nav");
+        const top = nav ? Math.max(0, nav.getBoundingClientRect().bottom) : 0;
+        const below = vh - rect.bottom, above = rect.top - top;
+        if (difficultyBox.offsetHeight + 12 > below && above > below) difficultyBox.classList.add("up");
+        const room = vw - 8 - rect.left - difficultyBox.offsetWidth;
+        if (room < 0) difficultyBox.style.left = Math.max(8 - rect.left, room) + "px";
     } catch (e) { /* ignore */ }
+    return true;
+}
+// A card's click: its difficulties and its preview (not again when the
+// click closes the list).
+function onBeatmapBoxClick(box, e) {
+    if (createDifficultyList(box, e) === false) return;
+    try { startpreview(box); } catch (err) { console.error(err); }
 }
 
 
@@ -535,6 +555,10 @@ var NSaddBeatmapList = {
         box.data = data;
         NSaddBeatmapList.addStarRings(box, data);
         NSaddBeatmapList.addLength(box, data);
+        // the Search view checks the ranges against them (scripts/views.js)
+        if (typeof box.onDetails === "function") {
+            try { box.onDetails(data); } catch (e) { console.error(e); }
+        }
     },
 
     // async
@@ -636,12 +660,22 @@ async function addBeatmapList(listurl, list, filter, maxsize, isCancelled, listO
         rows = rows.slice(0, maxsize);
     }
 
-    // add widget to webpage as soon as list is fetched.
+    const count = await renderBeatmapRows(rows, list);
+    return { count: count, end: end };
+}
+
+// Cards for list rows (SayoBot-shaped), shown at once, then their details
+// (difficulties, length) five at a time, after which a click opens the
+// difficulty list. decorate(box, row) runs on each new card first.
+// Resolves the number of cards added.
+async function renderBeatmapRows(rows, list, decorate) {
     // One malformed entry must not kill the whole page (per-box guard).
     const items = [];
     for (let i = 0; i < rows.length; ++i) {
         try {
-            items.push({ data: rows[i], box: NSaddBeatmapList.addpreviewbox(rows[i], list) });
+            const box = NSaddBeatmapList.addpreviewbox(rows[i], list);
+            if (decorate) decorate(box, rows[i]);
+            items.push({ data: rows[i], box: box });
         } catch (e) {
             console.error("Skipping malformed beatmap entry:", e);
         }
@@ -665,10 +699,7 @@ async function addBeatmapList(listurl, list, filter, maxsize, isCancelled, listO
             // IIFE avoids the classic loop-closure bug.
             // Click = preview audio only. Full .osz downloads on difficulty pick.
             b.onclick = (function (bb) {
-                return function (e) {
-                    createDifficultyList(bb, e);
-                    try { startpreview(bb); } catch (err) { console.error(err); }
-                };
+                return function (e) { onBeatmapBoxClick(bb, e); };
             })(b);
         }
     }
@@ -681,7 +712,7 @@ async function addBeatmapList(listurl, list, filter, maxsize, isCancelled, listO
         window.beatmaplistLoadedCallback = null;
         // to make sure it's called only once
     }
-    return { count: items.length, end: end };
+    return items.length;
 }
 
 // Convenience: build the provider URL for a list kind and fetch it.
@@ -723,14 +754,18 @@ function statusFilter(code) {
 // { kind, limit, fetchSize, genre, lang } for provider normalization,
 // plus an optional `filter` predicate forwarded to addBeatmapList
 // (a plain url string is also accepted for back-compat: opts={offset}).
-// Returns { loadMore, reset } where loadMore resolves { count, end }.
-function createBeatmapPager(listEl, moreBtn, buildRequest, pageSize) {
+// Returns { loadMore, reset, dispose } where loadMore resolves { count, end }.
+// loadPage(isCancelled), when given, replaces the URL request: it adds the
+// next page's cards itself and resolves { count, end } ({count: -1} on a
+// network error); only its `end` ends the list.
+function createBeatmapPager(listEl, moreBtn, buildRequest, pageSize, loadPage) {
     pageSize = pageSize || 20;
     if (!listEl) listEl = document.getElementById("beatmap-list");
     let offset = 0;
     let loading = false;
     let ended = false;
     let epoch = 0;
+    let observer = null;
     function paintBtn() {
         if (!moreBtn) return;
         if (ended) {
@@ -756,6 +791,17 @@ function createBeatmapPager(listEl, moreBtn, buildRequest, pageSize) {
         setError(false);
         paintBtn();
         const my = epoch;
+        if (loadPage) {
+            let pr;
+            try { pr = await loadPage(function () { return my !== epoch; }); }
+            catch (e) { console.error(e); pr = { count: -1, end: false }; }
+            if (my !== epoch) return { count: 0, end: false };
+            loading = false;
+            if (!pr || pr.count < 0) { setError(true); paintBtn(); return { count: -1, end: false }; }
+            if (pr.end) ended = true;
+            paintBtn();
+            return { count: pr.count, end: ended };
+        }
         let req = buildRequest(offset);
         if (typeof req === "string") req = { url: req, opts: {} };
         req.opts = req.opts || {};
@@ -815,17 +861,24 @@ function createBeatmapPager(listEl, moreBtn, buildRequest, pageSize) {
         // or a click, so a filter that matches little cannot run through
         // the whole list; after an error it waits for Retry.
         if (typeof IntersectionObserver !== "undefined") {
-            new IntersectionObserver(function (records) {
+            observer = new IntersectionObserver(function (records) {
                 for (let i = 0; i < records.length; ++i) {
                     if (!records[i].isIntersecting) continue;
                     if (moreBtn.dataset && moreBtn.dataset.error === "1") continue;
                     loadMore();
                 }
-            }, { rootMargin: "0px 0px 320px 0px" }).observe(moreBtn);
+            }, { rootMargin: "0px 0px 320px 0px" });
+            observer.observe(moreBtn);
         }
     }
     paintBtn();
-    return { loadMore: loadMore, reset: reset };
+    // the view is gone: no more pages, no answers still on their way
+    function dispose() {
+        epoch++;
+        if (observer) observer.disconnect();
+        observer = null;
+    }
+    return { loadMore: loadMore, reset: reset, dispose: dispose };
 }
 
 function addBeatmapSid(sid, list) {
@@ -851,11 +904,8 @@ function addBeatmapSid(sid, list) {
             const box = NSaddBeatmapList.addpreviewbox(res.data, list);
             box.sid = res.data.sid;
             NSaddBeatmapList.requestMoreInfo(box);
-            box.onclick = function (e) {
-                // Click = preview audio only. Full .osz downloads on difficulty pick.
-                createDifficultyList(box, e);
-                try { startpreview(box); } catch (err) { console.error(err); }
-            };
+            // Click = preview audio only. Full .osz downloads on difficulty pick.
+            box.onclick = function (e) { onBeatmapBoxClick(box, e); };
             if (window.beatmaplistLoadedCallback) {
                 window.beatmaplistLoadedCallback();
                 window.beatmaplistLoadedCallback = null;

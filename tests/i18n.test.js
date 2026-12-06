@@ -178,9 +178,10 @@ test("i18n: literal UI strings in the scripts are translated", () => {
     ["3 favourited map(s) could not be loaded (deleted or network error).", "有 3 张收藏的谱面无法加载（已删除或网络错误）。"],
     ["4 Dec 14:05", "12月4日 14:05"],
     ["Skip intro »", "跳过前奏 »"],
-    ["LOVED", "社区喜爱"],
   ];
   for (const [en, zh] of cases) H.eq(i18n.translateTo("zh", en), zh, en);
+  // the beatmap statuses stay osu!'s words
+  for (const s of ["RANKED", "LOVED", "Qualified", "Graveyard", "Pending"]) H.eq(i18n.translateTo("zh", s), null, s);
   // English mode and untranslatable text pass through
   H.eq(i18n.translateTo("en", "Retry"), null, "English is the source");
   H.eq(i18n.translateTo("zh", "123456"), null, "numbers untouched");
@@ -221,7 +222,7 @@ test("i18n: pages, inserted nodes and attributes swap; user content is skipped; 
   H.eq(nav.childNodes[1].getAttribute("placeholder"), "谱面名称或谱面集 ID", "placeholder");
   H.eq(text(box.childNodes[0]), "Retry", "song title left alone");
   H.eq(text(box.childNodes[1]), "谱师：Home", "mapper line, name kept");
-  H.eq(text(box.childNodes[2]), "上架", "status badge");
+  H.eq(text(box.childNodes[2]), "RANKED", "status badge, osu!'s word");
   H.eq(btn.value, "恢复默认设置", "button label");
   H.eq(text(sel), "English", "translate=no subtree untouched");
   H.eq(text(footer), "可能是谱面来源（默认 SayoBot）出了问题。可以在设置的「谱面」中换一个来源，或稍后再试。", "inline fragments");
@@ -249,4 +250,33 @@ test("i18n: pages, inserted nodes and attributes swap; user content is skipped; 
   i18n.setLanguage("zh");
   H.eq(text(nav.childNodes[0]), "首页", "re-translated");
   H.eq(i18n.t("Quit"), "退出", "t() for script use");
+});
+
+test("i18n: the views of index.html and the search filters are translated", () => {
+  const { i18n } = boot({ lang: "en-US" });
+  const views = fs.readFileSync(path.join(global.ROOT, "scripts/views.js"), "utf8");
+  const search = fs.readFileSync(path.join(global.ROOT, "scripts/sayosearch.js"), "utf8");
+  const found = new Set();
+  const grab = (src, re) => { for (const m of src.matchAll(re)) for (const g of m.slice(1)) if (g && /[A-Za-z]/.test(g)) found.add(g); };
+  grab(views, /make\([^,()]+,\s*"[^"]*",\s*"([^"]+)"\)/g);                 // make(tag, cls, "text")
+  grab(views, /emptyState\("([^"]+)"(?:,\s*"([^"]*)")?/g);                 // emptyState("title", "text")
+  grab(views, /\btext: "([^"]+)"/g);                                       // links in empty states
+  grab(views, /\btitle: "([^"]+)"/g);                                      // view titles
+  grab(views, /section\("([^"]+)"/g);                                      // home sections
+  grab(views, />([A-Za-z][^<>"]*?)</g);                                     // text in the HTML strings
+  grab(views, /placeholder="([^"]+)"/g);
+  // the statuses keep osu!'s words (translate="no"); AR, OD... are KEEP
+  const statuses = search.slice(search.indexOf("var STATUSES"), search.indexOf("var GENRES"));
+  grab(search.replace(statuses, ""), /label: "([^"]+)"/g);
+  const missing = [...found].filter((s) => !KEEP.has(s) && !["AR", "OD", "CS", "HP", "BPM", "WebOsu 3.0!", "–"].includes(s) &&
+    i18n.translateTo("zh", s) === null);
+  H.assert(found.size > 60, "strings found: " + found.size);
+  H.assert(!missing.length, "untranslated:\n  " + missing.join("\n  "));
+  // made at run time
+  for (const s of ["3 beatmaps, 120 MB", "1 beatmap, 4.2 MB", "Last played first, up to 256 MB kept (Settings, Beatmaps).",
+    "Sorted among the 3000 newest matches. A keyword or filters narrow it down.",
+    "The beatmap cache is off. Turn it on in Settings, under Beatmaps."]) {
+    H.assert(i18n.translateTo("zh", s) !== null, "untranslated: " + s);
+  }
+  H.eq(i18n.translateTo("zh", "Cached Beatmaps - WebOsu 3.0!"), "已缓存的谱面 - WebOsu 3.0!", "tab title");
 });

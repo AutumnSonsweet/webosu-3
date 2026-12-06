@@ -46,5 +46,5 @@ test("keygate: every page that can start a map loads it first in <head>", () => 
     const first = head.match(/<script\b[^>]*>/);
     H.assert(first && first[0].includes('src="scripts/keygate.js"'), page + ": keygate.js is the first script in <head>");
   }
-  H.assert(checked >= 6, "found the game pages (" + checked + ")");
+  H.assert(checked >= 1, "found the game pages (" + checked + ")"); // index.html, whose views hold the lists
 });

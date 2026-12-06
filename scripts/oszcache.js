@@ -14,6 +14,7 @@
 //                     of the least recently played maps to stay under the
 //                     size limit; false when it does not fit or the cache
 //                     is off
+//   entries()         [{sid, size, time, video}], last played first
 //   remove(sid), clear(), usage() -> {count, bytes}, limitBytes(),
 //   enforceLimit()    after the limit setting changes
 //   onChange(fn)      fn(sid) after a map is kept or dropped, fn(null)
@@ -193,6 +194,14 @@
         limitBytes: limitBytes,
         enforceLimit: enforceLimit,
         isReady: function () { return !!index; },
+        // [{sid, size, time, video}], the most recently played first
+        entries: function () {
+            if (!index) return [];
+            return Object.keys(index).map(function (sid) {
+                var e = index[sid];
+                return { sid: sid, size: e.size || 0, time: e.time || 0, video: !!e.video };
+            }).sort(function (a, b) { return b.time - a.time; });
+        },
         onChange: function (fn) { listeners.push(fn); },
     };
     // pages that load localforage before this script
