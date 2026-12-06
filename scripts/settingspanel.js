@@ -134,9 +134,10 @@
     try { if (lastFocus instanceof HTMLElement) lastFocus.focus({ preventScroll: true }); } catch (e) { /* ignore */ }
     lastFocus = null;
     // The lists on this page came from the mirror chosen before.
-    if (window.gamesettings && window.gamesettings.apiBrowsing !== browseAtOpen &&
-        document.querySelector(".beatmap-list")) {
-      window.location.reload();
+    if (window.gamesettings && window.gamesettings.apiBrowsing !== browseAtOpen) {
+      // index.html builds its views again; another page reloads
+      if (window.webosuViews) window.webosuViews.refresh();
+      else if (document.querySelector(".beatmap-list")) window.location.reload();
     }
   }
 

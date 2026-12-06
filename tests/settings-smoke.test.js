@@ -165,10 +165,13 @@ test("settings: provider selects built from registry, change persists", () => {
   H.assert(browseVals.includes("sayobot") && browseVals.includes("mino"), "browse options: " + browseVals);
   H.assert(!browseVals.includes("nerinyan"), "nerinyan not browsable");
   H.assert(dlVals.includes("nerinyan"), "nerinyan downloadable: " + dlVals);
+  dl.value = "nerinyan";
+  dl.onchange();
+  H.eq(gamesettings.apiDownload, "nerinyan", "selection saved");
+  H.eq(JSON.parse(window.localStorage.getItem("osugamesettings")).apiDownload, "nerinyan", "persisted");
   dl.value = "mino";
   dl.onchange();
-  H.eq(gamesettings.apiDownload, "mino", "selection saved");
-  H.eq(JSON.parse(window.localStorage.getItem("osugamesettings")).apiDownload, "mino", "persisted");
+  H.eq("apiDownload" in JSON.parse(window.localStorage.getItem("osugamesettings")), false, "back to the default: no longer saved");
 });
 
 test("settings: range chips show values, restore works", () => {
@@ -251,6 +254,42 @@ test("settings: saved settings from before native resolution became the default"
   const chosen = sanitizeSettings(migrateSettings({ renderScale: "auto", settingsVersion: 2 }));
   H.eq(chosen.renderScale, "auto", "an Auto chosen since is kept");
   H.eq(sanitizeSettings(migrateSettings({ renderScale: "0.5" })).renderScale, "0.5", "other choices are kept");
+});
+
+test("settings: dim, cursor size and hardware cursor saved at their old defaults get the new ones", () => {
+  // what the site saved before (every key, the defaults of 5 December
+  // included): dim 60, cursor 1.0, hardware cursor off, resolution auto
+  const v1 = sanitizeSettings(migrateSettings({ dim: 60, cursorsize: 1, showhwmouse: false, renderScale: "auto", blur: 0, mastervolume: 60, K2name: "C" }));
+  H.eq([v1.dim, v1.cursorsize, v1.showhwmouse, v1.renderScale].join(), "80,0.6,true,1", "the old defaults move to the new ones");
+  H.eq([v1.mastervolume, v1.K2name].join(), "60,C", "other values are kept");
+  const v2 = sanitizeSettings(migrateSettings({ dim: 60, cursorsize: 1, showhwmouse: false, settingsVersion: 2 }));
+  H.eq([v2.dim, v2.cursorsize, v2.showhwmouse].join(), "80,0.6,true", "from version 2 too");
+  const own = sanitizeSettings(migrateSettings({ dim: 45, cursorsize: 1.4, settingsVersion: 2 }));
+  H.eq([own.dim, own.cursorsize].join(), "45,1.4", "values chosen by hand are kept");
+  const v3 = sanitizeSettings(migrateSettings({ dim: 60, cursorsize: 1, showhwmouse: false, settingsVersion: 3 }));
+  H.eq([v3.dim, v3.cursorsize, v3.showhwmouse].join(), "60,1,false", "chosen after the change: kept");
+});
+
+test("settings: only values that differ from the defaults are saved", () => {
+  setOptionPanel();
+  document.getElementById("restoredefault-btn").onclick();
+  gamesettings.dim = 30;
+  saveToLocal();
+  const saved = JSON.parse(window.localStorage.getItem("osugamesettings"));
+  H.eq(Object.keys(saved).sort().join(), "dim,settingsVersion", "the changed value and the version");
+  // a default that changes later reaches everyone who left it alone
+  const before = defaultsettings.blur;
+  defaultsettings.blur = 7;
+  try {
+    loadFromLocal();
+    H.eq(gamesettings.blur, 7, "unsaved: the current default");
+    H.eq(gamesettings.dim, 30, "saved: kept");
+  } finally {
+    defaultsettings.blur = before;
+    gamesettings.dim = defaultsettings.dim;
+    gamesettings.blur = before;
+    saveToLocal();
+  }
 });
 
 test("settings: the statistics list is checked, toggled and reaches the game", () => {

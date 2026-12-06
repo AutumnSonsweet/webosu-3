@@ -17,17 +17,19 @@
   <link rel="icon" href="favicon.png" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<script src="scripts/config.js"></script>
+  <script src="scripts/config.js"></script>
   <script src="scripts/perfreport.js"></script>
   <script src="scripts/launchgame.js"></script>
   <script src="scripts/downloader.js"></script>
+  <!-- before oszcache.js: the cache index, and so the Cached marks, load with the page -->
+  <script src="scripts/lib/localforage.min.js"></script>
   <script src="scripts/oszcache.js"></script>
   <script src="scripts/addbeatmaplist.js"></script>
   <script src="scripts/settings.js"></script>
   <script src="scripts/jsloader.js"></script>
-  <script src="scripts/lib/localforage.min.js"></script>
   <script src="scripts/settingspanel.js" defer></script>
   <script src="scripts/modspanel.js" defer></script>
+  <script src="scripts/fullscreen.js" defer></script>
 </head>
 
 <body>
@@ -52,27 +54,22 @@
     <nav class="topbar">
       <a href="index.html" class="brand">WebOsu 3.0!</a>
 
+      <!-- the views of this page (scripts/views.js); the old pages forward here -->
       <div class="topbar-links">
         <a aria-current="page" href="index.html">Home</a>
-        <a href="latest.html">Latest</a>
-        <a href="popular.html">Popular</a>
-        <a href="genres.html">Genres</a>
-        <a href="favourites.html">Favourites</a>
-        <a href="history.html">History</a>
-        <a href="faq.html">FAQ</a>
-      </div>
-
-      <div class="nav-search topbar-search">
-        <form action="search.html">
-          <input type="text" name="q" placeholder="Beatmap name or Set ID" />
-          <input type="image" class="search-button" src="research.svg" />
-        </form>
+        <a href="index.html#latest">Latest</a>
+        <a href="index.html#popular">Popular</a>
+        <a href="index.html#search">Search</a>
+        <a href="index.html#favourites">Favourites</a>
+        <a href="index.html#cached">Cached</a>
+        <a href="index.html#history">History</a>
+        <a href="index.html#faq">FAQ</a>
       </div>
 
       <div class="topbar-actions">
         <button type="button" class="pseudo button mods-button">Mods<span class="mods-summary" translate="no" hidden></span></button>
         <a href="settings.html" class="pseudo button">Settings</a>
-        <a onclick="document.documentElement.requestFullscreen();" class="pseudo button">Fullscreen</a>
+        <button type="button" class="pseudo button fullscreen-button">Fullscreen</button>
       </div>
     </nav>
   </nav>
@@ -82,47 +79,7 @@
     </div>
     <div class="main-content column">
 
-      <div class="index-area">
-        <div class="section-head">
-          <h2>Random Beatmaps</h2>
-          <a onclick="genRandomList()" class="more" style="cursor:pointer;">Shuffle ⟳</a>
-        </div>
-        <hr />
-        <div class="beatmap-list" id="beatmap-list-random">
-          <!-- to be filled in script -->
-        </div>
-      </div>
-      <div class="index-area">
-        <div class="section-head">
-          <h2>Latest Beatmaps</h2>
-          <a href="latest.html" class="more">View more →</a>
-        </div>
-        <hr />
-        <div class="beatmap-list" id="beatmap-list-new">
-          <!-- to be filled in script -->
-        </div>
-      </div>
-      <div class="index-area">
-        <div class="section-head">
-          <h2>Popular Beatmaps</h2>
-          <a href="popular.html" class="more">View more →</a>
-        </div>
-        <hr />
-        <div class="beatmap-list" id="beatmap-list-hot">
-          <!-- to be filled in script -->
-        </div>
-      </div>
-
-      <div class="index-area">
-        <div class="section-head">
-          <h2>Favourited Beatmaps</h2>
-          <a href="favourites.html" class="more">View more →</a>
-        </div>
-        <hr />
-        <div class="beatmap-list" id="beatmap-list-liked">
-          <!-- to be filled in script -->
-        </div>
-      </div>
+      <div id="views"></div>
       <footer id="footer"></footer>
       <script>
         fetch("footer.html", { cache: "no-cache" })
@@ -151,86 +108,63 @@
       </div>
     </div>
   </div>
-  
 
-  <script>
-    // recently played (section exists only on some pages; guard the lookup
-    // so a missing element can't throw inside the async callback)
-    if (window.localforage) {
-      let listhistory = document.getElementById("beatmap-list-history");
-      if (listhistory) {
-        localforage.getItem("playhistory1000", function (err, item) {
-          if (err) {
-            listhistory.innerText = "Could not fetch play history.";
-            return;
-          }
-          if (item && item.length) {
-            item = item.slice().reverse();
-            let sid = [];
-            for (let i = 0; i < item.length; ++i) {
-              if (item[i].sid)
-                sid.push(item[i].sid);
-            }
-            sid = [...new Set(sid)]; // uniq
-            for (let i = 0; i < 4 && i < sid.length; ++i)
-              addBeatmapSid(sid[i], listhistory)
-          }
-          else {
-            listhistory.innerText = "Play any beatmap to add them here.";
-          }
-        })
-      }
-    }
-    // Cards per section: two rows of four, the most a row holds; on
-    // narrower screens style/main.css shows two full rows of what fits.
-    var HOME_CARDS = 8;
-    // new
-    function stdOnly(t) { return (t.modes & 1) != 0; }
-    addBeatmapKind("latest", document.getElementById("beatmap-list-new"),
-      { limit: 30, filter: stdOnly, maxsize: HOME_CARDS });
-    // random
-    function genRandomList() {
-      // clear list
-      let list = document.getElementById("beatmap-list-random");
+  <template id="faq-template">
+    <div class="faq">
+      <div class="faqentry">
+        <h2>How do I play Osu?</h2>
+        The default keys are the left and right mouse buttons and the Z and X
+        keys, which can be modified in the settings. The circles that appear
+        on the game screen are called strike circles. When the circle outside
+        the strike circle shrinks and falls just on the strike circle, click
+        on the strike circle. Some circles have a slider that you need to hold
+        down and follow as it moves. When a large disk appears on the screen,
+        press and hold a button and quickly rotate your mouse around the
+        center of the circle.
+      </div>
+      <div class="faqentry">
+        <h2>The cursor movement seems to be delayed?</h2>
+        Check that Hardware cursor is on in Settings, under Display. It is on
+        by default and has the lowest latency, because the system draws the
+        cursor rather than the game. If the cursor flickers or does not show,
+        turn it off and the game draws it instead.
+      </div>
+      <div class="faqentry">
+        <h2>The game is stuck, what should I do?</h2>
+        It may be that the browser itself consumes a large amount of
+        resources, causing the lag, or it may be that some strange mechanism
+        causes the browser to reduce the frequency of event sending. It is
+        recommended to avoid excessive CPU usage, close anti-virus
+        software/computer manager like Avast, try closing other tabs of the
+        browser and restart the browser. Please make sure you are using a
+        mainstream modern browser (such as Chrome, Firefox, or MS Edge). If
+        it's still stuck,
+        <a href="https://github.com/AutumnSonsweet/webosu-3/issues/new">please file an issue on our github page</a>.
+      </div>
+      <div class="faqentry">
+        <h2>Why is nothing displayed on the web page?</h2>
+        The beatmap source (<a href="https://osu.sayobot.cn">SayoBot</a> by default) may be having
+        problems. Choose another source in Settings, under Beatmaps, or try again later.
+      </div>
+      <div class="faqentry">
+        <h2>Can I upload beatmaps locally?</h2>
+        You can not upload beatmaps here. We get all of our beatmaps from the osu database, upload your own beatmap to
+        osu for it to (eventually) show up here.
+      </div>
+      <div class="faqentry">
+        <h2>What should I do if the audio and/or video are out of sync?</h2>
+        <a href="https://github.com/AutumnSonsweet/webosu-3/issues/new">Please file an issue on our github page</a>
+      </div>
 
-      // fill list
-      let randstart = Math.floor(Math.random() * 20000);
-      addBeatmapKind("random", list,
-        { limit: 20, offset: randstart, maxsize: HOME_CARDS, filter: function (t) { while (list.firstChild) list.removeChild(list.firstChild); return (t.modes & 1) != 0; } });
-    }
-    genRandomList();
-    // hot
-    addBeatmapKind("popular", document.getElementById("beatmap-list-hot"),
-      { limit: HOME_CARDS });
-    // liked
-    if (window.localforage) {
-      window.localforage.getItem("likedsidset", function (err, val) {
-        if (err) {
-          document.getElementById("beatmap-list-liked").innerText = "Could not get liked beatmaps.";
-          return;
-        }
-        var liked;
-        if (typeof Set !== "undefined" && val instanceof Set) liked = Array.from(val);
-        else if (Array.isArray(val)) liked = val.slice();
-        else if (val && typeof normalizeLikedList === "function") liked = normalizeLikedList(val);
-        else liked = [];
-        liked = liked.filter(function (x) { return x || x === 0; });
-        if (liked.length) {
-          let listlike = document.getElementById("beatmap-list-liked");
-          // newest first
-          liked = liked.reverse();
-          for (let i = 0; i < liked.length && i < HOME_CARDS; ++i)
-            addBeatmapSid(liked[i], listlike);
-        }
-        else {
-          document.getElementById("beatmap-list-liked").innerText = "Heart any beatmap to add them here.";
-        }
-      });
-    }
-    else {
-      document.getElementById("beatmap-list-liked").innerText = "Favourites need local storage support.";
-    }
-  </script>
+      <div class="faqentry">
+        <h2>I have other problems not shown here.</h2>
+        <a href="https://github.com/AutumnSonsweet/webosu-3/issues/new">file an issue on our github page</a>
+      </div>
+    </div>
+  </template>
+
+  <script src="scripts/sayosearch.js"></script>
+  <script src="scripts/views.js"></script>
 </body>
 
 </html>

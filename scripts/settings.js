@@ -43,7 +43,7 @@ function parseHudStats(v) {
 // difficulty adjust (same bounds as scripts/mods.js); -1 = off
 var SPEED_MIN = 0.5, SPEED_MAX = 2;
 // Settings saved before this version get the defaults that changed since.
-var SETTINGS_VERSION = 2;
+var SETTINGS_VERSION = 3;
 var ADJUST_MAX = { adjustCS: 10, adjustAR: 11, adjustOD: 11, adjustHP: 10 };
 function sanitizeSettings(s) {
   const numericKeys = ["dim", "blur", "cursorsize", "sensitivity", "adjustSpeed",
@@ -105,13 +105,23 @@ function sanitizeSettings(s) {
   out.autopilot = inputMode === "autopilot";
   return out;
 }
-// Every key used to be saved, defaults included, so a changed default only
-// reaches saved settings through this: render resolution became native in
-// version 2 (it was "auto").
+// Up to version 2 every key was saved, defaults included, so a default
+// that changed never reached anyone who had opened the game before. The
+// defaults that changed since are moved over here when the saved value is
+// still the old default: render resolution became native in version 2 (it
+// was "auto"); background dim 80%, cursor size 0.6 and the hardware cursor
+// on in version 3 (they were 60%, 1.0 and off). From version 3 only the
+// values that differ from the
+// defaults are saved (saveToLocal), so later defaults apply by themselves.
 function migrateSettings(s) {
   if (!s || typeof s !== "object") return s;
   const version = Number(s.settingsVersion) || 1;
   if (version < 2 && s.renderScale === "auto") s.renderScale = "1";
+  if (version < 3) {
+    if (Number(s.dim) === 60) s.dim = 80;
+    if (Number(s.cursorsize) === 1) s.cursorsize = 0.6;
+    if (s.showhwmouse === false) s.showhwmouse = true;
+  }
   s.settingsVersion = SETTINGS_VERSION;
   return s;
 }
@@ -120,17 +130,25 @@ function loadFromLocal() {
   if (str) {
     try {
       let s = JSON.parse(str);
-      if (s) Object.assign(gamesettings, sanitizeSettings(migrateSettings(s)));
+      if (s) {
+        // what is not saved is the default (saveToLocal leaves defaults out)
+        for (const k of Object.keys(defaultsettings)) gamesettings[k] = defaultsettings[k];
+        Object.assign(gamesettings, sanitizeSettings(migrateSettings(s)));
+      }
     } catch (e) { console.error("bad saved settings, using defaults", e); }
   }
 }
 
-// Only the settings themselves: gamesettings also carries the panel's
-// helpers (refresh, loadToGame, restoreCallbacks), which used to be saved
-// as an array of nulls.
+// The settings that differ from the defaults, and the version. Only the
+// settings themselves: gamesettings also carries the panel's helpers
+// (refresh, loadToGame, restoreCallbacks).
 function saveToLocal() {
   const out = {};
-  for (const k of Object.keys(defaultsettings)) out[k] = window.gamesettings[k];
+  for (const k of Object.keys(defaultsettings)) {
+    const v = window.gamesettings[k], d = defaultsettings[k];
+    if (k === "settingsVersion" || String(v) !== String(d)) out[k] = v;
+  }
+  out.settingsVersion = SETTINGS_VERSION;
   storageSet("osugamesettings", JSON.stringify(out));
 }
 
@@ -790,22 +808,24 @@ function formatBytes(n) {
 
 window.addEventListener("DOMContentLoaded", setOptionPanel);
 
-// press any key to search (only on pages with a search box; never steal
-// focus or throw on pages without inputs)
+// press any key to search (only where a search box is in view; never steal
+// focus from another field)
 window.onkeydown = function (e) {
   if (!e || e.ctrlKey || e.altKey || e.metaKey) return;
   // not while the in-page settings or the Mods screen covers the search box
   var root = document.documentElement;
   if (root && root.classList && (root.classList.contains("settings-open") || root.classList.contains("mods-open"))) return;
-  if (e.key.length == 1 && e.key != " ") {
+  if (e.key && e.key.length == 1 && e.key != " ") {
     var ae = document.activeElement;
     if (ae && (ae.tagName === "INPUT" || ae.tagName === "TEXTAREA" || ae.tagName === "SELECT" || ae.isContentEditable)) return;
-    let inputs = document.getElementsByTagName("input");
-    if (!inputs || !inputs.length) return;
-    let textinput = inputs[0];
-    if (document.activeElement === textinput) return;
-    // only text-like inputs can receive the keystroke
-    if (textinput.type && textinput.type !== "text" && textinput.type !== "search") return;
-    textinput.focus();
+    // the first text box shown (index.html keeps the views it hides, the
+    // Search view's box among them)
+    var inputs = document.querySelectorAll('input[type="search"], input[type="text"]');
+    for (var i = 0; i < inputs.length; ++i) {
+      var box = inputs[i];
+      if (box.disabled || box.readOnly || !box.getClientRects().length) continue;
+      box.focus();
+      return;
+    }
   }
 };

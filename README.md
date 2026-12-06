@@ -12,6 +12,8 @@ WebOsu 3 continues [WebOsu-2](https://github.com/WebOsu-2/webosu-2.github.io), w
 
 - **Interface in English or Simplified Chinese.** It follows the browser language by default; you can change it under Settings > Display.
 - **A redesigned interface.** A slim top bar; beatmap cards four to a row on a laptop screen (each home page section fills two rows), with the status, difficulties, length and badges on the card and the download progress along its bottom edge; sliders and checkboxes in osu!stable's style.
+- **One page for the whole site.** Home, Latest, Popular, Search, Favourites, Cached, History and FAQ switch in place: the game, skin and hitsounds load once, and each list keeps its cards and scroll position. Cached lists the maps kept in the browser.
+- **Advanced search** through SayoBot: search in the title, artist, mapper, difficulty name, tags or source; filter by status, genre and language, and by ranges of stars, AR, OD, CS, HP, length and BPM; sort by newest, most played, most favourited, hardest or easiest. Most played and most favourited are sorted among the newest 3000 or so matches. The search is kept in the address, so it can be bookmarked.
 - **Downloaded beatmaps are kept in the browser** (up to 256 MB by default, Settings > Beatmaps), so a map opens again without downloading, and its card says Cached. When the space runs out, the maps played longest ago make room.
 - **Settings without leaving the page.** The Settings link opens them over the page you are on; close them (or press Esc) and you are back where you were in the beatmap list. The sections are listed at the side, with a search box.
 - **Input**

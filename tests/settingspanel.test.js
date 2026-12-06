@@ -190,7 +190,7 @@ const CURRENT = / aria-current="page"/g;
 
 test("settingspanel: every page carries the same navbar inline", () => {
   const pages = navPages();
-  H.assert(pages.length >= 10, "navbar pages found: " + pages.length);
+  H.assert(pages.length >= 3, "navbar pages found: " + pages.length); // index, settings, 404
   const ref = navOf(read("index.html")).replace(CURRENT, "");
   H.assert(ref && ref.includes('href="settings.html"'), "index navbar has the Settings link");
   for (const p of pages) {
