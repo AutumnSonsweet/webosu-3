@@ -13,10 +13,12 @@
 //   slider is followed while a finger is in its follow circle, and a
 //   spinner turns with the finger turning most (playback.js reads the
 //   fingers through game.touchPoints, playerActions.js).
-// - The cursor with the trail stays with one finger until it lifts, then
-//   goes to the newest finger still down (osu!droid's main cursor, which
-//   Flashlight follows). Every other finger draws a cursor too
-//   (touchmarks.js). It decides nothing about hits.
+// - Every finger draws a cursor and a trail of its own (touchmarks.js);
+//   the game's single cursor is not drawn. Its place (game.mouseX/Y)
+//   stays with one finger until it lifts, then goes to the newest finger
+//   still down (osu!droid's main cursor), for what follows one cursor:
+//   Flashlight, Relax. It decides nothing about hits, sliders or
+//   spinners.
 // - Each press takes a button, for the key counter: the first free, M1
 //   then M2; with both held by fingers, the one held longest. Every press
 //   hits.

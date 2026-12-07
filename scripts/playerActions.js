@@ -337,6 +337,10 @@ import { HitButtons, KEY, MOUSE, TOUCH } from './hitbuttons.js';
       if (!(e.buttons & 2)) buttons.release("M2", MOUSE);
     };
     var mousemoveCallback = function (e) {
+      // a real mouse (not one a touch made up): the game's cursor again
+      if (playback.touchCursors && !(e.sourceCapabilities && e.sourceCapabilities.firesTouchEvents) && !handheld) {
+        playback.touchCursors = false;
+      }
       dropUnheldButtons(e);
       if (playback.autopilot) return;
       var x = e.clientX, y = e.clientY;
@@ -401,33 +405,63 @@ import { HitButtons, KEY, MOUSE, TOUCH } from './hitbuttons.js';
       movehistory.unshift({ x: g.mouseX, y: g.mouseY, t: new Date().getTime() });
       if (movehistory.length > 10) movehistory.pop();
     };
-    // Feedback under the fingers (touchmarks.js): a cursor under each
-    // finger, popping where each press is judged.
+    // A cursor and a trail under every finger (touchmarks.js), as
+    // osu!droid: while fingers play, the game's cursor and its trail are
+    // hidden (launchgame.js reads playback.touchCursors), so no finger's
+    // cursor is the main one. On a phone or tablet from the start; on a
+    // touch screen with a mouse, from the first touch until the mouse moves.
     var markLayer = null, marks = null;
-    if ("ontouchstart" in window) {
+    var touchDevice = "ontouchstart" in window;
+    var handheld = false;
+    try { handheld = touchDevice && window.matchMedia("(hover: none) and (pointer: coarse)").matches; } catch (e) { /* no */ }
+    playback.touchCursors = handheld && !playback.autoplay && !playback.autopilot;
+    var makeMarks = function () {
+      var g = playback.game;
       markLayer = new PIXI.Container();
       markLayer.eventMode = 'none';
+      var dotLayer = new PIXI.Container(); // under the cursors
+      var cursorLayer = new PIXI.Container();
+      markLayer.addChild(dotLayer, cursorLayer);
+      var dropSprite = function (s) {
+        if (s.parent) s.parent.removeChild(s);
+        s.destroy();
+      };
+      // the game's trail, as it is drawn for this play (launchgame.js)
+      var trail = null;
+      if (g.trailTex && g.cursorTrail !== false) {
+        var st = g.skinTrail;
+        trail = {
+          look: st ? (st.long ? "long" : "short") : "glow",
+          width: g.trailTex.width,
+          make: function () {
+            var s = new PIXI.Sprite(g.trailTex);
+            s.anchor.set(0.5);
+            if (!st || st.long) s.blendMode = 'add';
+            dotLayer.addChild(s);
+            return s;
+          },
+          drop: dropSprite,
+        };
+      }
       marks = new TouchMarks(function () {
-        var g = playback.game;
         var tex = (g.cursor && g.cursor.texture) ||
           (window.SkinStable && window.SkinStable.textures["cursor.png"]) || (window.Skin && window.Skin["cursor.png"]);
         var s = new PIXI.Sprite(tex || PIXI.Texture.WHITE);
         s.anchor.set(0.5);
-        markLayer.addChild(s);
+        cursorLayer.addChild(s);
         return s;
-      }, function (s) {
-        if (s.parent) s.parent.removeChild(s);
-        s.destroy();
-      });
-    }
-    // each frame (launchgame.js): the marks, and the cursor's pop
+      }, dropSprite, trail);
+    };
+    // each frame (launchgame.js): every finger's cursor and trail
     playback.paintTouches = function (now) {
-      if (!marks) return;
+      if (!touchDevice) return;
       var stage = playback.game.stage;
-      if (stage && markLayer.parent !== stage) stage.addChild(markLayer);
-      var d = touchInput.driver();
-      marks.paint(touchInput.contacts.values(), d && touchInput.env.aims ? d.id : null, now,
-        0.3 * (playback.game.cursorSize || 0.6));
+      if (!stage) return;
+      if (!marks) makeMarks();
+      // added once, over the playfield and the HUD (the game keeps its
+      // cursor and trail layer over it; hidden while fingers play)
+      if (markLayer.parent !== stage) stage.addChild(markLayer);
+      marks.paint(touchInput.contacts.values(), now, 0.3 * (playback.game.cursorSize || 0.6));
     };
     playback.touchKick = function (now) { return marks ? marks.cursorScale(now) : 1; };
     var toField = function (p) {
@@ -441,21 +475,16 @@ import { HitButtons, KEY, MOUSE, TOUCH } from './hitbuttons.js';
           countPress(b === "M1" ? 2 : 3);
           buttons.press(b, TOUCH);
         }
-        var d = touchInput.driver();
-        var by;
         if (touchInput.env.aims) {
-          var places = at.map(toField);
-          var cursorAt = -1;
-          for (var i = 0; i < at.length; ++i) if (d && at[i].id === d.id) cursorAt = i;
-          var k = judgeAt(e, places, cursorAt);
-          by = at[k >= 0 ? k : 0].id;
+          // at every finger alike: no movement prediction for any (-1)
+          var k = judgeAt(e, at.map(toField), -1);
+          // the cursor of the finger where it was judged pops
+          if (marks) marks.kick(performance.now(), at[k >= 0 ? k : 0].id);
         } else {
-          // Autopilot: at the cursor
+          // Autopilot: at the game's cursor
           checkClickdown(e);
-          by = d ? d.id : null;
+          if (marks) marks.kick(performance.now(), null);
         }
-        // the cursor of the finger where it was judged pops
-        if (marks) marks.kick(performance.now(), d && by === d.id ? null : by);
       },
       // the mouse may hold it too: then it stays down
       release: function (b) { buttons.release(b, TOUCH); },
@@ -502,7 +531,10 @@ import { HitButtons, KEY, MOUSE, TOUCH } from './hitbuttons.js';
     };
     var touchstartCallback = function (e) {
       if (!playing()) return; // the pause menu and results take the taps
-      if (touchInput.start(gameTouches(e.changedTouches), e)) e.preventDefault();
+      if (touchInput.start(gameTouches(e.changedTouches), e)) {
+        e.preventDefault();
+        if (touchInput.env.aims) playback.touchCursors = true;
+      }
     };
     var touchmoveCallback = function (e) {
       if (!playing()) return;

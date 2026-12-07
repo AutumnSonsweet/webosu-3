@@ -65,11 +65,14 @@ function clearGameStage(stage) {
 // the tap that opens it, where the browser can, and sideways where it can
 // lock the orientation (Android, in fullscreen); elsewhere (iPhone) a note
 // asks to turn the phone, and the map waits, paused, while it is upright.
-// In that fullscreen, Android's Back belongs to the browser, which leaves
-// fullscreen (the page cannot keep it): the map pauses, and a tap on the
-// pause menu (Quit aside) or on the note goes back to fullscreen. Back
-// again keeps it paused there. Each try is kept for the performance
-// report (Settings, Display).
+// In that fullscreen, Android's Back (the key or the edge swipe) belongs to
+// the browser, which leaves fullscreen (the page cannot keep it): the map
+// pauses, and a tap on the pause menu (Quit aside) or on the note goes
+// back to fullscreen. Back again keeps it paused there. Installed as an
+// app (manifest.webmanifest), WebOsu is fullscreen without the browser's
+// fullscreen: a map only turns sideways, and Back pauses and continues as
+// anywhere else. Each try is kept for the performance report (Settings,
+// Display).
 // Back, on any device, pauses the map instead of leaving the page: the map
 // has its own history entry, and going back from it pauses, or continues
 // from the pause menu (as Esc), or leaves the results. It is put back each
@@ -169,16 +172,31 @@ function goSideways() {
   };
   if (!canGoSideways()) { last.fullscreen = last.lock = "not in this browser"; return; }
   handheld.sideways = true;
-  const lock = function () {
+  // refused: called if the screen may not be turned
+  const lock = function (refused) {
     if (!canLockSideways()) { last.lock = "not in this browser"; return; }
     last.lock = "asked";
     screen.orientation.lock("landscape").then(function () {
       handheld.locked = true;
       last.lock = "ok";
-    }, function (e) { last.lock = "refused (" + errorText(e) + ")"; });
+    }, function (e) {
+      last.lock = "refused (" + errorText(e) + ")";
+      if (refused) refused();
+    });
   };
   if (fullscreenNow()) { last.fullscreen = "already"; lock(); return; }
+  if (appWindow()) {
+    // installed, fullscreen already, and Back is the page's: sideways
+    // only; where the app may not turn, the browser's fullscreen after all
+    last.fullscreen = "app window";
+    lock(function () { if (fullscreenApi() && !fullscreenNow()) browserFullscreen(last, lock); });
+    return;
+  }
   if (!fullscreenApi()) { last.fullscreen = "not in this browser"; lock(); return; }
+  browserFullscreen(last, lock);
+}
+// the browser's fullscreen, then sideways
+function browserFullscreen(last, lock) {
   last.fullscreen = "asked";
   enterFullscreen().then(function () {
     handheld.fullscreen = true;
@@ -194,10 +212,21 @@ function goSideways() {
     }
   });
 }
+// Installed and opened as an app (the manifest asks for fullscreen; iOS
+// gives standalone): no browser around it, and Back goes to the page. The
+// browser's own fullscreen matches display-mode: fullscreen too: not that.
+function appWindow() {
+  try {
+    if (fullscreenNow()) return false;
+    return window.matchMedia("(display-mode: fullscreen)").matches ||
+      window.matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+  } catch (e) { return false; }
+}
 // the performance report's line
 function sidewaysReport() {
   const l = handheld.last;
   return "handheld " + (isHandheld() ? "yes" : "no") +
+    ", app window " + (appWindow() ? "yes" : "no") +
     ", fullscreen API " + (fullscreenApi() || "none") +
     ", orientation lock " + (canLockSideways() ? "yes" : "no") +
     ", now " + (fullscreenNow() ? "fullscreen" : "not fullscreen") +
@@ -246,7 +275,7 @@ window.addEventListener("popstate", function () {
     if (!window.game.paused) pb.pause();
     // out of the fullscreen it wants (Back left it): stays paused until a
     // tap, which can go back to it
-    else if (handheld.sideways && !fullscreenNow() && canGoSideways()) { /* stay */ }
+    else if (handheld.sideways && !fullscreenNow() && !appWindow() && canGoSideways()) { /* stay */ }
     else {
       const cont = document.getElementById("pausebtn-continue");
       if (cont && cont.onclick) cont.click();
@@ -494,12 +523,19 @@ async function launchOSU(osu, beatmapid, version, opts) {
 
   // remember where the page is scrolled to (the window scrolls; <body> did)
   let scrollTop = Math.max(window.scrollY || 0, document.body.scrollTop || 0);
-  // block right-click menu in game (removed again on quit)
+  // block the browser's own gestures in game (removed again on quit): the
+  // right-click or long-press menu, selecting, a double tap, Safari's
+  // pinch (gesture*). CSS (body.gaming) keeps scrolling, pull-to-refresh
+  // and zooming off wherever a finger lands.
+  const GESTURES = ["contextmenu", "selectstart", "dblclick", "gesturestart", "gesturechange", "gestureend"];
   let contextmenuHandler = function (e) {
+    const t = e.target && e.target.nodeType === 1 ? e.target : e.target && e.target.parentElement;
+    // a text box (settings opened from the pause menu) keeps its own
+    if (t && t.closest && t.closest("input, textarea, [contenteditable]")) return;
     e.preventDefault();
     return false;
   };
-  document.addEventListener("contextmenu", contextmenuHandler);
+  GESTURES.forEach(function (type) { document.addEventListener(type, contextmenuHandler, { passive: false }); });
   document.body.classList.add("gaming");
   clearGameStage(game.stage);
 
@@ -530,6 +566,7 @@ async function launchOSU(osu, beatmapid, version, opts) {
   // set when the cursor jumps without moving (its first position in a
   // play): the next frame draws no trail across the jump
   game.trailSnap = false;
+  game.trailHidden = false; // while fingers draw their own (touch play)
   game.cursorPulse = 0;
   // The trail's dots sit in one layer kept just under the cursor, above
   // the playfield and the HUD, as in osu!.
@@ -684,7 +721,7 @@ async function launchOSU(osu, beatmapid, version, opts) {
       }
     } catch (e) { /* ignore */ }
     try {
-      if (contextmenuHandler) document.removeEventListener("contextmenu", contextmenuHandler);
+      if (contextmenuHandler) GESTURES.forEach(function (type) { document.removeEventListener(type, contextmenuHandler, { passive: false }); });
     } catch (e) { /* ignore */ }
     // this shouldn't be called before playback is cleaned up
     // restore webpage state
@@ -757,8 +794,12 @@ async function launchOSU(osu, beatmapid, version, opts) {
     if (game.scene) {
       game.scene.render(timestamp);
     }
-    if (game.cursor && lockedCursorOnly) {
-      const show = !!(playback.mouseLock && playback.mouseLock.locked);
+    // touch play draws a cursor and a trail under every finger instead,
+    // none of them the main one (playerActions.js, touchmarks.js)
+    const byFingers = !!playback.touchCursors;
+    if (game.cursor) {
+      const show = byFingers ? false
+        : lockedCursorOnly ? !!(playback.mouseLock && playback.mouseLock.locked) : true;
       if (game.cursor.visible !== show) game.cursor.visible = show;
     }
     if (game.cursor) {
@@ -791,7 +832,19 @@ async function launchOSU(osu, beatmapid, version, opts) {
         game.stage.addChildAt(game.trailLayer, game.stage.children.length - below);
       }
     }
-    if (game.trail && game.trail.length && game.trailTex) {
+    if (byFingers && game.trail && !game.trailHidden) {
+      // the fingers have their own: let the cursor's go, and draw no line
+      // from where it was when it comes back
+      for (const p of game.trail) {
+        p.active = false;
+        p.alpha = 0;
+        p.x = p.y = -1e4;
+      }
+      game.trailHidden = true;
+      game.trailSnap = true;
+    }
+    if (!byFingers) game.trailHidden = false;
+    if (!byFingers && game.trail && game.trail.length && game.trailTex) {
       // Trail follows the mapped mouse even with a hardware cursor
       const tx = (game.mouseX / 512) * gfx.width + gfx.xoffset;
       const ty = (game.mouseY / 384) * gfx.height + gfx.yoffset;
