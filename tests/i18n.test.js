@@ -265,17 +265,19 @@ test("i18n: the views of index.html and the search filters are translated", () =
   grab(views, /section\("([^"]+)"/g);                                      // home sections
   grab(views, />([A-Za-z][^<>"]*?)</g);                                     // text in the HTML strings
   grab(views, /placeholder="([^"]+)"/g);
-  // the statuses keep osu!'s words (translate="no"); AR, OD... are KEEP
+  // the statuses keep osu!'s words (translate="no"); AR, OD... are KEEP,
+  // and so are pp and FC (History)
   const statuses = search.slice(search.indexOf("var STATUSES"), search.indexOf("var GENRES"));
   grab(search.replace(statuses, ""), /label: "([^"]+)"/g);
-  const missing = [...found].filter((s) => !KEEP.has(s) && !["AR", "OD", "CS", "HP", "BPM", "WebOsu 3.0!", "–"].includes(s) &&
+  const missing = [...found].filter((s) => !KEEP.has(s) && !["AR", "OD", "CS", "HP", "BPM", "pp", "FC", "WebOsu 3.0!", "–"].includes(s) &&
     i18n.translateTo("zh", s) === null);
   H.assert(found.size > 60, "strings found: " + found.size);
   H.assert(!missing.length, "untranslated:\n  " + missing.join("\n  "));
   // made at run time
   for (const s of ["3 beatmaps, 120 MB", "1 beatmap, 4.2 MB", "Last played first, up to 256 MB kept (Settings, Beatmaps).",
     "Sorted among the 3000 newest matches. A keyword or filters narrow it down.",
-    "The beatmap cache is off. Turn it on in Settings, under Beatmaps."]) {
+    "The beatmap cache is off. Turn it on in Settings, under Beatmaps.",
+    "3 selected, 45 MB", "None selected", "Confirm delete", "12 plays", "1 play", "mapped by Someone"]) {
     H.assert(i18n.translateTo("zh", s) !== null, "untranslated: " + s);
   }
   H.eq(i18n.translateTo("zh", "Cached Beatmaps - WebOsu 3.0!"), "已缓存的谱面 - WebOsu 3.0!", "tab title");

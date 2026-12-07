@@ -215,6 +215,8 @@ function createStarRow(star) {
     return row;
 }
 // Closes the open difficulty list, if any; returns the card it was on.
+// The list folds away (style/main.css: .difficulty-box.closing) and goes
+// when that ends; at once when the system asks for less motion.
 function closeDifficultyList() {
     const list = window.currentDifficultyList;
     if (!list) return null;
@@ -222,10 +224,24 @@ function closeDifficultyList() {
     window.removeEventListener("click", list.clicklistener, false);
     if (list.keylistener) document.removeEventListener("keydown", list.keylistener, true);
     const owner = list.parentElement;
-    if (owner) {
-        owner.removeChild(list);
-        if (owner.classList) owner.classList.remove("open");
+    if (!owner) return null;
+    let done = false;
+    const finish = function () {
+        if (done) return;
+        done = true;
+        if (list.parentElement) list.parentElement.removeChild(list);
+        // the card stays over the cards after it while its list folds
+        if (owner.classList && !owner.querySelector(".difficulty-box")) owner.classList.remove("open");
+    };
+    let still = false;
+    try { still = window.matchMedia("(prefers-reduced-motion: reduce)").matches; } catch (e) { /* ignore */ }
+    if (still || !list.classList || !list.addEventListener) {
+        finish();
+        return owner;
     }
+    list.classList.add("closing");
+    list.addEventListener("animationend", function (e) { if (e.target === list) finish(); });
+    setTimeout(finish, 260); // no animationend when hidden
     return owner;
 }
 // The difficulties of a card, in a list that opens under it (over it when
@@ -235,6 +251,9 @@ function closeDifficultyList() {
 function createDifficultyList(boxclicked, event) {
     if (event && event.stopPropagation) event.stopPropagation();
     if (closeDifficultyList() === boxclicked) return false;
+    // one still folding away on this card goes now
+    const folding = boxclicked.querySelectorAll ? boxclicked.querySelectorAll(".difficulty-box.closing") : [];
+    for (let i = 0; i < folding.length; ++i) folding[i].remove();
     let rect = boxclicked.getBoundingClientRect();
     // create list
     let difficultyBox = document.createElement("div");

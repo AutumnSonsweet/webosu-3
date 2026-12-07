@@ -3837,27 +3837,49 @@ button.ov-desc:hover,
   line-height: 22px;
 }
 
+/* the ranges: a name and two boxes over a slider with two handles
+   (scripts/views.js); four a row, then two, then one */
 .filter-ranges {
-  grid-column: 2;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 20px;
-  padding-top: 2px;
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px 28px;
+  margin-top: 4px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
 }
 
 .filter-ranges .range {
   display: flex;
-  align-items: center;
-  gap: 5px;
-  margin: 0;
-  padding: 0;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
   font-size: 13px;
   color: #b9b9c4;
-  white-space: nowrap;
 }
 
-.filter-ranges .range-name {
-  margin-right: 2px;
+.range-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.range-name {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.range.set .range-name {
+  color: #fff;
+}
+
+.range-nums {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
 }
 
 .filter-ranges .range-dash {
@@ -3865,8 +3887,8 @@ button.ov-desc:hover,
 }
 
 .filter-ranges input[type="number"] {
-  width: 58px;
-  height: 26px;
+  width: 54px;
+  height: 24px;
   margin: 0;
   padding: 0 6px;
   border: 1px solid var(--field-line);
@@ -3874,8 +3896,9 @@ button.ov-desc:hover,
   background: rgba(255, 255, 255, 0.04);
   box-shadow: none;
   color: #fff;
-  font-size: 13px;
+  font-size: 12.5px;
   font-variant-numeric: tabular-nums;
+  text-align: center;
   outline: none;
   -moz-appearance: textfield;
   appearance: textfield;
@@ -3893,6 +3916,88 @@ button.ov-desc:hover,
 
 .filter-ranges input[type="number"]::placeholder {
   color: rgba(255, 255, 255, 0.3);
+}
+
+/* two range inputs on one line: only their handles take the pointer; the
+   line between them is drawn here, pink between the handles (--a, --b) */
+.dual {
+  --a: 0%;
+  --b: 100%;
+  --span: var(--accent);
+  position: relative;
+  height: 20px;
+  cursor: pointer;
+  touch-action: pan-y;
+}
+
+.range:not(.set) .dual {
+  --span: rgba(255, 255, 255, 0.34);
+}
+
+.dual::before {
+  content: "";
+  position: absolute;
+  left: 7px;
+  right: 7px;
+  top: 50%;
+  height: 2px;
+  margin-top: -1px;
+  border-radius: 1px;
+  background: linear-gradient(to right, rgba(255, 255, 255, 0.14) var(--a), var(--span) var(--a),
+    var(--span) var(--b), rgba(255, 255, 255, 0.14) var(--b));
+  pointer-events: none;
+}
+
+.dual input[type=range] {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.dual input[type=range].hi {
+  z-index: 2;
+}
+
+.range:not(.set) .dual input[type=range] {
+  --tint: #8b8b96;
+}
+
+.dual input[type=range]::-webkit-slider-runnable-track {
+  background: transparent;
+}
+
+.dual input[type=range]::-moz-range-track {
+  background: transparent;
+}
+
+.dual input[type=range]::-moz-range-progress {
+  background: transparent;
+}
+
+.dual input[type=range]::-webkit-slider-thumb {
+  pointer-events: auto;
+  cursor: grab;
+}
+
+.dual input[type=range]::-moz-range-thumb {
+  pointer-events: auto;
+  cursor: grab;
+}
+
+.filter-ranges .filter-reset {
+  grid-column: auto;
+  align-self: end;
+  justify-self: end;
+  line-height: 20px;
+}
+
+@media (max-width: 1000px) {
+  .filter-ranges {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 .filter-reset {
@@ -3966,12 +4071,558 @@ button.ov-desc:hover,
     margin-bottom: 6px;
   }
 
-  .filter-ranges,
+  .filter-ranges {
+    grid-column: 1;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
   .filter-reset {
     grid-column: 1;
   }
 
   .search-sort {
     margin-left: 0;
+  }
+}
+
+/* ---- page scrollbar: room kept for it, so opening a difficulty list
+   that makes the page scroll does not push everything sideways; thin, on
+   the page's own background ---- */
+body {
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.22) transparent;
+}
+
+body.gaming {
+  scrollbar-gutter: auto;
+}
+
+.difficulty-box {
+  scrollbar-color: rgba(255, 255, 255, 0.28) transparent;
+}
+
+/* Safari and older Chrome draw the bars from these instead */
+body::-webkit-scrollbar,
+.difficulty-box::-webkit-scrollbar {
+  width: 8px;
+}
+
+body::-webkit-scrollbar-track,
+.difficulty-box::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+body::-webkit-scrollbar-thumb,
+.difficulty-box::-webkit-scrollbar-thumb {
+  border: 2px solid transparent;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.24) padding-box;
+}
+
+body::-webkit-scrollbar-thumb:hover,
+.difficulty-box::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(255, 255, 255, 0.4);
+}
+
+/* the difficulty list folds back the way it opened (addbeatmaplist.js
+   removes it after) */
+.difficulty-box.closing {
+  animation: 0.18s fold ease-in forwards;
+  pointer-events: none;
+}
+
+@keyframes fold {
+  0% {
+    transform: scaleY(1);
+    opacity: 1;
+  }
+
+  100% {
+    transform: scaleY(0);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .difficulty-box,
+  .difficulty-box.closing {
+    animation: none;
+  }
+}
+
+/* a button at the right of a view's heading (Cached: Select) */
+.view-head {
+  justify-content: flex-start;
+}
+
+.view-head .view-action {
+  margin: 0 0 0 auto;
+}
+
+.view-action,
+.select-bar button {
+  height: 30px;
+  margin: 0;
+  padding: 0 14px;
+  border: 1px solid var(--field-line);
+  border-radius: 3px;
+  background: transparent;
+  box-shadow: none;
+  color: #e6e6ea;
+  font-size: 13px;
+  line-height: 28px;
+  cursor: pointer;
+  transition: border-color .12s ease, background-color .12s ease, color .12s ease;
+}
+
+.view-action:hover,
+.select-bar button:hover:not(:disabled) {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  box-shadow: none;
+  color: #fff;
+}
+
+.view-action[hidden] {
+  display: none;
+}
+
+/* ---- Cached: picking cards to delete ---- */
+.select-bar {
+  position: sticky;
+  top: var(--nav-h);
+  z-index: 6;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 12px;
+  padding: 8px 10px;
+  border: 1px solid rgba(255, 102, 170, 0.35);
+  border-radius: 4px;
+  background: rgba(22, 22, 27, 0.92);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+}
+
+.select-bar[hidden] {
+  display: none;
+}
+
+/* where the top bar scrolls away with the page */
+@media screen and (max-width: 1088px) {
+  .select-bar {
+    top: 0;
+  }
+}
+
+@media (max-width: 560px) {
+  .select-count {
+    flex: 1 1 100%;
+  }
+}
+
+.select-count {
+  min-width: 140px;
+  margin-right: 4px;
+  font-size: 13px;
+  color: #fff;
+  font-variant-numeric: tabular-nums;
+}
+
+.select-gap {
+  flex: 1 1 auto;
+}
+
+.select-bar button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.select-bar button.danger {
+  border-color: rgba(255, 99, 99, 0.5);
+  color: #ff9d9d;
+}
+
+.select-bar button.danger:hover:not(:disabled) {
+  border-color: #ff6b6b;
+  background: rgba(255, 70, 70, 0.14);
+  color: #fff;
+}
+
+.select-bar button.danger.armed,
+.select-bar button.danger.armed:hover {
+  border-color: #ff5c5c;
+  background: #e04848;
+  color: #fff;
+}
+
+/* the mark at a card's top left while picking */
+.select-mark {
+  display: none;
+}
+
+.selecting .beatmapbox {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.selecting .beatmapbox .select-mark {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 3;
+  display: block;
+  width: 18px;
+  height: 18px;
+  border: 2px solid rgba(255, 255, 255, 0.75);
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.45);
+  pointer-events: none;
+}
+
+.selecting .beatmapbox .beatmaptitle,
+.selecting .beatmapbox .beatmapartist,
+.selecting .beatmapbox .beatmapcreator {
+  padding-left: 22px;
+}
+
+.selecting .beatmapbox.selected {
+  box-shadow: 0 0 0 2px var(--accent), 0 4px 14px rgba(0, 0, 0, .55);
+}
+
+.selecting .beatmapbox.selected .select-mark {
+  border-color: var(--accent);
+  background: var(--accent) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 6.2l2.3 2.3 4.7-5' fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 12px 12px no-repeat;
+}
+
+.selecting .beatmapbox:not(.selected) {
+  opacity: 0.8;
+}
+
+.beatmapbox.removing {
+  opacity: 0 !important;
+  transform: scale(0.96);
+  transition: opacity .18s ease, transform .18s ease;
+}
+
+/* in Cached every card is cached: its size instead */
+.view-cached .beatmapcached {
+  display: none;
+}
+
+.beatmapsize {
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.14);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 14px;
+  color: #ddd;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* a cached set whose details could not be had */
+.beatmapbox.missing {
+  cursor: default;
+}
+
+.selecting .beatmapbox.missing {
+  cursor: pointer;
+}
+
+.beatmapbox.missing .beatmaptitle {
+  color: #ccc;
+}
+
+/* ---- History: a row a play ---- */
+.play-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 8px 0 12px;
+}
+
+.play {
+  position: relative;
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr) auto 128px;
+  grid-template-areas: "grade main hits stats";
+  align-items: center;
+  gap: 4px 18px;
+  min-height: 72px;
+  padding: 10px 16px 10px 12px;
+  overflow: hidden;
+  border-radius: 5px;
+  background: #222228;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, .45);
+  transition: box-shadow .12s ease;
+}
+
+.play:hover {
+  box-shadow: 0 4px 14px rgba(0, 0, 0, .55), 0 0 0 1px rgba(255, 102, 171, .45);
+}
+
+/* the map's cover, fading out to the right */
+.play-cover {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 46%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0.32;
+  -webkit-mask-image: linear-gradient(to right, #000 30%, transparent);
+  mask-image: linear-gradient(to right, #000 30%, transparent);
+  pointer-events: none;
+}
+
+.play > :not(.play-cover) {
+  position: relative;
+}
+
+.play-grade {
+  grid-area: grade;
+  font-family: var(--font-game);
+  font-size: 30px;
+  font-style: italic;
+  font-weight: 600;
+  line-height: 1;
+  text-align: center;
+  color: #bbb;
+  text-shadow: 0 0 12px currentColor, 0 1px 2px rgba(0, 0, 0, .8);
+}
+
+html:lang(zh) .play-grade {
+  font-style: italic;
+}
+
+.play-grade.grade-SS {
+  color: #ffe066;
+}
+
+.play-grade.grade-S {
+  color: #ffc23d;
+}
+
+.play-grade.grade-A {
+  color: #7fd64b;
+}
+
+.play-grade.grade-B {
+  color: #3fa9f5;
+}
+
+.play-grade.grade-C {
+  color: #c77dff;
+}
+
+.play-grade.grade-D {
+  color: #ff5c5c;
+}
+
+.play-grade.grade-F {
+  color: #8a8a95;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, .8);
+}
+
+.play-main {
+  grid-area: main;
+  min-width: 0;
+}
+
+.play-title {
+  display: block;
+  overflow: hidden;
+  font-size: 15px;
+  font-weight: 600;
+  color: #fff;
+  text-decoration: none;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.play-title:hover {
+  color: #ff8cc4;
+}
+
+.play-version {
+  font-weight: 400;
+  color: #ffb8da;
+}
+
+.play-by {
+  overflow: hidden;
+  font-size: 12.5px;
+  color: #b9b9c4;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.play-by > span + span::before {
+  content: ", ";
+}
+
+html:lang(zh) .play-by > span + span::before {
+  content: "，";
+}
+
+.play-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  margin-top: 4px;
+  font-size: 12px;
+  color: #9a9aa6;
+}
+
+.play-mod {
+  padding: 0 5px;
+  border-radius: 3px;
+  background: rgba(255, 102, 170, 0.22);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 16px;
+  color: #ffd2e6;
+}
+
+.play-stars {
+  color: #ffd166;
+  font-variant-numeric: tabular-nums;
+}
+
+.play-hits {
+  grid-area: hits;
+  display: flex;
+  gap: 4px;
+}
+
+.hit {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 44px;
+  padding: 2px 4px;
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.22);
+  font-variant-numeric: tabular-nums;
+}
+
+.hit-name {
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 14px;
+}
+
+.hit-count {
+  font-size: 14px;
+  line-height: 18px;
+  color: #fff;
+}
+
+.hit-great .hit-name {
+  color: #66ccff;
+}
+
+.hit-good .hit-name {
+  color: #b3d944;
+}
+
+.hit-meh .hit-name {
+  color: #ffcc22;
+}
+
+.hit-miss .hit-name {
+  color: #ff5f5f;
+}
+
+.play-stats {
+  grid-area: stats;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.play-pp {
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 22px;
+  color: #ff8cc4;
+}
+
+.play-pp.missing {
+  color: #6a6a74;
+}
+
+.play-pp small {
+  margin-left: 2px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.play-acc {
+  font-size: 14px;
+  color: #fff;
+}
+
+.play-score {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 0 6px;
+  font-size: 12px;
+  color: #9a9aa6;
+}
+
+.play-fc {
+  padding: 0 4px;
+  border-radius: 3px;
+  background: rgba(255, 209, 102, 0.2);
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 16px;
+  color: #ffd166;
+}
+
+@media (max-width: 760px) {
+  .play {
+    grid-template-columns: 40px minmax(0, 1fr) auto;
+    grid-template-areas:
+      "grade main main"
+      "grade hits stats";
+    gap: 8px 12px;
+    padding: 10px 12px 10px 8px;
+  }
+
+  .play-grade {
+    font-size: 26px;
+  }
+
+  .play-cover {
+    width: 70%;
+  }
+
+  .hit {
+    min-width: 38px;
+  }
+}
+
+@media (max-width: 420px) {
+  .play {
+    grid-template-areas:
+      "grade main"
+      "grade hits"
+      "grade stats";
+    grid-template-columns: 34px minmax(0, 1fr);
+  }
+
+  .play-stats {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 0 10px;
+    text-align: left;
   }
 }

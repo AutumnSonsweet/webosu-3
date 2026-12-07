@@ -64,8 +64,8 @@
         { id: "newest", label: "Newest" },
         { id: "plays", label: "Most played" },
         { id: "favourites", label: "Most favourited" },
-        { id: "hardest", label: "Hardest first" },
-        { id: "easiest", label: "Easiest first" },
+        { id: "hardest", label: "Highest difficulty" },
+        { id: "easiest", label: "Lowest difficulty" },
     ];
     // most played / favourited: sorted here from this many matches at most
     var SORT_WINDOW = 3000;
