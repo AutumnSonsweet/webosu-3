@@ -287,7 +287,7 @@ test("i18n: the views of index.html and the search filters are translated", () =
   H.assert(!missing.length, "untranslated:\n  " + missing.join("\n  "));
   // made at run time
   for (const s of ["3 beatmaps, 120 MB", "1 beatmap, 4.2 MB",
-    "Kept in this browser, up to 256 MB (Settings, Beatmaps). When full, those played longest ago make room.",
+    "Kept in this browser, up to 256 MB (Settings, Beatmaps). When space runs out, those played longest ago are deleted first.",
     "Sorted among the 3000 newest matches. A keyword or filters narrow it down.",
     "The beatmap cache is off. Turn it on in Settings, under Beatmaps.",
     "3 selected, 45 MB", "Deleted 3 beatmaps.", "Deleted 1 beatmap.", "12 plays", "1 play", "40 of 340 plays",

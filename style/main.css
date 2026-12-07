@@ -3902,6 +3902,7 @@ button.ov-desc:hover,
 }
 
 .view-search .search-filters {
+  position: relative;
   display: grid;
   grid-template-columns: max-content minmax(0, 1fr);
   gap: 8px 14px;
@@ -3935,11 +3936,12 @@ button.ov-desc:hover,
 }
 
 /* the ranges: a name and two boxes over a slider with two handles
-   (scripts/views.js); four a row, then two, then one */
+   (scripts/views.js); the set's three on a line, AR, OD, CS and HP on the
+   next, then two a row, then one */
 .filter-ranges {
   grid-column: 1 / -1;
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(12, minmax(0, 1fr));
   gap: 10px 28px;
   margin-top: 4px;
   padding-top: 12px;
@@ -3947,6 +3949,7 @@ button.ov-desc:hover,
 }
 
 .filter-ranges .range {
+  grid-column: span 3;
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -4084,34 +4087,15 @@ button.ov-desc:hover,
   cursor: grab;
 }
 
-.filter-ranges .filter-reset {
-  grid-column: auto;
-  align-self: end;
-  justify-self: end;
-  line-height: 20px;
+.filter-ranges .range[data-key="stars"],
+.filter-ranges .range[data-key="length"],
+.filter-ranges .range[data-key="bpm"] {
+  grid-column: span 4;
 }
 
-/* narrower: the set's three a line, AR, OD, CS and HP still together on
-   the next, Reset under them */
 @media (max-width: 1000px) {
   .filter-ranges {
-    grid-template-columns: repeat(12, minmax(0, 1fr));
     gap: 10px 18px;
-  }
-
-  .filter-ranges .range {
-    grid-column: span 3;
-  }
-
-  .filter-ranges .range[data-key="stars"],
-  .filter-ranges .range[data-key="length"],
-  .filter-ranges .range[data-key="bpm"] {
-    grid-column: span 4;
-  }
-
-  .filter-ranges .filter-reset {
-    grid-column: 1 / -1;
-    order: 1;
   }
 
   .filter-ranges input[type="number"] {
@@ -4132,18 +4116,42 @@ button.ov-desc:hover,
   }
 }
 
+/* Reset filters: the panel's top right corner, while a filter is on */
 .filter-reset {
-  grid-column: 2;
-  justify-self: start;
-  font-size: 13px;
-  color: #ff8cc4;
-  text-decoration: none;
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 24px;
+  margin: 0;
+  padding: 0 8px;
+  border: 1px solid transparent;
+  border-radius: 3px;
+  background: transparent;
+  box-shadow: none;
+  color: #9a9aa6;
+  font-size: 12px;
+  line-height: 22px;
   cursor: pointer;
 }
 
 .filter-reset:hover,
 .filter-reset:focus-visible {
+  border-color: var(--field-line);
+  background: rgba(255, 255, 255, 0.04);
+  box-shadow: none;
   color: #fff;
+}
+
+.filter-reset[hidden] {
+  display: none;
+}
+
+/* the first line of chips wraps before it reaches the button */
+.view-search .search-filters > .filter-row:first-child .chips {
+  padding-right: 112px;
 }
 
 .search-note {
@@ -4203,19 +4211,14 @@ button.ov-desc:hover,
     margin-bottom: 6px;
   }
 
+  /* one column: the button is beside the first name, over the chips */
+  .view-search .search-filters > .filter-row:first-child .chips {
+    padding-right: 0;
+  }
+
   .filter-ranges {
     grid-column: 1;
     grid-template-columns: minmax(0, 1fr);
-  }
-
-  /* one column: Reset after all of them */
-  .filter-ranges .filter-reset {
-    order: 1;
-    justify-self: start;
-  }
-
-  .filter-reset {
-    grid-column: 1;
   }
 
   .search-sort {

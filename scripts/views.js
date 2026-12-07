@@ -570,7 +570,7 @@
             var limit = cache.limitBytes();
             paintUsage();
             note.textContent = limit > 0
-                ? "Kept in this browser, up to " + formatBytes(limit) + " (Settings, Beatmaps). When full, those played longest ago make room."
+                ? "Kept in this browser, up to " + formatBytes(limit) + " (Settings, Beatmaps). When space runs out, those played longest ago are deleted first."
                 : "The beatmap cache is off. Turn it on in Settings, under Beatmaps.";
             if (!entries.length) { showEmpty(); return; }
             entries.forEach(function (e) { cards[e.sid] = make("div", "card-slot"); });
@@ -624,6 +624,8 @@
         { id: "EZ", any: ["EZ"] }, { id: "HT", any: ["HT", "DC"] },
     ];
     var PLAY_SVG = '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M5 3.2v9.6L12.6 8z" fill="currentColor"/></svg>';
+    var RESET_SVG = '<svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path d="M3.2 8a4.8 4.8 0 1 0 1.5-3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>' +
+        '<path d="M4.4 1.9v2.9h2.9" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
     var LOCATE_SVG = '<svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><circle cx="7" cy="7" r="4.2" fill="none" stroke="currentColor" stroke-width="1.6"/>' +
         '<path d="M10.2 10.2l3.4 3.4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
     function locateHash(s) {
@@ -665,6 +667,7 @@
         var filterIn = bar.querySelector(".local-filter");
         var sortSel = bar.querySelector("select");
         var bestBox = bar.querySelector(".history-best input");
+        bar.querySelector(".history-best").title = "Only the best play of each difficulty, and how many times it was played";
         var grades = {}, mods = {};
         HISTORY_SORTS.forEach(function (s) {
             var o = make("option", "", s.label);
@@ -855,7 +858,7 @@
                 var again = make("button", "play-act play-again");
                 again.type = "button";
                 again.innerHTML = PLAY_SVG;
-                again.title = "Play again (with the mods chosen now)";
+                again.title = "Play again";
                 again.setAttribute("aria-label", "Play again");
                 again.onclick = function () { playAgain(s, r); };
                 acts.appendChild(again);
@@ -1145,14 +1148,16 @@
                 c.dual.addEventListener("pointercancel", up);
             });
         });
-        var resetLink = make("a", "filter-reset", "Reset filters");
-        resetLink.setAttribute("role", "button");
-        resetLink.tabIndex = 0;
-        // the set's ranges on the first line (Reset at its end), the
-        // difficulty settings together on the second
-        ["stars", "length", "bpm"].forEach(function (k) { if (ranges[k]) rangesBox.appendChild(ranges[k].cell); });
-        rangesBox.appendChild(resetLink);
-        ["ar", "od", "cs", "hp"].forEach(function (k) { if (ranges[k]) rangesBox.appendChild(ranges[k].cell); });
+        // the set's ranges on the first line, the difficulty settings
+        // together on the second
+        ["stars", "length", "bpm", "ar", "od", "cs", "hp"].forEach(function (k) { if (ranges[k]) rangesBox.appendChild(ranges[k].cell); });
+        // Reset: in the panel's top right corner, while a filter is on
+        var resetBtn = make("button", "filter-reset");
+        resetBtn.type = "button";
+        resetBtn.hidden = true;
+        resetBtn.innerHTML = RESET_SVG + "<span>Reset filters</span>";
+        var firstRow = box.querySelector(".search-filters .filter-row");
+        firstRow.parentNode.insertBefore(resetBtn, firstRow.nextSibling);
         function paintRanges() {
             Object.keys(ranges).forEach(function (key) {
                 var c = ranges[key], r = c.r;
@@ -1187,6 +1192,7 @@
             var n = query.fields.length + query.statuses.length + query.genres.length + query.languages.length +
                 Object.keys(query.ranges).length;
             box.querySelector(".filter-count").textContent = n ? " " + n : "";
+            resetBtn.hidden = !n;
         }
 
         var source = null, sid = null, sidShown = null;
@@ -1301,16 +1307,17 @@
             }, 600);
         };
         sortSel.onchange = function () { query.sort = sortSel.value; run(); };
-        var reset = box.querySelector(".filter-reset");
-        reset.onclick = function () {
+        resetBtn.onclick = function () {
             var keep = { keyword: query.keyword, sort: query.sort };
+            var hadFocus = document.activeElement === resetBtn;
             query = S.emptyQuery();
             query.keyword = keep.keyword;
             query.sort = keep.sort;
             paint();
             run();
+            // it hides now: focus goes on in the panel, not off the page
+            if (hadFocus) { var chip = box.querySelector(".search-filters .chip"); if (chip) chip.focus({ preventScroll: true }); }
         };
-        reset.onkeydown = function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); reset.onclick(); } };
         paint();
         run();
         return {
