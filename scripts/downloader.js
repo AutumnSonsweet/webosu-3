@@ -266,13 +266,18 @@ function fetchOsz(box, wantVideo, deliver) {
             retireDownloadLine(container, 2500);
             setCardProgress(box, 1);
             deliver(blob);
-            if (window.oszCache) window.oszCache.put(box.sid, blob, { video: wantVideo });
+            const sd = box.setdata || {};
+            if (window.oszCache) window.oszCache.put(box.sid, blob, { video: wantVideo,
+                meta: { title: sd.title, artist: sd.artist, creator: sd.creator } });
         })
         .catch(error => {
             console.error("Download failed:", error.message);
             box.downloading = false;
             box._pendingDownloads = null;
             box.classList.remove("downloading");
+            if (typeof box.onDownloadFailed === "function") {
+                try { box.onDownloadFailed(error); } catch (e) { console.error(e); }
+            }
             try {
                 title.innerText = "Download failed — retry later";
                 bar.max = 1;

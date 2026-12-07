@@ -36,18 +36,13 @@
   <div class="game-area" id="game-area" hidden></div>
 
   <div class="pause-menu" id="pause-menu" hidden>
-    <div class="paused-title">paused</div>
+    <div class="pause-head"><div class="paused-title">paused</div></div>
     <div class="button-list">
-      <div class="pausebutton continue" id="pausebtn-continue">
-        <div class="inner">Continue</div>
-      </div>
-      <div class="pausebutton retry" id="pausebtn-retry">
-        <div class="inner">Retry</div>
-      </div>
-      <div class="pausebutton quit" id="pausebtn-quit">
-        <div class="inner">Quit</div>
-      </div>
+      <div class="pausebutton continue" id="pausebtn-continue"><span class="inner">Continue</span></div>
+      <div class="pausebutton retry" id="pausebtn-retry"><span class="inner">Retry</span></div>
+      <div class="pausebutton quit" id="pausebtn-quit"><span class="inner">Quit</span></div>
     </div>
+    <div class="pause-info" id="pause-info"></div>
   </div>
 
   <nav id="main-nav">
@@ -61,7 +56,7 @@
         <a href="index.html#popular">Popular</a>
         <a href="index.html#search">Search</a>
         <a href="index.html#favourites">Favourites</a>
-        <a href="index.html#cached">Cached</a>
+        <a href="index.html#local">Local</a>
         <a href="index.html#history">History</a>
         <a href="index.html#faq">FAQ</a>
       </div>

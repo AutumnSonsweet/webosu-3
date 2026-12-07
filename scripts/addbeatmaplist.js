@@ -146,7 +146,7 @@ function boxHasVideoBadge(box, map) {
     }
 }
 
-// "Cached" on the cards of maps kept in this browser (scripts/oszcache.js),
+// "Local" on the cards of maps kept in this browser (scripts/oszcache.js),
 // kept in step as maps are downloaded or dropped.
 function syncCachedBadge(box) {
     const cache = window.oszCache;
@@ -155,7 +155,7 @@ function syncCachedBadge(box) {
     if (on && !el) {
         el = document.createElement("div");
         el.className = "beatmapcached";
-        el.innerText = "Cached";
+        el.innerText = "Local";
         el.title = "Kept in this browser: plays without downloading again";
         const row = box.badges || box;
         row.insertBefore(el, row.firstChild);

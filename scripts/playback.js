@@ -406,8 +406,49 @@ import {
                     btn_continue.onkeydown = keyActivates(doContinue);
                     btn_retry.onkeydown = keyActivates(doRetry);
                     btn_quit.onkeydown = keyActivates(doQuit);
+                    // up and down choose a button; the pointer over one
+                    // chooses it too (style/main.css draws the chosen one)
+                    var buttons = [btn_continue, btn_retry, btn_quit];
+                    buttons.forEach(function (b) {
+                        b.onmouseenter = function () { try { b.focus({ preventScroll: true }); } catch (e) { /* ignore */ } };
+                    });
+                    menu.onkeydown = function (e) {
+                        if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+                        e.preventDefault();
+                        var at = buttons.indexOf(document.activeElement);
+                        var next = at === -1 ? 0 : (at + (e.key === "ArrowDown" ? 1 : buttons.length - 1)) % buttons.length;
+                        try { buttons[next].focus(); } catch (err) { /* ignore */ }
+                    };
+                    self.showPauseInfo();
                     try { btn_continue.focus(); } catch (e) { /* ignore */ }
                 }
+            };
+            // under the pause menu's buttons: retries of this map, how far
+            // into the song (from the first object to the last), accuracy
+            this.showPauseInfo = function () {
+                var info = document.getElementById("pause-info");
+                if (!info) return;
+                info.textContent = "";
+                var line = function (label, value) {
+                    var p = document.createElement("div");
+                    p.appendChild(document.createTextNode(label));
+                    var b = document.createElement("b");
+                    b.textContent = value;
+                    p.appendChild(b);
+                    info.appendChild(p);
+                };
+                line("Retry count:", String(self.osu.retryCount || 0));
+                var progress = 0;
+                try {
+                    var first = self.hits[0], last = self.hits[self.hits.length - 1];
+                    var t = self.osu.audio.getPosition() * 1000;
+                    var end = last.endTime || last.time;
+                    if (end > first.time) progress = (t - first.time) / (end - first.time);
+                } catch (e) { progress = 0; }
+                line("Song progress:", Math.round(Math.max(0, Math.min(1, progress)) * 100) + "%");
+                var so = self.scoreOverlay;
+                var acc = so && so.maxJudgeTotal > 0 ? so.judgeTotal / so.maxJudgeTotal : 1;
+                line("Accuracy:", (acc * 100).toFixed(2) + "%");
             };
             this.resume = function () {
                 if (!self.game.paused) return;
@@ -2137,6 +2178,7 @@ import {
                     self.game.paused = true;
                 }
                 console.log("playback: retrying");
+                self.osu.retryCount = (self.osu.retryCount || 0) + 1;
                 self.destroy();
                 self.constructor(self.game, self.osu, self.track);
                 self.loadingMenu.hide();
