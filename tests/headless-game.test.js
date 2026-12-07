@@ -1,21 +1,15 @@
 // Headless gameplay test: decode a REAL beatmap, boot a REAL Playback,
 // advance a manual audio clock and assert the game clock stays finite,
-// objects stream in, and nothing throws. Uses fixture files extracted
-// from a real .osz (see tests/fixtures/README or regenerate via:
-// curl -L -o /tmp/m.osz <mirror>/d/<sid> && unzip -o /tmp/m.osz -d tests/fixtures/map1).
-// Skipped gracefully when fixtures are absent (e.g. fresh clones).
+// objects stream in, and nothing throws. The beatmap is a real one
+// (tests/fixtures/map1); its song is two seconds of silence in its place
+// (the real one is copyrighted), which is enough: decoding is stubbed
+// (helpers.js makeAudioContextStub) and only the file's bytes are read.
 "use strict";
 const fs = require("fs");
 const path = require("path");
 const H = require("./helpers");
 
 const FIXDIR = path.join(__dirname, "fixtures", "map1");
-try {
-  fs.accessSync(path.join(FIXDIR, "audio.mp3"));
-} catch (e) {
-  test("headless: fixtures absent, skipping", () => {});
-  return;
-}
 
 global.window = {
   innerWidth: 1280, innerHeight: 720, devicePixelRatio: 1,

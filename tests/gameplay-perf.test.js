@@ -1,20 +1,14 @@
 // Headless full-map runs for the rendering/perf changes in playback.js:
 // lazy hit creation + spawn schedule, culling of finished hits, and
 // time-stamped input. The audio clock and performance.now() advance in
-// lock step (like a real frame loop), so runs are deterministic.
-// Skipped gracefully when the map fixture is absent.
+// lock step (like a real frame loop), so runs are deterministic. The
+// beatmap fixture: see headless-game.test.js.
 "use strict";
 const fs = require("fs");
 const path = require("path");
 const H = require("./helpers");
 
 const FIXDIR = path.join(__dirname, "fixtures", "map1");
-try {
-  fs.accessSync(path.join(FIXDIR, "audio.mp3"));
-} catch (e) {
-  test("gameplay-perf: fixtures absent, skipping", () => {});
-  return;
-}
 
 let fakeNow = 5000;
 Object.defineProperty(globalThis, "performance", { value: { now: () => fakeNow }, configurable: true, writable: true });
