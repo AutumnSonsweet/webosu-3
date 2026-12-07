@@ -17,6 +17,8 @@ function loadScript(url, callback, aux, attempt) {
 		console.error("could not load " + url);
 		const line = document.getElementById("script-progress");
 		if (line) line.classList.add("failed");
+		const box = document.getElementById("statuslines");
+		if (box) box.classList.add("trouble");
 	};
 	if (aux) {
 		for (let key in aux) {
