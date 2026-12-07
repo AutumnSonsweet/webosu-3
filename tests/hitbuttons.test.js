@@ -42,3 +42,16 @@ test("hitbuttons: Autoplay and Relax hold through auto; a pause lets go of every
   H.eq(b.release("M2", MOUSE), false, "a release after the pause finds nothing to let go");
   H.eq(b.press("M2", TOUCH), true, "and a new press hits again");
 });
+
+test("hitbuttons: a finger aiming holds (game.down) without a button; releaseAll ends it", () => {
+  const game = {};
+  const b = new HitButtons(game);
+  b.setTouchHold(true);
+  H.eq(game.down, true, "down");
+  H.eq(game.M1down || game.M2down || game.K1down || game.K2down, false, "no button");
+  b.releaseAll();
+  H.eq(game.down, false, "pause lets go");
+  b.setTouchHold(true);
+  b.setTouchHold(false);
+  H.eq(game.down, false);
+});

@@ -429,6 +429,8 @@ import { HitButtons, KEY, MOUSE, TOUCH } from './hitbuttons.js';
       },
       // the mouse may hold it too: then it stays down
       release: function (b) { buttons.release(b, TOUCH); },
+      // a finger aiming holds sliders and spinners, button or not
+      hold: function (on) { buttons.setTouchHold(on); },
       moveCursor: touchCursor,
       zone: function () {
         var scale = gfx.width / 512;

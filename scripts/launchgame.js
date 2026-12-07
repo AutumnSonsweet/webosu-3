@@ -61,11 +61,12 @@ function clearGameStage(stage) {
 
 // ---- phones and tablets, and Back ----
 // The playfield is 4:3: on a phone held upright it is a strip a third of
-// the screen high, so maps are played sideways. Where the browser can lock
-// the orientation (Android, in fullscreen) a map goes fullscreen and
-// sideways as it starts; elsewhere (iPhone) a note asks to turn the phone,
-// and the map waits, paused, while it is upright. Leaving that fullscreen
-// (Android's Back does) pauses; Continue goes back to it.
+// the screen high, so maps are played sideways. A map goes fullscreen at
+// the tap that opens it, where the browser can, and sideways where it can
+// lock the orientation (Android, in fullscreen); elsewhere (iPhone) a note
+// asks to turn the phone, and the map waits, paused, while it is upright.
+// Leaving that fullscreen (Android's Back does) pauses; Continue goes back
+// to it. Each try is kept for the performance report (Settings, Display).
 // Back, on any device, pauses the map instead of leaving the page: the map
 // has its own history entry, and going back from it pauses, or continues
 // from the pause menu (as Esc), or leaves the results. It is put back each
@@ -78,26 +79,127 @@ const handheld = {
   upright: false,
   note: null,
   early: false,      // asked for at the tap, the map not open yet
+  last: null,        // the last try: what was asked and how it went
+  refusedSaid: false,
 };
+// a phone or tablet: no hover and a coarse pointer; or, in a browser that
+// says it hovers (a stylus, a desktop mode), a touch screen and a phone's
+// name
 function isHandheld() {
-  try { return window.matchMedia("(hover: none) and (pointer: coarse)").matches; } catch (e) { return false; }
+  try {
+    if (window.matchMedia("(hover: none) and (pointer: coarse)").matches) return true;
+    const uad = navigator.userAgentData;
+    if (uad && uad.mobile) return true;
+    return (navigator.maxTouchPoints || 0) > 0 &&
+      /Android|iPhone|iPad|iPod|Mobile|HarmonyOS|OpenHarmony/i.test(navigator.userAgent || "");
+  } catch (e) { return false; }
+}
+// fullscreen as each browser has it: some only with the webkit prefix,
+// some without a promise
+function fullscreenNow() {
+  return document.fullscreenElement || document.webkitFullscreenElement || null;
+}
+function fullscreenApi() {
+  const el = document.documentElement;
+  return el.requestFullscreen ? "standard" : el.webkitRequestFullscreen ? "webkit" : "";
+}
+const FS_CHANGE = ["fullscreenchange", "webkitfullscreenchange"];
+const FS_ERROR = ["fullscreenerror", "webkitfullscreenerror"];
+// without a promise: the change says it worked; an error, or a second
+// without the change, that it did not
+function whenFullscreen() {
+  return new Promise(function (resolve, reject) {
+    if (fullscreenNow()) { resolve(); return; }
+    let timer = 0;
+    const done = function (ok) {
+      clearTimeout(timer);
+      FS_CHANGE.forEach(function (t) { document.removeEventListener(t, onChange); });
+      FS_ERROR.forEach(function (t) { document.removeEventListener(t, onError); });
+      if (ok) resolve(); else reject(new Error("refused"));
+    };
+    const onChange = function () { if (fullscreenNow()) done(true); };
+    const onError = function () { done(false); };
+    FS_CHANGE.forEach(function (t) { document.addEventListener(t, onChange); });
+    FS_ERROR.forEach(function (t) { document.addEventListener(t, onError); });
+    timer = setTimeout(function () { done(!!fullscreenNow()); }, 1000);
+  });
+}
+function enterFullscreen() {
+  const el = document.documentElement;
+  try {
+    if (el.requestFullscreen) {
+      const p = el.requestFullscreen({ navigationUI: "hide" });
+      return p && typeof p.then === "function" ? p : whenFullscreen();
+    }
+    if (el.webkitRequestFullscreen) {
+      el.webkitRequestFullscreen();
+      return whenFullscreen();
+    }
+  } catch (e) { return Promise.reject(e); }
+  return Promise.reject(new Error("no fullscreen"));
+}
+function leaveFullscreen() {
+  try {
+    const p = document.exitFullscreen ? document.exitFullscreen()
+      : document.webkitExitFullscreen ? document.webkitExitFullscreen() : null;
+    if (p && typeof p.catch === "function") p.catch(function () { /* ignore */ });
+  } catch (e) { /* ignore */ }
 }
 function canLockSideways() {
-  return !!(document.documentElement.requestFullscreen && screen.orientation && typeof screen.orientation.lock === "function");
+  return !!(screen.orientation && typeof screen.orientation.lock === "function");
 }
-// fullscreen, then sideways (the lock needs fullscreen); in a tap or
-// shortly after one
+function canGoSideways() {
+  return !!fullscreenApi() || canLockSideways();
+}
+function errorText(e) {
+  if (!e) return "?";
+  return [e.name, e.message].filter(Boolean).join(": ") || String(e);
+}
+// fullscreen, then sideways (most browsers lock only in fullscreen); in a
+// tap or shortly after one
 function goSideways() {
-  if (!canLockSideways()) return;
+  const ua = navigator.userActivation;
+  const last = handheld.last = {
+    at: new Date().toTimeString().slice(0, 8),
+    tap: ua ? (ua.isActive ? "yes" : "no") : "?",
+    fullscreen: "", lock: "",
+  };
+  if (!canGoSideways()) { last.fullscreen = last.lock = "not in this browser"; return; }
   handheld.sideways = true;
   const lock = function () {
-    screen.orientation.lock("landscape").then(function () { handheld.locked = true; }, function () { /* not here */ });
+    if (!canLockSideways()) { last.lock = "not in this browser"; return; }
+    last.lock = "asked";
+    screen.orientation.lock("landscape").then(function () {
+      handheld.locked = true;
+      last.lock = "ok";
+    }, function (e) { last.lock = "refused (" + errorText(e) + ")"; });
   };
-  if (document.fullscreenElement) { lock(); return; }
-  document.documentElement.requestFullscreen({ navigationUI: "hide" }).then(function () {
+  if (fullscreenNow()) { last.fullscreen = "already"; lock(); return; }
+  if (!fullscreenApi()) { last.fullscreen = "not in this browser"; lock(); return; }
+  last.fullscreen = "asked";
+  enterFullscreen().then(function () {
     handheld.fullscreen = true;
+    last.fullscreen = "ok";
     lock();
-  }, function () { /* no tap to allow it: the note offers one */ });
+  }, function (e) {
+    last.fullscreen = "refused (" + errorText(e) + ")";
+    // once a visit: why, for a report
+    if (!handheld.refusedSaid && window.webosuMenu) {
+      handheld.refusedSaid = true;
+      const said = "The browser did not allow fullscreen (" + errorText(e) + ").";
+      window.webosuMenu.notify(said, { ms: 8000 });
+    }
+  });
+}
+// the performance report's line
+function sidewaysReport() {
+  const l = handheld.last;
+  return "handheld " + (isHandheld() ? "yes" : "no") +
+    ", fullscreen API " + (fullscreenApi() || "none") +
+    ", orientation lock " + (canLockSideways() ? "yes" : "no") +
+    ", now " + (fullscreenNow() ? "fullscreen" : "not fullscreen") +
+    (l ? "; last try " + l.at + " (in a tap: " + l.tap + "): fullscreen " + l.fullscreen + ", lock " + (l.lock || "not asked")
+      : "; no try yet");
 }
 function paintUpright() {
   handheld.upright = handheld.open && isHandheld() && window.innerHeight > window.innerWidth;
@@ -115,7 +217,7 @@ function makeUprightNote() {
   const text = document.createElement("p");
   text.textContent = "The map is paused until then.";
   note.appendChild(text);
-  if (canLockSideways()) {
+  if (canGoSideways()) {
     const btn = document.createElement("button");
     btn.type = "button";
     btn.textContent = "Fullscreen, sideways";
@@ -149,18 +251,20 @@ window.addEventListener("popstate", function () {
   armBack();
 });
 window.addEventListener("resize", paintUpright);
-document.addEventListener("fullscreenchange", function () {
-  if (document.fullscreenElement) return;
-  // left the fullscreen this asked for (Android's Back): pause
-  const was = handheld.fullscreen;
-  handheld.fullscreen = false;
-  handheld.locked = false;
-  const pb = window.playback;
-  if (was && handheld.open && pb && !window.game.paused && !pb.ended) pb.pause();
+FS_CHANGE.forEach(function (type) {
+  document.addEventListener(type, function () {
+    if (fullscreenNow()) return;
+    // left the fullscreen this asked for (Android's Back): pause
+    const was = handheld.fullscreen;
+    handheld.fullscreen = false;
+    handheld.locked = false;
+    const pb = window.playback;
+    if (was && handheld.open && pb && !window.game.paused && !pb.ended) pb.pause();
+  });
 });
 // Continue (a tap) goes back to fullscreen and sideways
 document.addEventListener("click", function (e) {
-  if (!handheld.open || !handheld.sideways || document.fullscreenElement) return;
+  if (!handheld.open || !handheld.sideways || fullscreenNow()) return;
   if (e.target instanceof Element && e.target.closest("#pausebtn-continue")) goSideways();
 }, true);
 // A tap that starts a map (a difficulty, Play again) allows fullscreen for a
@@ -179,13 +283,13 @@ function noMapAfterAll() {
     try { screen.orientation.unlock(); } catch (e) { /* ignore */ }
     handheld.locked = false;
   }
-  if (handheld.fullscreen && document.fullscreenElement) {
+  if (handheld.fullscreen && fullscreenNow()) {
     handheld.fullscreen = false;
-    document.exitFullscreen().catch(function () { /* ignore */ });
+    leaveFullscreen();
   }
   handheld.sideways = false;
 }
-window.webosuSideways = { begin: sidewaysForMap, cancel: noMapAfterAll };
+window.webosuSideways = { begin: sidewaysForMap, cancel: noMapAfterAll, report: sidewaysReport };
 function openHandheld() {
   handheld.open = true;
   handheld.early = false;
@@ -207,9 +311,9 @@ function closeHandheld() {
     try { screen.orientation.unlock(); } catch (e) { /* ignore */ }
     handheld.locked = false;
   }
-  if (handheld.fullscreen && document.fullscreenElement) {
+  if (handheld.fullscreen && fullscreenNow()) {
     handheld.fullscreen = false;
-    document.exitFullscreen().catch(function () { /* ignore */ });
+    leaveFullscreen();
   }
   handheld.sideways = false;
   // take the map's history entry away again
@@ -475,9 +579,8 @@ async function launchOSU(osu, beatmapid, version, opts) {
     } catch (e) { game.trail = []; }
 
   // switch page to game view
-  if (game.autofullscreen && !document.fullscreenElement) {
-    const fs = document.documentElement.requestFullscreen();
-    if (fs && fs.catch) fs.catch(function () { /* no tap to allow it */ });
+  if (game.autofullscreen && !fullscreenNow() && fullscreenApi()) {
+    enterFullscreen().catch(function () { /* no tap to allow it */ });
   }
   openHandheld();
   // A text box that kept focus (e.g. search) would keep receiving the

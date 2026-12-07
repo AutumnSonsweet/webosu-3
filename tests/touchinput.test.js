@@ -260,3 +260,51 @@ test("touch: without lockDistance every finger in the playfield aims", () => {
   r.t.start([P(2, 100, 100)]);
   H.deepEq(r.take(), ["jump 100,100", "press M2 @100,100"]);
 });
+
+test("touch: a finger aiming holds sliders without a button; the hold ends when it lifts", () => {
+  const r = rig();
+  const holds = [];
+  r.env.hold = (on) => holds.push(on);
+  r.t.start([P(1, 300, 200)]);
+  H.deepEq(holds, [true], "the aim finger lands: holding");
+  r.t.start([P(2, 50, 300)]);
+  r.t.end([P(2, 50, 300)]);
+  H.eq(r.down.M1, false, "it gave its button to the tap");
+  H.deepEq(holds, [true], "still holding (sliders follow it) though no button is down");
+  r.t.end([P(1, 300, 200)]);
+  H.deepEq(holds, [true, false], "lifted");
+  // taps alone hold nothing; under Relax (no hits) touches never hold
+  r.t.start([P(3, 50, 300)]);
+  r.t.end([P(3, 50, 300)]);
+  H.deepEq(holds, [true, false], "a tap in the zone: no hold");
+  const relax = rig({ hits: false });
+  const rh = [];
+  relax.env.hold = (on) => rh.push(on);
+  relax.t.start([P(1, 300, 200)]);
+  H.deepEq(rh, [], "Relax: auto holds");
+  r.t.start([P(4, 300, 200)]);
+  r.t.reset();
+  H.deepEq(holds, [true, false, true, false], "reset lets go");
+});
+
+test("touch: once the zone has been tapped, the finger aiming keeps the cursor until it lifts", () => {
+  const r = rig();
+  r.env.lockDistance = () => 40;
+  r.env.onObject = (x, y) => x === 600 && y === 100;
+  r.t.start([P(1, 300, 200)]); // in empty space, not moving
+  r.t.start([P(2, 50, 300)]); // the left hand taps the zone
+  r.t.end([P(2, 50, 300)]);
+  r.take();
+  r.t.start([P(3, 450, 350)]); // a left finger strays into the playfield
+  H.deepEq(r.take(), ["press M1 @300,200"], "a tap at the cursor, no jump");
+  r.t.end([P(3, 450, 350)]);
+  r.take();
+  r.t.start([P(4, 600, 100)]);
+  H.deepEq(r.take(), ["jump 600,100", "press M1 @600,100"], "on an object: still aims there");
+  r.t.end([P(4, 600, 100), P(1, 300, 200)]);
+  r.take();
+  // a new aim finger is not paired until the zone is tapped again
+  r.t.start([P(5, 300, 200)]);
+  r.t.start([P(6, 450, 350)]);
+  H.deepEq(r.take(), ["jump 300,200", "press M1 @300,200", "jump 450,350", "press M2 @450,350"], "fresh: the next finger aims");
+});
