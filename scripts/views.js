@@ -329,6 +329,9 @@
             bin.setAttribute("aria-label", "Delete from this browser");
             bin.innerHTML = BIN_SVG;
             (b.foot || b).appendChild(bin);
+            // the right-click menu's delete is this view's, with its Undo
+            b.localDelete = function () { softDelete([sidOf(b)]); };
+            if (!b.menuItems && typeof beatmapMenuItems === "function") b.menuItems = function () { return beatmapMenuItems(b); };
         }
         // a few at a time, the first on show first
         var queue = [], running = 0;
@@ -604,10 +607,11 @@
     function isCount(n) { return typeof n === "number" && isFinite(n); }
     // History: the plays in this browser, one row each: the grade, the map,
     // the mods and when, the hit counts, pp, accuracy, score and combo, and
-    // two buttons: play the difficulty again, or find the map in Search.
-    // Above them: a filter, the grades and mods to show, the best play of
-    // each difficulty only, and the order. Plays saved before the counts
-    // and pp were kept show a dash for them.
+    // two buttons: play the difficulty again, or locate the map in Search.
+    // A right-click adds playing it with the play's mods, and deleting the
+    // record. Above them: a filter, the grades and mods to show, the best
+    // play of each difficulty only, and the order. Plays saved before the
+    // counts and pp were kept show a dash for them.
     var HISTORY_SORTS = [
         { id: "newest", label: "Newest" }, { id: "pp", label: "Highest pp" }, { id: "score", label: "Highest score" },
         { id: "acc", label: "Best accuracy" }, { id: "stars", label: "Highest stars" }, { id: "combo", label: "Highest combo" },
@@ -695,24 +699,85 @@
         function accOf(s) { return num(String(s.acc || "").replace("%", "")); }
         function modsOf(s) { return String(s.mods || "").split(/[+,\s]+/).filter(Boolean); }
 
-        function playAgain(s, r, btn) {
+        // opts.mods: the play's own mods (the right-click's "same mods")
+        function playAgain(s, r, opts) {
             if (r.classList.contains("busy")) return;
+            var btn = r.querySelector(".play-again");
             r.classList.add("busy");
-            btn.disabled = true;
+            if (btn) btn.disabled = true;
             // the row stands in for a card (scripts/downloader.js): the
             // download's progress runs along its bottom
             r.sid = s.sid;
             r.setdata = { title: s.title, artist: s.artist, creator: s.creator };
-            function done() { r.classList.remove("busy"); btn.disabled = false; }
+            function done() { r.classList.remove("busy"); if (btn) btn.disabled = false; }
             r.onDownloadFailed = done;
             whenGameReady(function () {
                 if (gone) return;
                 startdownload(r, function (blob) {
                     done();
                     if (gone || box.hidden) return;
-                    launchGame(blob, s.bid, s.version);
+                    launchGame(blob, s.bid, s.version, opts);
                 });
             });
+        }
+
+        // ---- deleting records, with a few seconds to undo ----
+        function samePlay(a, b) {
+            return a && b && a.time === b.time && String(a.bid) === String(b.bid) && String(a.score) === String(b.score);
+        }
+        // the list again, as far down as it was
+        function reshow() {
+            var se = document.scrollingElement || document.documentElement;
+            var y = se.scrollTop, yb = document.body.scrollTop, n = pos;
+            show();
+            while (pos < Math.min(n, shown.length)) page();
+            se.scrollTop = y;
+            document.body.scrollTop = yb;
+        }
+        // the record goes from storage when the notice does; the game keeps
+        // its own copy of the list (window.playHistory1000) and saves it
+        // after each play, so it goes from that too
+        function forget(s) {
+            var drop = function (list) {
+                for (var i = list.length - 1; i >= 0; --i) if (samePlay(list[i], s)) { list.splice(i, 1); return true; }
+                return false;
+            };
+            var mem = window.playHistory1000;
+            if (Array.isArray(mem)) {
+                drop(mem);
+                window.localforage.setItem("playhistory1000", mem, function (err) { if (err) console.error("Error saving play history"); });
+                return;
+            }
+            window.localforage.getItem("playhistory1000", function (err, items) {
+                if (err || !Array.isArray(items) || !drop(items)) return;
+                window.localforage.setItem("playhistory1000", items, function (e) { if (e) console.error("Error saving play history"); });
+            });
+        }
+        function deleteRecord(s) {
+            var at = -1;
+            plays.some(function (p, i) { if (samePlay(p, s)) { at = i; return true; } return false; });
+            if (at === -1) return;
+            var p = plays.splice(at, 1)[0];
+            reshow();
+            var undone = false;
+            window.webosuMenu.notify("Record deleted.", {
+                undo: function () {
+                    undone = true;
+                    if (gone) return;
+                    plays.splice(Math.min(at, plays.length), 0, p);
+                    reshow();
+                },
+                done: function () { if (!undone) forget(p); },
+            });
+        }
+        function menuItems(s, r) {
+            var items = [
+                { label: "Play again", disabled: !s.sid, action: function () { playAgain(s, r); } },
+                { label: "Play again (same mods)", disabled: !s.sid, action: function () { playAgain(s, r, { mods: String(s.mods || "") }); } },
+                { label: "Locate", disabled: !s.sid && !s.title, action: function () { location.hash = locateHash(s); } },
+            ];
+            if (window.webosuMenu) items.push("-", { label: "Delete record", danger: true, action: function () { deleteRecord(s); } });
+            return items;
         }
 
         function row(s) {
@@ -733,7 +798,7 @@
             var main = make("div", "play-main");
             var title = make("a", "play-title");
             title.href = locateHash(s);
-            title.title = "Find in Search";
+            title.title = "Locate";
             title.appendChild(make("span", "", s.title || "Unknown"));
             title.appendChild(make("span", "play-version", " [" + (s.version || "?") + "]"));
             main.appendChild(title);
@@ -792,17 +857,18 @@
                 again.innerHTML = PLAY_SVG;
                 again.title = "Play again (with the mods chosen now)";
                 again.setAttribute("aria-label", "Play again");
-                again.onclick = function () { playAgain(s, r, again); };
+                again.onclick = function () { playAgain(s, r); };
                 acts.appendChild(again);
                 var find = make("button", "play-act play-locate");
                 find.type = "button";
                 find.innerHTML = LOCATE_SVG;
-                find.title = "Find in Search";
-                find.setAttribute("aria-label", "Find in Search");
+                find.title = "Locate";
+                find.setAttribute("aria-label", "Locate");
                 find.onclick = function () { location.hash = locateHash(s); };
                 acts.appendChild(find);
             }
             r.appendChild(acts);
+            r.menuItems = function () { return menuItems(s, r); };
             list.appendChild(r);
         }
 
@@ -909,7 +975,14 @@
             bar.hidden = false;
             show();
         });
-        return { dispose: function () { gone = true; clearTimeout(typing); } };
+        return {
+            dispose: function () {
+                gone = true;
+                clearTimeout(typing);
+                // a record deleted just now goes now: coming back shows it gone
+                if (window.webosuMenu) window.webosuMenu.settle();
+            },
+        };
     }
 
     function renderFaq(box) {
@@ -1117,7 +1190,7 @@
         }
 
         var source = null, sid = null, sidShown = null;
-        // History's Find in Search (#search?q=<set>&bid=<difficulty>): the
+        // History's Locate (#search?q=<set>&bid=<difficulty>): the
         // set's card is shown, lit up, with its difficulties open and the
         // one played marked
         var locate = null;

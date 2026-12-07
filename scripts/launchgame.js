@@ -59,7 +59,10 @@ function clearGameStage(stage) {
   }
 }
 
-async function launchOSU(osu, beatmapid, version) {
+// opts.mods: the mods of a play in History ("HD+DT"), for this play and its
+// retries only (History's "Play again (same mods)"); else those chosen on
+// the Mods screen.
+async function launchOSU(osu, beatmapid, version, opts) {
   // NOTE: PIXI comes from window.PIXI, bridged by the initgame entry
   // module (v8 ships no global build). Difficulty launch is gated on
   // window.scriptReady, so the bridge always exists by the time we run.
@@ -99,8 +102,13 @@ async function launchOSU(osu, beatmapid, version) {
   } catch (e) { /* ignore */ }
   // update game settings (before init: they pick the canvas resolution)
   if (window.gamesettings) {
-    window.gamesettings.refresh();
-    window.gamesettings.loadToGame();
+    const gs = window.gamesettings;
+    gs.refresh();
+    if (opts && typeof opts.mods === "string" && typeof loadRecordedModsToGame === "function") {
+      loadRecordedModsToGame(opts.mods); // scripts/settings.js
+    } else {
+      gs.loadToGame();
+    }
   }
   console.log("launching PIXI app");
   // launch PIXI app (v8: options move to async init; force WebGL since
@@ -609,7 +617,7 @@ async function launchOSU(osu, beatmapid, version) {
   window.animationRequestID = window.requestAnimationFrame(gameLoop);
 }
 
-function launchGame(osublob, beatmapid, version) {
+function launchGame(osublob, beatmapid, version, opts) {
   // unzip osz & parse beatmap
   let fs = new zip.fs.FS();
   fs.root.importBlob(
@@ -617,7 +625,7 @@ function launchGame(osublob, beatmapid, version) {
     function () {
       let osu = new Osu(fs.root);
       osu.ondecoded = function () {
-        launchOSU(osu, beatmapid, version);
+        launchOSU(osu, beatmapid, version, opts);
       };
       osu.onerror = function () {
         console.error("osu parse error");

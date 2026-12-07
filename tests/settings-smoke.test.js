@@ -323,3 +323,43 @@ test("settings: the skin choice is checked and reaches the game", () => {
   sel.value = "default";
   sel.onchange();
 });
+
+test("settings: a History play's mods become the Mods-screen settings (Play again, same mods)", () => {
+  const m = modSettingsFromText("HD+HR+1.25x", {});
+  H.eq(m.hidden, true, "HD");
+  H.eq(m.hardrock, true, "HR");
+  H.eq(m.doubletime, false, "not DT");
+  H.eq(m.adjustSpeed, 1.25, "the speed");
+  H.eq(m.adjustAR, -1, "no DA: the adjust is off");
+  H.eq(m.lockAR, false, "and so are the locks");
+  for (const k of MOD_SETTING_KEYS) H.assert(k in m, "every mod setting given: " + k);
+  // nothing: no mods at all
+  const none = modSettingsFromText("", { hidden: true });
+  H.assert(MOD_SETTING_KEYS.every((k) => none[k] === false || none[k] === -1), "no mods: all off");
+  // the rate mods as they are; a speed out of range is held to it
+  const nc = modSettingsFromText("EZ+NC+RL+3x", {});
+  H.eq(nc.nightcore, true, "NC");
+  H.eq(nc.doubletime, false, "NC alone");
+  H.eq(nc.easy && nc.relax, true, "EZ, RL");
+  H.eq(nc.adjustSpeed, 2, "speed held to 2x");
+  H.eq(modSettingsFromText("DC+AP+AT", {}).daycore, true, "DC");
+  // DA keeps the adjust chosen now (History keeps no values)
+  const da = modSettingsFromText("DT+DA", { adjustAR: 9.5, adjustCS: -1, adjustOD: 8, adjustHP: -1, lockAR: true, lockOD: false });
+  H.eq(da.adjustAR, 9.5, "AR kept");
+  H.eq(da.adjustOD, 8, "OD kept");
+  H.eq(da.lockAR, true, "lock kept");
+  H.eq(da.doubletime, true, "DT");
+});
+
+test("settings: Play again with the same mods leaves the Mods screen's choice alone", () => {
+  setOptionPanel();
+  gamesettings.hidden = true;
+  gamesettings.doubletime = false;
+  loadRecordedModsToGame("DT"); // launchOSU with opts.mods (scripts/launchgame.js)
+  H.eq(window.game.doubletime, true, "the game plays DT");
+  H.eq(window.game.hidden, false, "without the HD chosen now");
+  H.eq(gamesettings.hidden, true, "the Mods screen still has HD");
+  H.eq(gamesettings.doubletime, false, "and not DT");
+  gamesettings.hidden = false;
+  gamesettings.loadToGame();
+});
