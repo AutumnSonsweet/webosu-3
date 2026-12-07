@@ -1,19 +1,13 @@
 // Touch play wired into a REAL Playback (playerActions.js + touchinput.js):
 // a phone held sideways, touch events dispatched on the game window. The
-// state machine itself is covered in touchinput.test.js. Skipped when the
-// beatmap fixtures are absent (see headless-game.test.js).
+// state machine itself is covered in touchinput.test.js. The beatmap
+// fixture: see headless-game.test.js.
 "use strict";
 const fs = require("fs");
 const path = require("path");
 const H = require("./helpers");
 
 const FIXDIR = path.join(__dirname, "fixtures", "map1");
-try {
-  fs.accessSync(path.join(FIXDIR, "audio.mp3"));
-} catch (e) {
-  test("touch play: fixtures absent, skipping", () => {});
-  return;
-}
 
 // the window of a touch screen: "ontouchstart" in window, listeners kept
 const listeners = {};
