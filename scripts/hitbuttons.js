@@ -6,8 +6,11 @@
 // holds it too. Autoplay and Relax press through "auto" alone.
 //
 // The game reads game.K1down, K2down, M1down, M2down (the key counter) and
-// game.down (any of them, or auto: sliders, spinners, the cursor's pulse);
-// they are written here only, whenever something changes.
+// game.down (any of them, or auto, or a finger aiming: sliders, spinners,
+// the cursor's pulse); they are written here only, whenever something
+// changes. A finger aiming on a touch screen holds sliders and spinners
+// without a button, as in osu!droid, once it has given its button to the
+// tapping hand (touchinput.js).
 
 /** @typedef {"K1" | "K2" | "M1" | "M2"} Button */
 /**
@@ -33,6 +36,8 @@ export class HitButtons {
     this.holders = { K1: 0, K2: 0, M1: 0, M2: 0 };
     /** Autoplay or Relax holding */
     this.auto = false;
+    /** a finger aiming on a touch screen */
+    this.touchHold = false;
     this.sync();
   }
 
@@ -83,10 +88,18 @@ export class HitButtons {
     this.sync();
   }
 
+  /** @param {boolean} on a finger aiming holds sliders and spinners, or not */
+  setTouchHold(on) {
+    if (this.touchHold === on) return;
+    this.touchHold = on;
+    this.sync();
+  }
+
   /** Everything lets go (pause, resume): nothing held keeps hitting. */
   releaseAll() {
     for (const b of BUTTONS) this.holders[b] = 0;
     this.auto = false;
+    this.touchHold = false;
     this.sync();
   }
 
@@ -97,6 +110,6 @@ export class HitButtons {
     g.K2down = h.K2 !== 0;
     g.M1down = h.M1 !== 0;
     g.M2down = h.M2 !== 0;
-    g.down = this.auto || g.K1down || g.K2down || g.M1down || g.M2down;
+    g.down = this.auto || this.touchHold || g.K1down || g.K2down || g.M1down || g.M2down;
   }
 }

@@ -61,5 +61,5 @@ interface Window {
   /** views.js: the views of index.html (absent on the other pages). */
   webosuViews?: { current(): string | null; refresh(): void };
   /** launchgame.js: phones go fullscreen and sideways at the tap that starts a map. */
-  webosuSideways?: { begin(): void; cancel(): void };
+  webosuSideways?: { begin(): void; cancel(): void; report(): string };
 }

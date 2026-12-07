@@ -178,6 +178,7 @@ test("i18n: literal UI strings in the scripts are translated", () => {
     ["mapped by Monstrata", "谱师：Monstrata"],
     ["Play Insane", "开始游玩 Insane"],
     ["Could not start this difficulty (empty track).", "无法开始这个难度（empty track）。"],
+    ["The browser did not allow fullscreen (NotAllowedError: Permissions check failed).", "浏览器没有允许全屏（NotAllowedError: Permissions check failed）。"],
     ["This map's video (.avi) can't play in browsers. Only mp4/webm/ogv/mov work.",
       "这张谱面的视频（.avi）无法在浏览器中播放，只支持 mp4/webm/ogv/mov。"],
     ["This download has no playable audio (missing file). Try re-downloading the map.",

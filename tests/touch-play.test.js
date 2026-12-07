@@ -164,8 +164,10 @@ test("touch play: aim in the playfield, tap beside it, the pause button", async 
   fire("touchend", [[2, 60, 100]]);
   H.assert(game.M1down && !game.M2down, "each finger lets go of its own button");
   fire("touchcancel", [[3, 50, 300]]);
-  H.assert(!game.down, "cancelled: up");
+  H.assert(!game.M1down && !game.M2down, "cancelled: both buttons up");
+  H.assert(game.down, "the aim finger, still down, holds sliders without a button");
   fire("touchend", [[1, sx(200), sy(150)]]);
+  H.assert(!game.down, "every finger up: nothing held");
 
   // a mouse on a touch screen: the mouse letting go of M1 does not let go
   // of a finger holding it, nor the finger of the mouse's

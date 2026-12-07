@@ -429,6 +429,7 @@
         [/^(\d+) beatmaps?, (.+)$/, "$1 张谱面，共 $2"],
         [/^Play (.+)$/, "开始游玩 $1"],
         [/^Could not start this difficulty \((.*)\)\.$/, "无法开始这个难度（$1）。"],
+        [/^The browser did not allow fullscreen \((.*)\)\.$/, "浏览器没有允许全屏（$1）。"],
         [/^Audio clock glitch detected \((.*)\)\. If the game misbehaves, please report this\.$/,
             "检测到音频时钟异常（$1）。如果游戏表现异常，请反馈此问题。"],
         [/^This download has no playable audio \((.*)\)\. Try re-downloading the map\.$/,

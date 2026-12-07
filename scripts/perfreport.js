@@ -515,6 +515,11 @@
     L.push("cpu threads " + env.threads + ", memory " + (env.memoryGB || "?") + " GB" +
       (env.battery ? ", battery " + env.battery.level + "% " + (env.battery.charging ? "charging" : "NOT charging") : ""));
     L.push("screen " + env.screen + " dpr " + env.dpr + ", window " + env.window);
+    // phones: fullscreen and sideways at the tap that opens a map
+    // (launchgame.js), and how the last try went
+    if (window.webosuSideways && typeof window.webosuSideways.report === "function") {
+      try { L.push("phone: " + window.webosuSideways.report()); } catch (e) { /* ignore */ }
+    }
     var g = env.gpu || {};
     L.push("gpu: " + (g.gpu || "?") + " | " + (g.vendor || "") + " | webgl" + (g.webgl || 0) +
       (g.softwareFallback ? " | SOFTWARE FALLBACK" : ""));
