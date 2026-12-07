@@ -29,7 +29,6 @@ var SKIN_IDS = ["default", "owc"]; // scripts/skin.js SKINS
 // size limit of the beatmap cache in MB (scripts/oszcache.js); 0 is off
 var OSZ_CACHE_SIZES = ["0", "128", "256", "512", "1024", "2048"];
 // where a tap hits at the cursor on touch screens (scripts/touchinput.js)
-var TOUCH_ZONES = ["left", "right", "off"];
 // statistics at the left edge while playing (scripts/overlay/stats.js
 // STAT_IDS, same order), shown as the in-game wording
 var HUD_STAT_IDS = ["pp", "sspp", "stars", "bpm", "ar", "cs", "od", "hp", "ur", "misses", "window"];
@@ -85,8 +84,8 @@ function sanitizeSettings(s) {
     delete out.language; // keep the default
   if ("skin" in out && SKIN_IDS.indexOf(out.skin) === -1)
     delete out.skin;
-  if ("touchTapZone" in out && TOUCH_ZONES.indexOf(out.touchTapZone) === -1)
-    delete out.touchTapZone;
+  // the touch tap zone went: every finger hits alike (scripts/touchinput.js)
+  delete out.touchTapZone;
   if ("oszCacheMB" in out) {
     if (OSZ_CACHE_SIZES.indexOf(String(out.oszCacheMB)) === -1) delete out.oszCacheMB;
     else out.oszCacheMB = String(out.oszCacheMB);
@@ -176,7 +175,6 @@ var defaultsettings = {
     disableButton: false,
     rawmouse: false, // high precision mouse: pointer lock + raw movement (scripts/mouselock.js)
     sensitivity: 1.0,
-    touchTapZone: "left", // touch: left | right | off (scripts/touchinput.js)
     K1name: "Z",
     K2name: "X",
     Kpausename: "SPACE",
@@ -306,7 +304,6 @@ function setOptionPanel() {
       window.game.allowMouseButton = !this.disableButton;
       window.game.highPrecisionMouse = !!this.rawmouse;
       window.game.mouseSensitivity = parseFloat(this.sensitivity) || 1;
-      window.game.touchTapZone = this.touchTapZone;
       window.game.K1keycode = this.K1keycode;
       window.game.K2keycode = this.K2keycode;
       window.game.ESCkeycode = this.Kpausekeycode;
@@ -601,11 +598,6 @@ function setOptionPanel() {
   bindrange("sensitivity-range", "sensitivity", function (v) {
     return v.toFixed(2) + "x";
   });
-  bindselect("touchzone-select", "touchTapZone", [
-    { value: "left", label: "Left" },
-    { value: "right", label: "Right" },
-    { value: "off", label: "Off" },
-  ]);
   bindkeyselector("lbutton1select", "K1name", "K1keycode");
   bindkeyselector("rbutton1select", "K2name", "K2keycode");
   bindkeyselector("pausebutton2select", "Kpause2name", "Kpause2keycode");

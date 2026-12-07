@@ -58,7 +58,6 @@ function main() {
         allowMouseScroll: true,
         highPrecisionMouse: false, // pointer lock + raw movement (scripts/mouselock.js)
         mouseSensitivity: 1.0,
-        touchTapZone: "left", // touch: left | right | off (scripts/touchinput.js)
         K1keycode: 90,
         K2keycode: 88,
         ESCkeycode: 27,

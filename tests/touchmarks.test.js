@@ -1,5 +1,6 @@
-// touchmarks.js: a fainter cursor under each finger but the driving one,
-// popping as it lands and fading as it lifts; the cursor pops at a press.
+// touchmarks.js: the cursor under each finger but the one with the cursor,
+// popping as it lands and fading as it lifts; a press pops the cursor of
+// the finger it was judged at.
 "use strict";
 const H = require("./helpers");
 const M = H.loadModule("scripts/touchmarks.js");
@@ -61,6 +62,22 @@ test("touchmarks: a touch id coming back is a new finger; one becoming the drive
   // two aim fingers: the driver lifts, the cursor goes back to the other
   r.marks.paint([T(2, 80, 250)], 2, 1100, 1);
   H.deepEq(r.dropped, [s], "the cursor is there now: no mark");
+});
+
+test("touchmarks: a press judged at another finger pops that finger's cursor, not the cursor", () => {
+  const r = rig();
+  r.marks.paint([T(1, 500, 200), T(2, 60, 300)], 1, 0, 1);
+  r.marks.paint([T(1, 500, 200), T(2, 60, 300)], 1, LAND_MS, 1);
+  const s = r.made[0];
+  H.near(s.scale.x, 1, 1e-9, "settled");
+  r.marks.kick(1000, 2);
+  r.marks.paint([T(1, 500, 200), T(2, 60, 300)], 1, 1000, 1);
+  H.near(s.scale.x, 1 + KICK_POP, 1e-9, "finger 2's cursor pops");
+  H.near(r.marks.cursorScale(1000), 1, 1e-9, "the cursor does not");
+  r.marks.paint([T(1, 500, 200), T(2, 60, 300)], 1, 1000 + KICK_MS, 1);
+  H.near(s.scale.x, 1, 1e-9, "and settles");
+  r.marks.kick(2000, 9);
+  H.near(r.marks.cursorScale(2000), 1, 1e-9, "a finger with no mark yet (just landing): nothing more");
 });
 
 test("touchmarks: the cursor pops at a press; clear lets every mark go", () => {

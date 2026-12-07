@@ -64,7 +64,6 @@ function makeGame(over) {
     autoplay: false, autopilot: false, relax: false,
     hideNumbers: false, hideGreat: false, hideFollowPoints: false,
     showKeyCounter: false,
-    touchTapZone: "left",
     mouseX: 256, mouseY: 192, mouse: null,
     K1down: false, K2down: false, M1down: false, M2down: false, down: false,
     paused: false, finished: false, cursor: null,
@@ -130,7 +129,7 @@ function fire(type, touches) {
   return e;
 }
 
-test("touch play: aim in the playfield, tap beside it, the pause button", async () => {
+test("touch play: every finger hits, the cursor stays with its finger, the pause button", async () => {
   const { game, pb } = await boot();
   for (const t of ["touchstart", "touchmove", "touchend", "touchcancel"])
     H.eq((listeners[t] || []).length, 1, t + " listened to");
@@ -148,24 +147,28 @@ test("touch play: aim in the playfield, tap beside it, the pause button", async 
   H.assert(game.M1down && !game.M2down && game.down, "M1 down");
   H.assert(game.trailSnap, "no trail across the jump");
 
-  // the tap hand, left of the playfield: hits at the cursor, frees M1
+  // a second finger, left of the playfield: hits too; the cursor stays
   e = fire("touchstart", [[2, 30, 200]]);
   H.assert(e.prevented, "taken");
-  H.near(game.mouseX, 100, 1e-9, "the cursor stays");
-  H.assert(game.M2down && !game.M1down, "M2 down, the aim hand gave M1 back");
+  H.near(game.mouseX, 100, 1e-9, "the cursor stays with the first finger");
+  H.assert(game.M1down && game.M2down, "M2 down too");
   H.deepEq(presses, [2, 3], "key counter: M1 then M2");
 
   fire("touchmove", [[1, sx(200), sy(150)], [2, 60, 100]]);
-  H.near(game.mouseX, 200, 1e-9, "the aim finger slides the cursor");
-  H.near(game.mouseY, 150, 1e-9, "the tap finger does not");
+  H.near(game.mouseX, 200, 1e-9, "the first finger slides the cursor");
+  H.near(game.mouseY, 150, 1e-9, "the second does not");
+  const places = game.touchPoints().map((p) => [p.id, Math.round(p.x), Math.round(p.y)]);
+  H.deepEq(places, [[1, 200, 150], [2, Math.round((60 - 214) * 512 / 416), Math.round((100 - 39) * 384 / 312)]],
+    "every finger listed for sliders and spinners, in osu! pixels");
 
   fire("touchstart", [[3, 50, 300]]);
-  H.assert(game.M1down && game.M2down, "a second tap finger takes M1");
+  H.assert(game.M1down && game.M2down, "a third finger takes the button held longest");
+  H.deepEq(presses, [2, 3, 2], "M1 again");
   fire("touchend", [[2, 60, 100]]);
   H.assert(game.M1down && !game.M2down, "each finger lets go of its own button");
   fire("touchcancel", [[3, 50, 300]]);
   H.assert(!game.M1down && !game.M2down, "cancelled: both buttons up");
-  H.assert(game.down, "the aim finger, still down, holds sliders without a button");
+  H.assert(game.down, "the first finger, still down, holds sliders without a button");
   fire("touchend", [[1, sx(200), sy(150)]]);
   H.assert(!game.down, "every finger up: nothing held");
 
@@ -197,11 +200,10 @@ test("touch play: aim in the playfield, tap beside it, the pause button", async 
   e = fire("touchstart", [[4, 700, 300, pb.skipButton]]);
   H.assert(!e.prevented && !game.down, "not a hit, and the click goes through");
 
-  // the pause button: on the right (the zone is left), a tap pauses
+  // the pause button, top right: a tap pauses
   const btn = dom.body.children.find((c) => c.className === "touch-pause");
   H.assert(btn, "pause button on a touch screen");
   H.eq(pb.touchPauseButton, btn);
-  H.assert(!btn.classList.contains("at-left"), "away from the left zone");
   const ev = { stopPropagation() { this.stopped = true; }, preventDefault() { this.prevented = true; } };
   const at = (id, x, y) => Object.assign({}, ev, { changedTouches: [{ identifier: id, clientX: x, clientY: y }] });
   // a finger landing on it and sliding away (a jump passing over it)
@@ -229,15 +231,87 @@ test("touch play: aim in the playfield, tap beside it, the pause button", async 
   pb.keyCounter = counter;
   pb.destroy();
   H.assert(!btn.parentNode, "the button goes with the map");
+  H.eq(game.touchPoints, null, "the fingers' list goes with it");
   for (const t of ["touchstart", "touchmove", "touchend", "touchcancel"])
     H.eq((listeners[t] || []).length, 0, t + " listener removed");
 });
 
-test("touch play: the pause button moves left when the zone is on the right; Autoplay keeps it", async () => {
-  const { pb } = await boot({ touchTapZone: "right", autoplay: true });
+test("touch play: Autoplay keeps the pause button; touches do not play", async () => {
+  const { pb } = await boot({ autoplay: true });
   const btn = pb.touchPauseButton;
   H.assert(btn && dom.body.children.includes(btn), "pause button");
-  H.assert(btn.classList.contains("at-left"), "on the left");
   H.eq((listeners.touchstart || []).length, 0, "Autoplay: touches do not play");
+  pb.destroy();
+});
+
+// play on until song time t (ms)
+function playTo(pb, t, each) {
+  for (let i = 0; i < 100000 && pb.osu.audio.getPosition() * 1000 < t; i++) {
+    ctx.currentTime += 0.008;
+    if (each) each();
+    pb.render(performance.now());
+  }
+}
+
+test("touch play: a tap anywhere hits the circle another finger rests on; that finger keeps the cursor", async () => {
+  const { game, pb } = await boot();
+  const sx = (x) => gfx.xoffset + x * gfx.width / 512, sy = (y) => gfx.yoffset + y * gfx.height / 384;
+  const circle = pb.hits.find((h) => h.type === "circle");
+  H.assert(circle, "a circle in the map");
+  // the right hand lands early, away from it, then slides onto it
+  const away = { x: circle.x > 256 ? 40 : 470, y: circle.y > 192 ? 40 : 340 };
+  fire("touchstart", [[1, sx(away.x), sy(away.y)]]);
+  playTo(pb, circle.time - 400);
+  fire("touchmove", [[1, sx(circle.x), sy(circle.y)]]);
+  playTo(pb, circle.time);
+  H.eq(circle.score, -1, "not hit yet: resting is not a press");
+  // the left hand taps beside the playfield
+  fire("touchstart", [[2, 20, 200]]);
+  H.assert(circle.score > 0, "hit, at the resting finger: " + circle.score);
+  H.near(game.mouseX, circle.x, 1e-9, "the cursor stays with the resting finger");
+  fire("touchend", [[2, 20, 200]]);
+  fire("touchend", [[1, sx(circle.x), sy(circle.y)]]);
+  pb.destroy();
+});
+
+test("touch play: a slider follows any finger in its follow circle, not only the cursor's", async () => {
+  const { game, pb } = await boot();
+  const sx = (x) => gfx.xoffset + x * gfx.width / 512, sy = (y) => gfx.yoffset + y * gfx.height / 384;
+  const slider = pb.hits.find((h) => h.type === "slider" && h.sliderTimeTotal >= 300);
+  H.assert(slider, "a long slider in the map");
+  // a finger resting beside the playfield has the cursor
+  fire("touchstart", [[1, 20, 200]]);
+  playTo(pb, slider.time);
+  // another lands on the head and follows the ball
+  fire("touchstart", [[2, sx(slider.x), sy(slider.y)]]);
+  H.assert(slider.score > 0 || (slider.judgements[0] && slider.judgements[0].points > 0), "the head hit");
+  H.near(game.mouseX, (20 - gfx.xoffset) * 512 / gfx.width, 1e-6, "the cursor stays with the first finger");
+  playTo(pb, slider.time + slider.sliderTimeTotal / 2, () => {
+    fire("touchmove", [[2, sx(slider.ball.x), sy(slider.ball.y)]]);
+  });
+  H.assert(slider.followSize > 1.01, "followed by the second finger: the follow circle grows");
+  playTo(pb, slider.time + slider.sliderTimeTotal + 30, () => {
+    fire("touchmove", [[2, sx(slider.ball.x), sy(slider.ball.y)]]);
+  });
+  const end = slider.judgements[slider.judgements.length - 1];
+  H.eq(end.points, 300, "the end reached");
+  H.assert(slider.ticks.every((t) => t.result), "every tick followed");
+  fire("touchend", [[2, 0, 0]]);
+  fire("touchend", [[1, 20, 200]]);
+  pb.destroy();
+});
+
+test("touch play: a spinner turns with the finger turning most", async () => {
+  const { pb } = await boot();
+  const hit = { x: 256, y: 192, rotation: 0, rotationProgress: 0 };
+  const at = (id, deg, r) => ({ id, x: 256 + r * Math.cos(deg * Math.PI / 180), y: 192 + r * Math.sin(deg * Math.PI / 180) });
+  pb.spinWithFingers(hit, [at(1, 0, 80), at(2, 180, 200)]);
+  H.eq(hit.rotation, 0, "fingers landing start from where they are");
+  pb.spinWithFingers(hit, [at(1, 30, 80), at(2, 181, 200)]);
+  H.near(hit.rotation, Math.PI / 6, 1e-9, "the finger turning most counts, once");
+  pb.spinWithFingers(hit, [at(2, 150, 200)]);
+  H.near(hit.rotation, Math.PI / 6 - 31 * Math.PI / 180, 1e-9, "a finger lifting: the other turns it back");
+  pb.spinWithFingers(hit, [at(2, 150, 200), at(3, 90, 50)]);
+  H.near(hit.rotationProgress, Math.PI / 6 + 31 * Math.PI / 180, 1e-9, "a finger landing adds nothing");
   pb.destroy();
 });

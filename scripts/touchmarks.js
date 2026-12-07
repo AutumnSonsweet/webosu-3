@@ -1,10 +1,11 @@
 // @ts-check
 // Feedback under the fingers in touch play, as osu!droid draws a cursor
-// under each finger. Every finger on the screen but the one driving the
-// cursor (the cursor itself is there) shows the cursor, fainter: it pops
-// as the finger lands and fades as it lifts. A press by any finger also
-// makes the cursor pop, where the hit is judged, so each tap of the other
-// hand shows there, though a button stays held all through a stream.
+// under each finger. Every finger on the screen but the one the cursor is
+// with (the cursor itself is there) shows the same cursor: it pops as the
+// finger lands and fades as it lifts. A press pops the cursor of the
+// finger where it was judged (touchinput.js: the finger on the object,
+// which may not be the one that pressed), so a tap of one hand shows where
+// the other rests.
 //
 // The sprites come from outside (make, drop): this keeps the timing and
 // the look, and is tested without a renderer.
@@ -12,7 +13,7 @@
 export const LAND_MS = 140; // the pop as a finger lands
 export const LIFT_MS = 180; // the fade as it lifts
 export const KICK_MS = 160; // the cursor's pop at a press
-export const MARK_ALPHA = 0.55;
+export const MARK_ALPHA = 1; // the same as the cursor
 export const MARK_POP = 0.35; // a mark starts 35% bigger
 export const KICK_POP = 0.25; // the cursor, 25%
 
@@ -47,7 +48,7 @@ export function kickScale(sincePress) {
 
 /**
  * @template S
- * @typedef {{ sprite: S, landedAt: number, liftedAt: number }} Mark
+ * @typedef {{ sprite: S, landedAt: number, liftedAt: number, kickAt: number }} Mark
  */
 
 /** @template {{ x: number, y: number, alpha: number, scale: { x: number, y: number } }} S */
@@ -80,9 +81,9 @@ export class TouchMarks {
       var m = this.live.get(c.id);
       // a fading mark whose touch id came back (browsers reuse them) is
       // a new finger
-      if (m && m.liftedAt >= 0) { m.landedAt = now; m.liftedAt = -1; }
+      if (m && m.liftedAt >= 0) { m.landedAt = now; m.liftedAt = -1; m.kickAt = -1e9; }
       if (!m) {
-        m = { sprite: this.make(), landedAt: now, liftedAt: -1 };
+        m = { sprite: this.make(), landedAt: now, liftedAt: -1, kickAt: -1e9 };
         this.live.set(c.id, m);
       }
       m.sprite.x = c.x;
@@ -98,12 +99,21 @@ export class TouchMarks {
       var look = markLook(now - mk.landedAt, mk.liftedAt < 0 ? -1 : now - mk.liftedAt);
       if (!look) { self.drop(mk.sprite); self.live.delete(id); return; }
       mk.sprite.alpha = look.alpha;
-      mk.sprite.scale.x = mk.sprite.scale.y = size * look.scale;
+      mk.sprite.scale.x = mk.sprite.scale.y = size * look.scale * kickScale(now - mk.kickAt);
     });
   }
 
-  /** A press: the cursor pops. @param {number} now */
-  kick(now) { this.kickAt = now; }
+  /**
+   * A press judged at a finger: its cursor pops. id null (or a finger with
+   * no mark, as one just landing, which pops anyway): the cursor.
+   * @param {number} now
+   * @param {number | null} [id]
+   */
+  kick(now, id) {
+    var m = id === null || id === undefined ? undefined : this.live.get(id);
+    if (m && m.liftedAt < 0) m.kickAt = now;
+    else if (id === null || id === undefined) this.kickAt = now;
+  }
 
   /** The cursor's scale factor now. @param {number} now */
   cursorScale(now) { return kickScale(now - this.kickAt); }

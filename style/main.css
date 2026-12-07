@@ -714,12 +714,6 @@ thead {
   top: calc(36px + env(safe-area-inset-top));
 }
 
-.touch-pause.at-left {
-  top: calc(8px + env(safe-area-inset-top));
-  right: auto;
-  left: calc(8px + env(safe-area-inset-left));
-}
-
 .touch-pause::before,
 .touch-pause::after {
   content: "";
