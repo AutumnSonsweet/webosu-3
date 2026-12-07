@@ -1,12 +1,12 @@
 <div align="center">
 
-<img src="icons/icon-192.png" width="88" alt="">
+<img src="icons/logo.png" width="96" alt="">
 
 # WebOsu 3
 
-Play osu! standard beatmaps in your browser, on a computer or a phone. Nothing to install.
+osu! in the browser (osu!standard)
 
-**[Play now](https://autumnsonsweet.github.io/webosu-3/)** · English · [简体中文](README.zh-CN.md)
+[Play now](https://autumnsonsweet.github.io/webosu-3/) | [简体中文](README.zh-CN.md)
 
 [![CI](https://github.com/AutumnSonsweet/webosu-3/actions/workflows/js-syntax.yml/badge.svg)](https://github.com/AutumnSonsweet/webosu-3/actions/workflows/js-syntax.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
@@ -15,60 +15,58 @@ Play osu! standard beatmaps in your browser, on a computer or a phone. Nothing t
 
 </div>
 
-WebOsu 3 is an unofficial web client for the standard mode of [osu!](https://osu.ppy.sh). It carries on from [WebOsu-2](https://github.com/WebOsu-2/webosu-2.github.io), itself based on [the original WebOsu](https://github.com/111116/webosu); WebOsu-2's maintainers moved on to [wosu!](https://github.com/Mostlime12195/wosu) in October 2026.
+## About
 
-Only osu! standard is supported, and scoring and judgement can differ from the official game.
+WebOsu 3 carries on from [WebOsu-2](https://github.com/WebOsu-2/webosu-2.github.io), which grew out of [WebOsu](https://github.com/111116/webosu) by 111116. WebOsu-2 was discontinued in October 2026, when its maintainers moved on to [wosu!](https://github.com/Mostlime12195/wosu).
+
+It is an unofficial implementation of [osu!](https://osu.ppy.sh). Only the standard mode is supported, and scoring and judgement differ from the official client.
 
 ## Features
 
-**Finding beatmaps**
+### Beatmaps
 
-- Browse new and popular maps, or search by title, artist, mapper, tags or source. Filter by status, genre and language, and by ranges of stars, AR, OD, CS, HP, length and BPM. A search lives in the address bar, so you can bookmark it.
-- Maps you download stay in the browser (256 MB by default) and open straight away next time. When space runs out, the maps you played longest ago go first.
-- Batch download: tick a few maps, then keep them in the browser or save them as `.osz` files.
-- History keeps every play with its grade, mods, hit counts, pp and accuracy. Sort and filter it, or play a map again.
+- Search through SayoBot with advanced filters: status, genre and language, and ranges of stars, AR, OD, CS, HP, length and BPM. The search is kept in the URL, so you can bookmark it.
+- Downloaded beatmaps are cached in the browser (256 MB by default) and open without downloading again.
+- Batch download, into the cache or as `.osz` files.
+- Play history with the grade, mods, pp and accuracy of every play. Filter it, sort it, or play a map again.
 
-**Playing**
+### Gameplay
 
-- Mouse, tablet, keyboard and touch screens. An optional high precision mode reads raw mouse movement, like osu!'s raw input.
-- A mods screen (F1) with the usual mods, plus a speed slider (0.5x to 2x) and CS, AR, OD and HP overrides.
-- Live pp, star rating, unstable rate and other stats on the left, as in McOsu, plus a key counter and a hit error meter.
-- Two skins: WebOsu's default and [OWC Skin Remake](https://skins.osuck.net/skins/3301).
+- Mouse, tablet, keyboard and touch screens.
+- A mods screen (F1) with the usual mods and McOsu-style fine control over speed, CS, AR, OD and HP.
+- Live pp, star rating, unstable rate and more while you play, plus a key counter and a hit error meter.
+- Two built-in skins: WebOsu's default and [OWC Skin Remake](https://skins.osuck.net/skins/3301).
+- Tuned for performance: objects are created as they come and released once done; clicks are judged by when they happened, and slider sounds follow the music clock, so neither drifts when frames drop.
 
 <p align="center"><img src="screenshots/mods-en.png" width="720" alt="The mods screen with DoubleTime and Hidden selected"></p>
 
-**On phones**
+### Phones
 
-- Touch play works like osu!droid: every finger is a cursor of its own. Rest one hand on the objects and tap anywhere with the other, or tap the objects with two fingers in turn.
-- A map opens fullscreen and turns sideways where the browser allows it.
-- Install it as an app to make Back pause the map (see the [FAQ](#faq)).
+- Touch play as in osu!droid: every finger is a cursor of its own, so one hand can hold the objects while the other taps anywhere.
+- Scrolling, zooming, long-press menus and other browser gestures are off during play.
 
-**Everything else**
+### Other
 
 - English and Simplified Chinese.
-- Export your settings, favourites and history to a file, and import them on another device.
-- A performance report (Settings > Display) for tracking down stutter.
+- Export your settings, favourites and history, and import them on another device.
 
 ## FAQ
 
-**Back leaves fullscreen instead of pausing.**
-In browser fullscreen, Android's Back (the key or the edge swipe) belongs to the browser, and a web page cannot intercept it. The map pauses, and a tap on the pause menu returns to fullscreen. To make Back only pause, install WebOsu as an app from the browser menu (Install app, or Add to Home screen) and open it from the home screen.
-
-**My fingers stop responding when three are on the screen.**
-That is the phone's own three-finger gesture, usually a three-finger screenshot (vivo and Xiaomi phones have one). The system takes the touches before the browser sees them, so the game cannot block it. Turn the gesture off in the system settings; searching them for "three finger" usually finds it.
-
 **The game stutters.**
-Open Settings > Display > Performance report right after the map that stuttered, copy the report and paste it into an [issue](https://github.com/AutumnSonsweet/webosu-3/issues). It covers the browser, GPU, frame timings and why the map paused.
+
+Right after the map that stuttered, generate a performance report under Settings > Display, copy it and paste it into an [issue](https://github.com/AutumnSonsweet/webosu-3/issues). It covers the browser, GPU and frame timings.
 
 **Beatmaps won't load or download.**
-They come from public mirrors. Try another one under Settings > Beatmaps.
 
-**Are pp and star rating the official values?**
-They are estimates from wosu!'s port of the osu! difficulty and performance formulas, so they can differ a little from the website.
+They come from public mirrors. Pick another one under Settings > Beatmaps.
+
+**Are pp and star rating accurate?**
+
+They are computed with wosu!'s port of the osu! difficulty and performance formulas. They are estimates and can differ a little from the website.
 
 ## Running locally
 
-The site is plain static files with no build step. Serve the repository root with any web server:
+The site is static files with no build step. Serve the repository root with any static file server, for example:
 
 ```sh
 python -m http.server 8000
@@ -79,23 +77,21 @@ Then open http://127.0.0.1:8000/.
 ## Development
 
 ```sh
-node tests/run.js                     # tests: Node.js only, no packages to install
-npx -p typescript@5.9.3 tsc -p .      # type-check the files marked // @ts-check
+node tests/run.js                  # run the tests (Node.js only)
+npx -p typescript@5.9.3 tsc -p .   # type-check
 ```
 
-Three gameplay tests need the test map's song, which is not in the repository. Put it at `tests/fixtures/map1/audio.mp3`, or they are skipped.
-
-Every push to `master` runs the tests, the type check, a syntax check and a minification check, then publishes a minified copy to the `gh-pages` branch, which serves the site.
+On every push to `master`, GitHub Actions runs the tests and checks and publishes a minified copy to the `gh-pages` branch.
 
 ## Credits
 
-- [WebOsu](https://github.com/111116/webosu) by 111116, and WebOsu-2 by its contributors.
-- [PixiJS](https://pixijs.com) v8 for rendering.
-- [OWC Skin Remake](https://skins.osuck.net/skins/3301) by R1gel, a remake of the osu! World Cup skin (see [skins/README.md](skins/README.md)).
-- Star rating and pp from [wosu!](https://github.com/Mostlime12195/wosu) (MIT, see `scripts/pp/LICENSE-wosu.txt`).
-- The beatmap mirrors listed in Settings.
-- The gameplay clip shows Will Stetson's Harumachi Clover (Swing Arrangement), mapped by Le Mirai.
+- Predecessors: [WebOsu](https://github.com/111116/webosu) by 111116, and the WebOsu-2 contributors
+- Rendering: [PixiJS](https://pixijs.com) v8
+- Star rating and pp: [wosu!](https://github.com/Mostlime12195/wosu) (MIT, see `scripts/pp/LICENSE-wosu.txt`)
+- Built-in skin: [OWC Skin Remake](https://skins.osuck.net/skins/3301) by R1gel, a remake of the osu! World Cup skin (see [skins/README.md](skins/README.md))
+- Beatmap mirrors: SayoBot, Mino (catboy.best) and NeriNyan
+- Demo beatmap: Will Stetson - Harumachi Clover (Swing Arrangement), mapped by Le Mirai
 
 ## License
 
-The code is under the [MIT license](LICENSE). Some media files belong to [ppy](https://github.com/ppy/) and others; check their licenses before reusing them.
+The code is released under the [MIT license](LICENSE). Some media files belong to [ppy](https://github.com/ppy/) and others; check their licenses before reusing them.
