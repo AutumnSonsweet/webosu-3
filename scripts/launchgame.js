@@ -357,8 +357,8 @@ async function launchOSU(osu, beatmapid, version, opts) {
     }
   }
 
-  // remember where the page is scrolled to
-  let scrollTop = document.body.scrollTop;
+  // remember where the page is scrolled to (the window scrolls; <body> did)
+  let scrollTop = Math.max(window.scrollY || 0, document.body.scrollTop || 0);
   // block right-click menu in game (removed again on quit)
   let contextmenuHandler = function (e) {
     e.preventDefault();
@@ -559,6 +559,7 @@ async function launchOSU(osu, beatmapid, version, opts) {
     closeHandheld();
     // restore page scroll position
     document.body.scrollTop = scrollTop;
+    window.scrollTo(0, scrollTop);
     // TODO application level clean up
     if (game.cursor) {
       game.stage.removeChild(game.cursor);

@@ -836,7 +836,7 @@ function buildSettingsNav() {
   // the section in view lights its link
   if (typeof IntersectionObserver !== "undefined") {
     var root = wrap.closest ? wrap.closest(".settings-overlay") : null;
-    // the overlay scrolls, or the page's <body> (style/main.css)
+    // the overlay scrolls, or the page (the window; <body> did once)
     var scrollers = root ? [root] : [document.body, document.documentElement];
     var atBottom = function () {
       return scrollers.some(function (el) {
