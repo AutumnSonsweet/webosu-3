@@ -24,6 +24,10 @@
 //   hits.
 // - Every touch releases only the button it pressed, when it lifts or is
 //   cancelled. Nothing is pressed again on its own.
+// - A touch whose end never came (the system took the fingers for a
+//   gesture, an element under it went away) must not stay down: a touch
+//   landing with its id (browsers reuse them) ends it first, and the
+//   caller ends any no longer on the screen (lost).
 
 /** @typedef {"M1" | "M2"} Button */
 /** @typedef {{ id: number, x: number, y: number }} TouchPoint */
@@ -148,7 +152,8 @@ export class TouchInput {
     var fresh = [];
     for (var i = 0; i < points.length; ++i) {
       var p = points[i];
-      if (this.contacts.has(p.id)) continue;
+      // the same id down again: its end was lost
+      if (this.contacts.has(p.id)) this.end([p]);
       /** @type {Contact} */
       var c = { id: p.id, x: p.x, y: p.y, button: null, order: ++this.landed };
       this.contacts.set(p.id, c);
@@ -205,8 +210,9 @@ export class TouchInput {
       var c = this.contacts.get(points[i].id);
       if (!c) continue;
       used++;
-      this.letGo(c);
+      // gone first: a release that throws must not leave it down
       this.contacts.delete(c.id);
+      this.letGo(c);
       if (c.id !== this.mainId) continue;
       // the cursor goes to the newest finger still down, where it is now
       this.mainId = null;
@@ -220,6 +226,23 @@ export class TouchInput {
     }
     this.syncHold();
     return used;
+  }
+
+  /**
+   * The touches whose end never came: those down here but not among the
+   * touches on the screen now (an event's touches). Ends them; returns
+   * their ids.
+   * @param {Iterable<number>} onScreen
+   * @returns {number[]}
+   */
+  lost(onScreen) {
+    /** @type {Set<number>} */
+    var on = new Set(onScreen);
+    /** @type {TouchPoint[]} */
+    var gone = [];
+    for (var c of this.contacts.values()) if (!on.has(c.id)) gone.push({ id: c.id, x: c.x, y: c.y });
+    if (gone.length) this.end(gone);
+    return gone.map(function (p) { return p.id; });
   }
 
   /** Forget every touch (the map ended or restarted). */

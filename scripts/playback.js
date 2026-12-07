@@ -185,9 +185,15 @@ import {
                 self.skipButton = skipBtn;
             } catch (e) { /* DOM unavailable? ignore */ }
 
+            // what happened in play, for the performance report
+            var playNote = function (kind, detail) {
+                if (window.perfReport && window.perfReport.note) window.perfReport.note(kind, detail);
+            };
+            self.playNote = playNote;
             window.onresize = function () {
+                playNote("resize", window.innerWidth + "x" + window.innerHeight);
                 window.app.renderer.resize(window.innerWidth, window.innerHeight);
-                if (self.audioReady) self.pause();
+                if (self.audioReady) self.pause("resize");
                 self.calcSize();
                 self.scoreOverlay.resize({ width: window.innerWidth, height: window.innerHeight });
                 self.errorMeter.resize({ width: window.innerWidth, height: window.innerHeight });
@@ -214,8 +220,9 @@ import {
             }
 
             var blurCallback = function (e) {
+                playNote("blur", "the window lost focus");
                 if (self.audioReady)
-                    self.pause();
+                    self.pause("blur");
             };
             window.addEventListener("blur", blurCallback);
 
@@ -351,10 +358,12 @@ import {
 
 
             self.game.paused = false;
-            this.pause = function () {
+            // why: what paused it, for the performance report
+            this.pause = function (why) {
                 if (self.game.paused || self.ended) return;
                 if (this.osu.audio.pause()) { // pause music success
                     this.game.paused = true;
+                    playNote("pause", why || "?");
                     // the pause menu takes real clicks (high precision mouse)
                     if (self.mouseLock) self.mouseLock.wanted = false;
                     self.timedSounds.cancelAll();
@@ -503,7 +512,7 @@ import {
                 }
                 // press esc to pause
                 if ((e.keyCode === game.ESCkeycode || e.keyCode == game.ESC2keycode) && !self.game.paused) {
-                    self.pause();
+                    self.pause("key");
                     self.pausing = true; // to prevent resuming at end of first key press
                 }
             };

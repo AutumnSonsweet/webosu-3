@@ -162,5 +162,44 @@ test("touch: a cancelled touch lets go; reset forgets every touch", () => {
   H.eq(r.holds[r.holds.length - 1], false);
   H.eq(r.t.start([P(1, 10, 10)]), 1, "a reused id is a new touch");
   H.eq(r.t.end([P(9, 0, 0)]), 0, "an unknown touch is not taken");
-  H.eq(r.t.start([P(1, 10, 10)]), 0, "a touch already down is not taken twice");
+});
+
+test("touch: a touch whose end never came does not stay down: its id landing again ends it first", () => {
+  const r = rig();
+  r.t.start([P(0, 300, 200), P(1, 50, 300), P(2, 60, 320)]);
+  r.take();
+  // the system took the three fingers for a gesture: no touchend; the
+  // next taps come with the same ids
+  for (let round = 0; round < 3; ++round) {
+    r.t.start([P(0, 310, 210)]);
+    r.t.start([P(1, 55, 300)]);
+    r.t.start([P(2, 65, 320)]);
+  }
+  H.eq(r.t.contacts.size, 3, "three down, not more");
+  const log = r.take();
+  H.eq(log.filter((l) => l.startsWith("press M")).length, 9, "every tap pressed with a button");
+  r.t.end([P(0, 0, 0), P(1, 0, 0), P(2, 0, 0)]);
+  H.eq(r.t.contacts.size, 0);
+  H.deepEq([r.down.M1, r.down.M2], [false, false], "nothing left held");
+});
+
+test("touch: touches no longer on the screen are ended (lost), the others stay", () => {
+  const r = rig();
+  r.t.start([P(1, 300, 200), P(2, 50, 300), P(3, 60, 320)]);
+  r.take();
+  H.deepEq(r.t.lost([2, 7]), [1, 3], "1 and 3 are gone from the screen; 7 is not the game's");
+  H.deepEq(r.take(), ["release M1", "jump 50,300"], "their buttons let go, the cursor to the finger still down");
+  H.deepEq([...r.t.contacts.keys()], [2]);
+  H.deepEq(r.t.lost([2]), [], "nothing more");
+  H.deepEq(r.take(), []);
+});
+
+test("touch: a release that throws does not leave its touch down", () => {
+  const r = rig();
+  r.t.start([P(1, 300, 200)]);
+  r.env.release = () => { throw new Error("boom"); };
+  let threw = false;
+  try { r.t.end([P(1, 300, 200)]); } catch (e) { threw = true; }
+  H.assert(threw, "it threw");
+  H.eq(r.t.contacts.size, 0, "gone all the same");
 });
