@@ -700,9 +700,14 @@
 
         function num(x) { var n = Number(x); return isFinite(n) && x !== null && x !== undefined && x !== "" ? n : null; }
         function accOf(s) { return num(String(s.acc || "").replace("%", "")); }
-        function modsOf(s) { return String(s.mods || "").split(/[+,\s]+/).filter(Boolean); }
+        // a play's mods; plays saved before records had v said DA whether
+        // or not it was on (scripts/overlay/score.js), so theirs goes
+        function modsOf(s) {
+            var l = String(s.mods || "").split(/[+,\s]+/).filter(Boolean);
+            return s.v ? l : l.filter(function (m) { return m !== "DA"; });
+        }
 
-        // opts.mods: the play's own mods (the right-click's "same mods")
+        // opts.mods: the play's own mods (the right-click's "original mods")
         function playAgain(s, r, opts) {
             if (r.classList.contains("busy")) return;
             var btn = r.querySelector(".play-again");
@@ -773,12 +778,22 @@
                 done: function () { if (!undone) forget(p); },
             });
         }
+        // Play again with the mods chosen now, or with the play's; each
+        // shows which (one item when they are the same)
         function menuItems(s, r) {
-            var items = [
-                { label: "Play again", disabled: !s.sid, action: function () { playAgain(s, r); } },
-                { label: "Play again (same mods)", disabled: !s.sid, action: function () { playAgain(s, r, { mods: String(s.mods || "") }); } },
-                { label: "Locate", disabled: !s.sid && !s.title, action: function () { location.hash = locateHash(s); } },
-            ];
+            var gs = window.gamesettings;
+            if (gs && typeof gs.refresh === "function") gs.refresh(); // as the game will read them
+            var now = gs && typeof modsTextOf === "function" ? modsTextOf(gs) : "";
+            var then = modsOf(s).join("+");
+            var same = function (a, b) { return a.split("+").sort().join("+") === b.split("+").sort().join("+"); };
+            var shown = function (t) { return t || "None"; };
+            var items = same(now, then)
+                ? [{ label: "Play again", hint: shown(then), disabled: !s.sid, action: function () { playAgain(s, r); } }]
+                : [
+                    { label: "Play again (current mods)", hint: shown(now), disabled: !s.sid, action: function () { playAgain(s, r); } },
+                    { label: "Play again (original mods)", hint: shown(then), disabled: !s.sid, action: function () { playAgain(s, r, { mods: then }); } },
+                ];
+            items.push({ label: "View beatmap", disabled: !s.sid && !s.title, action: function () { location.hash = locateHash(s); } });
             if (window.webosuMenu) items.push("-", { label: "Delete record", danger: true, action: function () { deleteRecord(s); } });
             return items;
         }
@@ -801,7 +816,7 @@
             var main = make("div", "play-main");
             var title = make("a", "play-title");
             title.href = locateHash(s);
-            title.title = "Locate";
+            title.title = "View beatmap";
             title.appendChild(make("span", "", s.title || "Unknown"));
             title.appendChild(make("span", "play-version", " [" + (s.version || "?") + "]"));
             main.appendChild(title);
@@ -865,8 +880,8 @@
                 var find = make("button", "play-act play-locate");
                 find.type = "button";
                 find.innerHTML = LOCATE_SVG;
-                find.title = "Locate";
-                find.setAttribute("aria-label", "Locate");
+                find.title = "View beatmap";
+                find.setAttribute("aria-label", "View beatmap");
                 find.onclick = function () { location.hash = locateHash(s); };
                 acts.appendChild(find);
             }

@@ -60,7 +60,7 @@ function clearGameStage(stage) {
 }
 
 // opts.mods: the mods of a play in History ("HD+DT"), for this play and its
-// retries only (History's "Play again (same mods)"); else those chosen on
+// retries only (History's "Play again (original mods)"); else those chosen on
 // the Mods screen.
 async function launchOSU(osu, beatmapid, version, opts) {
   // NOTE: PIXI comes from window.PIXI, bridged by the initgame entry

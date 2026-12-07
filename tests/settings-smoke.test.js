@@ -363,3 +363,14 @@ test("settings: Play again with the same mods leaves the Mods screen's choice al
   gamesettings.hidden = false;
   gamesettings.loadToGame();
 });
+
+test("settings: the Mods screen's choice written as a play's mods (History's menu)", () => {
+  for (const t of ["", "HD", "HD+DT", "EZ+HT+1.25x", "HR+NC+RL", "DC+AP", "AT"]) {
+    H.eq(modsTextOf(modSettingsFromText(t, {})), t, "round trip: " + JSON.stringify(t));
+  }
+  H.eq(modsTextOf(defaultsettings), "", "the defaults: no mods");
+  H.eq(modsTextOf(Object.assign({}, defaultsettings, { adjustAR: 9 })), "DA", "an adjust value");
+  H.eq(modsTextOf(Object.assign({}, defaultsettings, { adjustCS: 0 })), "DA", "CS 0 is a value");
+  H.eq(modsTextOf(Object.assign({}, defaultsettings, { lockOD: true })), "DA", "a lock");
+  H.eq(modsTextOf(Object.assign({}, defaultsettings, { adjustSpeed: 1.5, hidden: true })), "HD+1.50x", "the speed after the rate mods");
+});

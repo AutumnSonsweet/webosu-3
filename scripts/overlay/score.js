@@ -12,6 +12,28 @@
 
  // Score overlay (ES module). localforage is a global.
 import * as PIXI from '../lib/pixi.mjs';
+    // The mods of a play as its record keeps them ("HD+DT", "HT+1.25x+DA"):
+    // the results show them, History reads them. DA (difficulty adjust)
+    // only when a value or a lock is set (game.adjust's values are null
+    // when off: scripts/settings.js, loadToGame).
+    export function modsText(game) {
+        const l = [];
+        if (game.easy) l.push("EZ");
+        if (game.daycore) l.push("DC");
+        if (game.halftime) l.push("HT");
+        if (game.hidden) l.push("HD");
+        if (game.hardrock) l.push("HR");
+        if (game.doubletime) l.push("DT");
+        if (game.nightcore) l.push("NC");
+        if (game.speedOverride) l.push(Number(game.speedOverride).toFixed(2) + "x");
+        const adj = game.adjust || {};
+        if (["cs", "ar", "od", "hp"].some((k) => typeof adj[k] === "number" && adj[k] >= 0) || adj.arLock || adj.odLock) l.push("DA");
+        if (game.relax) l.push("RL");
+        if (game.autopilot) l.push("AP");
+        if (game.autoplay) l.push("AT");
+        return l.join("+");
+    }
+
     function addPlayHistory(summary) {
         if (!window.playHistory1000) {
             window.playHistory1000 = [];
@@ -263,23 +285,6 @@ import * as PIXI from '../lib/pixi.mjs';
                     sgnavg = '+' + sgnavg;
                 return sgnavg + "±" + stdev.toFixed(0) + "ms";
             }
-            function modstext(game) {
-                let l = [];
-                if (game.easy) l.push("EZ");
-                if (game.daycore) l.push("DC");
-                if (game.halftime) l.push("HT");
-                if (game.hidden) l.push("HD");
-                if (game.hardrock) l.push("HR");
-                if (game.doubletime) l.push("DT");
-                if (game.nightcore) l.push("NC");
-                if (game.speedOverride) l.push(Number(game.speedOverride).toFixed(2) + "x");
-                const adj = game.adjust || {};
-                if (["cs", "ar", "od", "hp"].some((k) => Number(adj[k]) >= 0) || adj.arLock || adj.odLock) l.push("DA");
-                if (game.relax) l.push("RL");
-                if (game.autopilot) l.push("AP");
-                if (game.autoplay) l.push("AT");
-                return l.length === 0 ? "" : l.join('+');
-            }
             function newdiv(parent, classname, text) {
                 let div = document.createElement("div");
                 if (parent) parent.appendChild(div);
@@ -302,7 +307,7 @@ import * as PIXI from '../lib/pixi.mjs';
             newdiv(info, "artist", metadata.Artist);
             newdiv(info, "version", metadata.Version);
             newdiv(info, "mapper", "mapped by " + metadata.Creator);
-            newdiv(info, "version", modstext(window.game));
+            newdiv(info, "version", modsText(window.game));
             newdiv(top, "ranking", "Ranking");
             newdiv(top, "grade " + rank, rank);
             let left = newdiv(grading, "left");
@@ -340,7 +345,10 @@ import * as PIXI from '../lib/pixi.mjs';
                 artist: metadata.Artist,
                 creator: metadata.Creator,
                 version: metadata.Version,
-                mods: modstext(window.game),
+                mods: modsText(window.game),
+                // 2: DA in mods means it was on (plays saved before said DA
+                // whether or not it was)
+                v: 2,
                 grade: rank,
                 score: Math.round(this.score).toString(),
                 combo: this.maxcombo.toString(),
