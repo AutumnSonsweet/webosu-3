@@ -7,9 +7,10 @@
 //                     it after loading it; safe to call more than once)
 //   has(sid)          the entry {size, time, added, video, meta} or null
 //                     (null until the index has loaded)
-//   get(sid, {needVideo}) -> Promise<Blob | null>: null when absent, or
-//                     when a copy with video is wanted and the one kept
-//                     was downloaded without
+//   get(sid, {needVideo, keepTime}) -> Promise<Blob | null>: null when
+//                     absent, or when a copy with video is wanted and the
+//                     one kept was downloaded without. It counts as played
+//                     (last to go), unless keepTime (saving it as a file)
 //   put(sid, blob, {video, meta}) -> Promise<boolean>: keeps it, first
 //                     letting go of the least recently played maps to stay
 //                     under the size limit; false when it does not fit or
@@ -21,7 +22,8 @@
 //   remove(sid), clear(), usage() -> {count, bytes}, limitBytes(),
 //   enforceLimit()    after the limit setting changes
 //   onChange(fn)      fn(sid) after a map is kept or dropped, fn(null)
-//                     after the index loads or the cache is cleared
+//                     after the index loads or the cache is cleared;
+//                     returns a function that stops it
 //
 // Size limit: gamesettings.oszCacheMB (scripts/settings.js); 0 turns the
 // cache off. Blobs are stored under "osz:<sid>", the index under "index".
@@ -125,8 +127,10 @@
                     forget(sid);
                     return null;
                 }
-                e.time = Date.now(); // played: last to go
-                saveIndex();
+                if (!(opts && opts.keepTime)) {
+                    e.time = Date.now(); // played: last to go
+                    saveIndex();
+                }
                 return blob;
             });
         }).catch(function (e) {
@@ -231,7 +235,13 @@
                     meta: e.meta ? { title: e.meta.title, artist: e.meta.artist, creator: e.meta.creator } : null };
             }).sort(function (a, b) { return b.time - a.time; });
         },
-        onChange: function (fn) { listeners.push(fn); },
+        onChange: function (fn) {
+            listeners.push(fn);
+            return function () {
+                var i = listeners.indexOf(fn);
+                if (i !== -1) listeners.splice(i, 1);
+            };
+        },
     };
     // pages that load localforage before this script
     init();

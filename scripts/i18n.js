@@ -133,7 +133,16 @@
         "The beatmap cache is off. Turn it on in Settings, under Beatmaps.": "谱面缓存已关闭，可以在设置的“谱面”中打开。",
         "The beatmap cache is not available in this browser.": "这个浏览器无法使用谱面缓存。",
         "Select": "选择",
+        "Deselect": "取消选择",
         "Select all": "全选",
+        "Batch download": "批量下载",
+        "Download to Local": "下载到本地",
+        "Pick the beatmaps to download": "选择要下载的谱面",
+        "Stop": "停止",
+        "Stopped.": "已停止。",
+        "Local is full: stopped. A larger limit is in Settings, under Beatmaps.": "本地空间已满，已停止。可以在设置的“谱面”中调大上限。",
+        "Download all": "全部下载",
+        "Dismiss": "忽略",
         "Delete": "删除",
         "Details unavailable": "无法获取详情",
         "Exit fullscreen": "退出全屏",
@@ -293,6 +302,23 @@
         "Keep downloaded beatmaps": "保留下载的谱面",
         "No download next time; when full, the oldest played go first.": "再次打开不用重新下载；空间满时，最久没玩的先被清掉。",
         "Kept beatmaps": "已保存的谱面",
+        "Data": "数据",
+        "Export data": "导出数据",
+        "Settings, favourites, history and the list of kept beatmaps, in one file for another browser or device. The beatmap files are not in it.":
+            "把设置、收藏、历史记录和本地谱面的列表存成一个文件，用于换浏览器或设备。不包含谱面文件本身。",
+        "Export": "导出",
+        "Import data": "导入数据",
+        "Settings are replaced, favourites and history are added to, and the kept beatmaps can be downloaded again in Local.":
+            "设置会被替换，收藏和历史记录会合并，本地谱面可以在“本地”里重新下载。",
+        "Import": "导入",
+        "Exported.": "已导出。",
+        "Could not export.": "导出失败。",
+        "Importing…": "正在导入…",
+        "Could not import.": "导入失败。",
+        "This is not a WebOsu data file.": "这不是 WebOsu 的数据文件。",
+        "This file comes from a newer WebOsu. Reload the page and try again.": "这个文件来自更新版本的 WebOsu，请刷新页面后再试。",
+        "Data imported.": "数据已导入。",
+        "Settings replaced.": "设置已替换。",
         "What this browser holds now.": "这个浏览器当前保存的内容。",
         "Off": "关闭",
         "None": "无",
@@ -415,6 +441,24 @@
             "保存在这个浏览器里，最多 $1（可在设置的“谱面”中调整）。空间不够时，会自动删除最久没玩的谱面。"],
         [/^Deleted (\d+) beatmaps?\.$/, "已删除 $1 张谱面。"],
         [/^(\d+) selected, (.+)$/, "已选 $1 张，共 $2"],
+        [/^(\d+) selected$/, "已选 $1 张"],
+        // Batch download (scripts/batchdownload.js): the count, and the notice
+        [/^(?:Downloading|Saving) \d+ of \d+(?:, Saving \d+ of \d+)?(?:, \d+ failed)?$/, function (m) {
+            return m.split(", ").map(function (part) {
+                return part.replace(/^Downloading (\d+) of (\d+)$/, "正在下载 $1/$2").replace(/^Saving (\d+) of (\d+)$/, "正在保存 $1/$2")
+                    .replace(/^(\d+) failed$/, "失败 $1 张");
+            }).join("，");
+        }],
+        [/^Downloaded (\d+) to Local(?:, (\d+) (?:was|were) already there)?(?:, (\d+) failed)?\.$/, function (m, done, already, failed) {
+            return "已下载 " + done + " 张到本地" + (already ? "，" + already + " 张本来就在" : "") + (failed ? "，" + failed + " 张失败" : "") + "。";
+        }],
+        [/^Saved (\d+) \.osz(?:, (\d+) failed)?\.$/, function (m, done, failed) {
+            return "已保存 " + done + " 个 .osz" + (failed ? "，" + failed + " 个失败" : "") + "。";
+        }],
+        [/^(\d+) beatmaps? from imported data (?:is|are) not downloaded yet\.$/, "导入的数据里还有 $1 张谱面没有下载。"],
+        [/^Favourites: (\d+) added\.$/, "收藏新增 $1 张。"],
+        [/^History: (\d+) plays? added\.$/, "历史记录新增 $1 次游玩。"],
+        [/^Local: (\d+) beatmaps? to download again\.$/, "本地有 $1 张谱面待重新下载。"],
         [/^(\d+) plays?$/, "$1 次游玩"],
         [/^(\d+) of (\d+) plays?$/, "显示 $1 条，共 $2 次游玩"],
         [/^(\d+) favourited map\(s\) could not be loaded \(deleted or network error\)\.$/,

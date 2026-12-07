@@ -39,6 +39,7 @@ function loadPanel(opts = {}) {
     perfReport: { bindButton() { calls.bindButton++; } },
     localforage: {}, // and the beatmap cache rows' scripts
     oszCache: {},
+    webosuData: {}, // and the Data rows'
   };
   const document = {
     head, body, activeElement: null,

@@ -43,6 +43,8 @@ interface Window {
   localforage?: unknown;
   /** oszcache.js: the beatmaps kept in this browser. */
   oszCache?: unknown;
+  /** userdata.js: Settings, Data (export and import). */
+  webosuData?: unknown;
   /** settingspanel.js */
   settingsPanel: { open(): Promise<void>; close(): void; isOpen(): boolean };
   /** contextmenu.js: the page's right-click menus, and notices. */

@@ -39,6 +39,118 @@
         box.appendChild(more);
         return { list: list, more: more };
     }
+    // a view's head: its name, and a button on the right
+    function viewHead(box, title, action) {
+        var head = make("div", "section-head view-head");
+        head.appendChild(make("h2", "", title));
+        var btn = make("button", "view-action", action);
+        btn.type = "button";
+        head.appendChild(btn);
+        box.appendChild(head);
+        return btn;
+    }
+    // The lists' Batch download: the button turns picking on (makePicker):
+    // each card gets a tick box, a click picks it, and a bar at the bottom
+    // of the screen downloads the cards picked into Local or saves them as
+    // .osz files (scripts/batchdownload.js). The cards' menu has Select.
+    function batchPicking(box, list, startBtn) {
+        list.classList.add("pickable-list");
+        startBtn.setAttribute("aria-pressed", "false");
+        var on = false;
+        var bar = make("div", "pick-bar");
+        bar.hidden = true;
+        bar.innerHTML =
+            '<label class="local-all"><input type="checkbox" aria-label="Select all" /><span></span>Select all</label>' +
+            '<span class="local-picked" aria-live="polite"></span>' +
+            '<button type="button" class="pick-keep primary">Download to Local</button>' +
+            '<button type="button" class="pick-save">Save .osz</button>' +
+            '<button type="button" class="pick-cancel">Cancel</button>';
+        box.appendChild(bar);
+        var allBox = bar.querySelector("input");
+        var countEl = bar.querySelector(".local-picked");
+        var keepBtn = bar.querySelector(".pick-keep");
+        var saveBtn = bar.querySelector(".pick-save");
+        var byId = {};
+        // the cards in the list, in order (a set listed twice once)
+        function order() {
+            byId = {};
+            var out = [];
+            for (var c = list.firstElementChild; c; c = c.nextElementSibling) {
+                if (!c.classList.contains("beatmapbox") || c.sid === undefined || c.sid === null) continue;
+                var sid = String(c.sid);
+                if (byId[sid]) continue;
+                byId[sid] = c;
+                out.push(sid);
+            }
+            return out;
+        }
+        var picker = makePicker(box, list, {
+            order: order,
+            card: function (sid) { return byId[sid]; },
+            mode: function () { return on; },
+            onPaint: paintBar,
+            cancel: stop,
+        });
+        var picked = picker.picked;
+        function paintBar() {
+            var shown = order();
+            // picks whose cards went (a new search)
+            picked.forEach(function (sid) { if (!byId[sid]) picked.delete(sid); });
+            var n = picked.size;
+            countEl.textContent = n ? n + " selected" : "Pick the beatmaps to download";
+            allBox.checked = shown.length > 0 && n === shown.length;
+            allBox.indeterminate = n > 0 && n < shown.length;
+            keepBtn.disabled = saveBtn.disabled = !n;
+        }
+        // cards that come while picking (Load more) get their tick boxes
+        var watch = new MutationObserver(function () { if (on) picker.paint(); });
+        watch.observe(list, { childList: true });
+        function begin() {
+            if (on) return;
+            on = true;
+            bar.hidden = false;
+            startBtn.setAttribute("aria-pressed", "true");
+            box.classList.add("batch-on");
+        }
+        function stop() {
+            on = false;
+            picked.clear();
+            bar.hidden = true;
+            startBtn.setAttribute("aria-pressed", "false");
+            box.classList.remove("batch-on");
+            picker.paint();
+        }
+        startBtn.onclick = function () {
+            if (on) stop();
+            else { begin(); picker.paint(); }
+        };
+        // the menu's Select turns it on with that card picked
+        var pickCard = list.pickCard;
+        list.pickCard = function (card) { begin(); pickCard(card); };
+        function chosen() {
+            var shown = order();
+            return shown.filter(function (s) { return picked.has(s); }).map(function (sid) {
+                return { sid: sid, card: byId[sid], setdata: byId[sid].setdata || null };
+            });
+        }
+        function go(how) {
+            var items = chosen();
+            if (!items.length || !window.batchDownload) return;
+            stop();
+            window.batchDownload.add(items, how);
+        }
+        keepBtn.onclick = function () { go("keep"); };
+        saveBtn.onclick = function () { go("save"); };
+        allBox.onchange = function () { if (allBox.checked) picker.all(); else picker.clear(); };
+        bar.querySelector(".pick-cancel").onclick = stop;
+        return {
+            dispose: function () {
+                watch.disconnect();
+                picker.dispose();
+                bar.remove();
+            },
+        };
+    }
     // cards for set ids, in this order (each comes when its details do);
     // opts.fallback(sid) makes a card for a set whose details do not come,
     // opts.onBox(box, sid) is told of each card put in. Resolves to whether
@@ -131,14 +243,18 @@
     }
 
     function renderKind(box, kind) {
+        var btn = viewHead(box, kind === "latest" ? "Latest Beatmaps" : "Popular Beatmaps", "Batch download");
         var p = listAndMore(box);
         var pager = createBeatmapPager(p.list, p.more, function (off) { return buildListUrl(kind, off, { limit: PAGE }); });
         pager.loadMore();
-        return { dispose: pager.dispose };
+        var batch = batchPicking(box, p.list, btn);
+        return { dispose: function () { pager.dispose(); batch.dispose(); } };
     }
 
     function renderFavourites(box) {
+        var btn = viewHead(box, "Favourites", "Batch download");
         var p = listAndMore(box);
+        var batch = batchPicking(box, p.list, btn);
         var gone = false;
         p.more.style.display = "none";
         readLiked(function (err, sids) {
@@ -172,8 +288,241 @@
             p.more.onclick = page;
             page();
         });
-        return { dispose: function () { gone = true; } };
+        return { dispose: function () { gone = true; batch.dispose(); } };
     }
+
+    // ---- picking cards (Local, and the lists' Batch download) ----
+    // A tick box at each card's top left. Drag from a tick box across other
+    // cards to pick every card between the first and the one under the
+    // pointer (a finger too), or with the mouse drag a box over them from
+    // an empty spot; Shift picks a run, Ctrl+A all, Esc lets go. While
+    // picking, a click on a card picks it.
+    //   o.order()      the sids on show, in order
+    //   o.card(sid)    its card (or the slot it comes into)
+    //   o.mode()       picking is on with nothing picked yet (the lists'
+    //                  Batch download): a click on a card picks it
+    //   o.anytime      a box dragged, or Ctrl+A, starts picking (Local)
+    //   o.onPaint()    after each change
+    //   o.onClick(e, card) a click the view takes first (Local's bin)
+    //   o.cancel()     Esc (else it lets go of the picks)
+    //   o.onKey(e)     more keys (Local's Delete)
+    function makePicker(box, list, o) {
+        var picked = new Set(), anchor = null;
+        function sidOf(card) { return String(card.sid); }
+        function engaged() { return picked.size > 0 || !!(o.mode && o.mode()); }
+        function dress(c) {
+            if (c.pickEl) return;
+            var pick = make("span", "pick");
+            pick.setAttribute("role", "checkbox");
+            pick.setAttribute("aria-checked", "false");
+            pick.setAttribute("aria-label", "Select");
+            pick.tabIndex = 0;
+            c.appendChild(pick);
+            c.pickEl = pick;
+        }
+        function paint() {
+            var on = engaged();
+            if (on && !box.classList.contains("picking") && typeof closeDifficultyList === "function") closeDifficultyList();
+            box.classList.toggle("picking", on);
+            o.order().forEach(function (sid) {
+                var c = o.card(sid);
+                if (!c || !c.classList.contains("beatmapbox")) return;
+                if (on) dress(c);
+                var p = picked.has(sid);
+                c.classList.toggle("picked", p);
+                if (c.pickEl) c.pickEl.setAttribute("aria-checked", p ? "true" : "false");
+            });
+            if (o.onPaint) o.onPaint();
+        }
+        function setPick(sid, on) { if (on) picked.add(sid); else picked.delete(sid); }
+        function pickRange(a, b, on) {
+            var order = o.order();
+            var i = order.indexOf(a), j = order.indexOf(b);
+            if (i === -1 || j === -1) return false;
+            order.slice(Math.min(i, j), Math.max(i, j) + 1).forEach(function (s) { setPick(s, on); });
+            return true;
+        }
+        function toggle(sid, shift) {
+            if (shift && anchor !== null && pickRange(anchor, sid, picked.has(anchor))) { paint(); return; }
+            setPick(sid, !picked.has(sid));
+            anchor = sid;
+            paint();
+        }
+        function cardAt(x, y) {
+            var el = document.elementFromPoint(x, y);
+            var c = el && el.closest ? el.closest(".beatmapbox") : null;
+            return c && list.contains(c) && !c.classList.contains("filtered-out") ? c : null;
+        }
+        var drag = null, swallowClick = false, lastPoint = null, scrollRaf = 0;
+        var marquee = make("div", "marquee");
+        function scrollTopNow() { return Math.max(window.scrollY || 0, document.body.scrollTop || 0); }
+        function dragTo(x, y) {
+            if (!drag) return;
+            if (Math.abs(x - drag.x) + Math.abs(y - drag.y) > 4) drag.moved = true;
+            picked.clear();
+            drag.base.forEach(function (s) { picked.add(s); });
+            if (drag.mode === "paint") {
+                var c = cardAt(x, y);
+                if (c) drag.last = sidOf(c);
+                pickRange(drag.first, drag.last, drag.state);
+            } else if (drag.moved) {
+                var top = scrollTopNow();
+                var x0 = Math.min(drag.x, x), x1 = Math.max(drag.x, x);
+                var y0 = Math.min(drag.y + drag.top - top, y), y1 = Math.max(drag.y + drag.top - top, y);
+                if (!marquee.parentNode) document.body.appendChild(marquee);
+                marquee.style.cssText = "left:" + x0 + "px;top:" + y0 + "px;width:" + (x1 - x0) + "px;height:" + (y1 - y0) + "px";
+                o.order().forEach(function (sid) {
+                    var c = o.card(sid);
+                    if (!c || !c.classList.contains("beatmapbox")) return;
+                    var r = c.getBoundingClientRect();
+                    if (r.right > x0 && r.left < x1 && r.bottom > y0 && r.top < y1) picked.add(sid);
+                });
+            }
+            paint();
+        }
+        // near the top or bottom while dragging: the page scrolls
+        function autoScroll() {
+            scrollRaf = 0;
+            if (!drag || !lastPoint) return;
+            var nav = document.getElementById("main-nav");
+            var topEdge = nav && getComputedStyle(nav).position === "fixed" ? nav.getBoundingClientRect().bottom : 0;
+            var dy = 0;
+            if (lastPoint.y < topEdge + 40) dy = -Math.min(24, topEdge + 40 - lastPoint.y);
+            else if (lastPoint.y > window.innerHeight - 40) dy = Math.min(24, lastPoint.y - window.innerHeight + 40);
+            if (dy) {
+                document.body.scrollTop += dy;
+                dragTo(lastPoint.x, lastPoint.y);
+                scrollRaf = requestAnimationFrame(autoScroll);
+            }
+        }
+        function onMove(e) {
+            if (!drag || e.pointerId !== drag.id) return;
+            lastPoint = { x: e.clientX, y: e.clientY };
+            dragTo(e.clientX, e.clientY);
+            if (!scrollRaf) scrollRaf = requestAnimationFrame(autoScroll);
+        }
+        function onUp(e) {
+            if (!drag || e.pointerId !== drag.id) return;
+            var d = drag;
+            drag = null;
+            lastPoint = null;
+            if (marquee.parentNode) marquee.remove();
+            // a click on an empty spot lets go of the picks
+            if (d.mode === "box" && !d.moved && !d.keep) { picked.clear(); paint(); }
+        }
+        box.addEventListener("pointerdown", function (e) {
+            swallowClick = false;
+            if (e.button !== 0) return;
+            var t = e.target;
+            if (!t.closest || t.closest("input, select, textarea, a, button, form, .beatmaplike, .local-bar, .pick-bar, .undo-toast, .difficulty-box, .search-filters")) return;
+            var card = t.closest(".beatmapbox");
+            if (card && !list.contains(card)) return;
+            if (card) {
+                var onPick = !!t.closest(".pick");
+                // on a card's body, a press opens it until picking is on;
+                // a finger there scrolls the page (it picks on the tap)
+                if (!onPick && (!engaged() || e.pointerType !== "mouse")) return;
+                var sid = sidOf(card);
+                e.preventDefault();
+                swallowClick = true;
+                if (e.shiftKey && anchor !== null && pickRange(anchor, sid, picked.has(anchor))) { paint(); return; }
+                var on = !picked.has(sid);
+                setPick(sid, on);
+                anchor = sid;
+                drag = { mode: "paint", id: e.pointerId, x: e.clientX, y: e.clientY, first: sid, last: sid, state: on, base: new Set(picked) };
+                paint();
+            } else if (e.pointerType === "mouse" && (t === list || t === box) && (o.anytime || engaged())) {
+                // from a gap between the cards or the space under them
+                e.preventDefault();
+                var keep = e.ctrlKey || e.metaKey || e.shiftKey;
+                drag = { mode: "box", id: e.pointerId, x: e.clientX, y: e.clientY, top: scrollTopNow(), keep: keep, base: keep ? new Set(picked) : new Set() };
+            }
+        });
+        window.addEventListener("pointermove", onMove);
+        window.addEventListener("pointerup", onUp);
+        window.addEventListener("pointercancel", onUp);
+        // clicks: what the view takes; a tick box; any card while picking
+        list.addEventListener("click", function (e) {
+            var t = e.target;
+            if (swallowClick) { swallowClick = false; e.preventDefault(); e.stopPropagation(); return; }
+            var card = t.closest ? t.closest(".beatmapbox") : null;
+            if (!card || !list.contains(card) || t.closest(".beatmaplike, .difficulty-box")) return;
+            if (o.onClick && o.onClick(e, card)) return;
+            if (t.closest(".pick") || engaged()) {
+                e.preventDefault();
+                e.stopPropagation();
+                toggle(sidOf(card), e.shiftKey);
+            }
+        }, true);
+        list.addEventListener("keydown", function (e) {
+            var pick = e.target.closest && e.target.closest(".pick");
+            if (!pick || (e.key !== " " && e.key !== "Enter")) return;
+            e.preventDefault();
+            e.stopPropagation();
+            toggle(sidOf(pick.closest(".beatmapbox")), false);
+        });
+        function all() { o.order().forEach(function (s) { picked.add(s); }); paint(); }
+        function onKey(e) {
+            if (box.hidden) return;
+            var t = e.target;
+            var typing = t && (t.tagName === "INPUT" && t.type !== "checkbox" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable);
+            if (typing) return;
+            if (e.key === "Escape" && engaged()) {
+                e.preventDefault();
+                if (o.cancel) o.cancel(); else { picked.clear(); paint(); }
+            } else if ((e.key === "a" || e.key === "A") && (e.ctrlKey || e.metaKey) && (o.anytime || engaged())) {
+                e.preventDefault();
+                all();
+            } else if (o.onKey) o.onKey(e);
+        }
+        document.addEventListener("keydown", onKey);
+        // the cards' menu: Select or Deselect
+        list.isPicked = function (card) { return picked.has(sidOf(card)); };
+        list.pickCard = function (card) { toggle(sidOf(card), false); };
+        return {
+            picked: picked,
+            paint: paint,
+            engaged: engaged,
+            all: all,
+            clear: function () { picked.clear(); paint(); },
+            pick: function (sid) { setPick(String(sid), true); anchor = String(sid); paint(); },
+            dispose: function () {
+                if (scrollRaf) cancelAnimationFrame(scrollRaf);
+                if (marquee.parentNode) marquee.remove();
+                document.removeEventListener("keydown", onKey);
+                window.removeEventListener("pointermove", onMove);
+                window.removeEventListener("pointerup", onUp);
+                window.removeEventListener("pointercancel", onUp);
+            },
+        };
+    }
+
+    // The maps an import listed that are not here yet: Settings, Data
+    // (scripts/userdata.js) writes them, Local offers to download them, and
+    // each goes from the list once it is kept.
+    var TO_FETCH_KEY = "webosuLocalPending";
+    var toFetch = null;
+    function toFetchList() {
+        if (toFetch) return toFetch;
+        toFetch = new Promise(function (resolve) {
+            if (!window.localforage) { resolve([]); return; }
+            window.localforage.getItem(TO_FETCH_KEY, function (err, v) { resolve(!err && Array.isArray(v) ? v : []); });
+        });
+        return toFetch;
+    }
+    function setToFetch(list) {
+        toFetch = Promise.resolve(list);
+        if (!window.localforage) return;
+        if (list.length) window.localforage.setItem(TO_FETCH_KEY, list, function () {});
+        else window.localforage.removeItem(TO_FETCH_KEY, function () {});
+    }
+    if (window.batchDownload) window.batchDownload.onDone(function (sid, how) {
+        if (how !== "keep") return;
+        toFetchList().then(function (list) {
+            var rest = list.filter(function (r) { return String(r.sid) !== sid; });
+            if (rest.length !== list.length) setToFetch(rest);
+        });
+    });
 
     // Local: the maps kept in this browser (scripts/oszcache.js), sorted and
     // filtered here without the network. Each card has a tick box at its
@@ -189,6 +538,7 @@
     var BIN_SVG = '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M6 2.5h4M3 4.5h10M4.5 4.5l.7 9h5.6l.7-9M7 7v4.5M9 7v4.5" ' +
         'fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
     function renderLocal(box) {
+        toFetch = null; // read again: another tab may have imported
         var head = make("div", "section-head view-head");
         head.appendChild(make("h2", "", "Local Beatmaps"));
         var usage = make("span", "view-sub");
@@ -202,9 +552,14 @@
             '<input type="search" class="local-filter" placeholder="Filter by title, artist or mapper" autocomplete="off" />' +
             '<label class="search-sort"><span>Sort</span><select></select></label>' +
             '<span class="local-picked" aria-live="polite"></span>' +
+            '<button type="button" class="local-save">Save .osz</button>' +
             '<button type="button" class="local-delete danger">Delete</button>' +
             '<button type="button" class="local-cancel">Cancel</button>';
         box.appendChild(bar);
+        // the maps an import listed, not downloaded yet (Settings, Data)
+        var waitingNote = make("div", "local-waiting");
+        waitingNote.hidden = true;
+        box.appendChild(waitingNote);
         var list = make("div", "beatmap-list local-list");
         box.appendChild(list);
         var toast = make("div", "undo-toast");
@@ -223,6 +578,7 @@
         var sortSel = bar.querySelector("select");
         var pickedEl = bar.querySelector(".local-picked");
         var delBtn = bar.querySelector(".local-delete");
+        var saveBtn = bar.querySelector(".local-save");
         var cancelBtn = bar.querySelector(".local-cancel");
         LOCAL_SORTS.forEach(function (s) {
             var o = make("option", "", s.label);
@@ -236,7 +592,6 @@
         var entries = [];       // cache.entries(), less what was deleted
         var cards = {};         // sid -> card (or the slot it comes into)
         var order = [];         // the sids on show, in order
-        var picked = new Set(), anchor = null;
         var pending = null;     // a delete waiting for its Undo time
 
         function sidOf(card) { return String(card.sid); }
@@ -251,22 +606,14 @@
             entries.forEach(function (e) { if (!waiting(e.sid)) { count++; bytes += e.size; } });
             usage.textContent = count ? count + (count === 1 ? " beatmap, " : " beatmaps, ") + formatBytes(bytes) : "";
         }
-        function paint() {
+        function paint() { picker.paint(); }
+        function paintBar() {
             var n = 0, bytes = 0;
             entries.forEach(function (e) { if (picked.has(e.sid)) { n++; bytes += e.size; } });
-            if (n && !box.classList.contains("picking") && typeof closeDifficultyList === "function") closeDifficultyList();
-            box.classList.toggle("picking", n > 0);
             pickedEl.textContent = n ? n + " selected, " + formatBytes(bytes) : "";
             var shownPicked = order.filter(function (s) { return picked.has(s); }).length;
             allBox.checked = order.length > 0 && shownPicked === order.length;
             allBox.indeterminate = shownPicked > 0 && shownPicked < order.length;
-            Object.keys(cards).forEach(function (sid) {
-                var c = cards[sid];
-                if (!c.classList.contains("beatmapbox")) return;
-                var on = picked.has(sid);
-                c.classList.toggle("picked", on);
-                if (c.pickEl) c.pickEl.setAttribute("aria-checked", on ? "true" : "false");
-            });
         }
         // the cards in the order chosen, without those filtered out
         function layout() {
@@ -321,7 +668,7 @@
             pick.setAttribute("aria-checked", "false");
             pick.setAttribute("aria-label", "Select");
             pick.tabIndex = 0;
-            b.appendChild(pick);
+            b.appendChild(pick); // always here, so a press on it starts picking
             b.pickEl = pick;
             var bin = make("button", "card-delete");
             bin.type = "button";
@@ -364,155 +711,39 @@
             });
         }
 
-        // ---- picking ----
-        function setPick(sid, on) { if (on) picked.add(sid); else picked.delete(sid); }
-        function pickRange(a, b, on) {
-            var i = order.indexOf(a), j = order.indexOf(b);
-            if (i === -1 || j === -1) return false;
-            order.slice(Math.min(i, j), Math.max(i, j) + 1).forEach(function (s) { setPick(s, on); });
-            return true;
-        }
-        function cardAt(x, y) {
-            var el = document.elementFromPoint(x, y);
-            var c = el && el.closest ? el.closest(".beatmapbox") : null;
-            return c && list.contains(c) && !c.classList.contains("filtered-out") ? c : null;
-        }
-        var drag = null, swallowClick = false, lastPoint = null, scrollRaf = 0;
-        var marquee = make("div", "marquee");
-        function scrollTopNow() { return Math.max(window.scrollY || 0, document.body.scrollTop || 0); }
-        function dragTo(x, y) {
-            if (!drag) return;
-            if (Math.abs(x - drag.x) + Math.abs(y - drag.y) > 4) drag.moved = true;
-            picked = new Set(drag.base);
-            if (drag.mode === "paint") {
-                var c = cardAt(x, y);
-                if (c) drag.last = sidOf(c);
-                pickRange(drag.first, drag.last, drag.state);
-            } else if (drag.moved) {
-                var top = scrollTopNow();
-                var x0 = Math.min(drag.x, x), x1 = Math.max(drag.x, x);
-                var y0 = Math.min(drag.y + drag.top - top, y), y1 = Math.max(drag.y + drag.top - top, y);
-                if (!marquee.parentNode) document.body.appendChild(marquee);
-                marquee.style.cssText = "left:" + x0 + "px;top:" + y0 + "px;width:" + (x1 - x0) + "px;height:" + (y1 - y0) + "px";
-                order.forEach(function (sid) {
-                    var c = cards[sid];
-                    if (!c || !c.classList.contains("beatmapbox")) return;
-                    var r = c.getBoundingClientRect();
-                    if (r.right > x0 && r.left < x1 && r.bottom > y0 && r.top < y1) picked.add(sid);
-                });
-            }
-            paint();
-        }
-        // near the top or bottom while dragging: the page scrolls
-        function autoScroll() {
-            scrollRaf = 0;
-            if (!drag || !lastPoint) return;
-            var nav = document.getElementById("main-nav");
-            var topEdge = nav && getComputedStyle(nav).position === "fixed" ? nav.getBoundingClientRect().bottom : 0;
-            var dy = 0;
-            if (lastPoint.y < topEdge + 40) dy = -Math.min(24, topEdge + 40 - lastPoint.y);
-            else if (lastPoint.y > window.innerHeight - 40) dy = Math.min(24, lastPoint.y - window.innerHeight + 40);
-            if (dy) {
-                document.body.scrollTop += dy;
-                dragTo(lastPoint.x, lastPoint.y);
-                scrollRaf = requestAnimationFrame(autoScroll);
-            }
-        }
-        function onMove(e) {
-            if (!drag || e.pointerId !== drag.id) return;
-            lastPoint = { x: e.clientX, y: e.clientY };
-            dragTo(e.clientX, e.clientY);
-            if (!scrollRaf) scrollRaf = requestAnimationFrame(autoScroll);
-        }
-        function onUp(e) {
-            if (!drag || e.pointerId !== drag.id) return;
-            var d = drag;
-            drag = null;
-            lastPoint = null;
-            if (marquee.parentNode) marquee.remove();
-            // a click on an empty spot lets go of the picks
-            if (d.mode === "box" && !d.moved && !d.keep) { picked.clear(); paint(); }
-        }
-        box.addEventListener("pointerdown", function (e) {
-            swallowClick = false;
-            if (e.button !== 0) return;
-            var t = e.target;
-            if (!t.closest || t.closest("input, select, textarea, a, button, .beatmaplike, .local-bar, .undo-toast, .difficulty-box")) return;
-            var card = t.closest(".beatmapbox");
-            if (card && !list.contains(card)) return;
-            if (card) {
-                var onPick = !!t.closest(".pick");
-                // on a card's body, a press opens it until something is picked;
-                // a finger there scrolls the page (it picks on the tap)
-                if (!onPick && (!picked.size || e.pointerType !== "mouse")) return;
-                var sid = sidOf(card);
-                e.preventDefault();
-                swallowClick = true;
-                if (e.shiftKey && anchor !== null && pickRange(anchor, sid, picked.has(anchor))) { paint(); return; }
-                var on = !picked.has(sid);
-                setPick(sid, on);
-                anchor = sid;
-                drag = { mode: "paint", id: e.pointerId, x: e.clientX, y: e.clientY, first: sid, last: sid, state: on, base: new Set(picked) };
-                paint();
-            } else if (e.pointerType === "mouse" && (t === list || t === box)) {
-                // from a gap between the cards or the space under them
-                e.preventDefault();
-                var keep = e.ctrlKey || e.metaKey || e.shiftKey;
-                drag = { mode: "box", id: e.pointerId, x: e.clientX, y: e.clientY, top: scrollTopNow(), keep: keep, base: keep ? new Set(picked) : new Set() };
-            }
-        });
-        window.addEventListener("pointermove", onMove);
-        window.addEventListener("pointerup", onUp);
-        window.addEventListener("pointercancel", onUp);
-        // clicks: the bin; a tick box; any card once some are picked
-        list.addEventListener("click", function (e) {
-            var t = e.target;
-            if (swallowClick) { swallowClick = false; e.preventDefault(); e.stopPropagation(); return; }
-            var card = t.closest ? t.closest(".beatmapbox") : null;
-            if (!card || !list.contains(card) || t.closest(".beatmaplike, .difficulty-box")) return;
-            var bin = t.closest(".card-delete");
-            if (bin) {
+        // ---- picking (makePicker), Delete and Save .osz ----
+        var picker = makePicker(box, list, {
+            order: function () { return order; },
+            card: function (sid) { return cards[sid]; },
+            anytime: true,
+            onPaint: paintBar,
+            onClick: function (e, card) {
+                if (!e.target.closest(".card-delete")) return false;
                 e.preventDefault();
                 e.stopPropagation();
                 softDelete([sidOf(card)]);
-                return;
-            }
-            if (t.closest(".pick") || picked.size) {
-                e.preventDefault();
-                e.stopPropagation();
-                var sid = sidOf(card);
-                if (e.shiftKey && anchor !== null && pickRange(anchor, sid, picked.has(anchor))) { paint(); return; }
-                setPick(sid, !picked.has(sid));
-                anchor = sid;
-                paint();
-            }
-        }, true);
-        list.addEventListener("keydown", function (e) {
-            var pick = e.target.closest && e.target.closest(".pick");
-            if (!pick || (e.key !== " " && e.key !== "Enter")) return;
-            e.preventDefault();
-            e.stopPropagation();
-            var sid = sidOf(pick.closest(".beatmapbox"));
-            setPick(sid, !picked.has(sid));
-            anchor = sid;
-            paint();
+                return true;
+            },
+            onKey: function (e) {
+                if (e.key === "Delete" && picked.size) { e.preventDefault(); delBtn.onclick(); }
+            },
         });
+        var picked = picker.picked;
         allBox.onchange = function () {
-            if (allBox.checked) order.forEach(function (s) { picked.add(s); }); else picked.clear();
-            paint();
+            if (allBox.checked) picker.all(); else picker.clear();
         };
-        cancelBtn.onclick = function () { picked.clear(); paint(); };
+        cancelBtn.onclick = function () { picker.clear(); };
         delBtn.onclick = function () { softDelete(order.filter(function (s) { return picked.has(s); })); };
-        function onKey(e) {
-            if (gone || box.hidden) return;
-            var t = e.target;
-            var typing = t && (t.tagName === "INPUT" && t.type !== "checkbox" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable);
-            if (typing) return;
-            if (e.key === "Escape" && picked.size) { e.preventDefault(); picked.clear(); paint(); }
-            else if ((e.key === "a" || e.key === "A") && (e.ctrlKey || e.metaKey)) { e.preventDefault(); order.forEach(function (s) { picked.add(s); }); paint(); }
-            else if (e.key === "Delete" && picked.size) { e.preventDefault(); delBtn.onclick(); }
-        }
-        document.addEventListener("keydown", onKey);
+        // the .osz files of the maps picked, saved as they are
+        saveBtn.onclick = function () {
+            var items = order.filter(function (s) { return picked.has(s); }).map(function (sid) {
+                var c = cards[sid], e = entries.filter(function (x) { return x.sid === sid; })[0];
+                return { sid: sid, card: c && c.classList.contains("beatmapbox") ? c : null, setdata: (c && c.setdata) || (e && e.meta) || null };
+            });
+            if (!items.length || !window.batchDownload) return;
+            picker.clear();
+            window.batchDownload.add(items, "save");
+        };
 
         // ---- deleting, with a few seconds to undo ----
         function softDelete(sids) {
@@ -553,10 +784,68 @@
         function showEmpty() {
             bar.hidden = true;
             list.textContent = "";
-            list.appendChild(emptyState("No local beatmaps",
+            var empty = emptyState("No local beatmaps",
                 "Beatmaps you play are kept in this browser, so they open again without downloading.",
-                { href: "#latest", text: "Browse latest beatmaps" }));
+                { href: "#latest", text: "Browse latest beatmaps" });
+            empty.classList.add("local-empty");
+            list.appendChild(empty);
         }
+        // the maps an import listed that are not here yet
+        function paintToFetch() {
+            toFetchList().then(function (all) {
+                if (gone) return;
+                var left = all.filter(function (r) { return r && /^\d+$/.test(String(r.sid)) && !cache.has(String(r.sid)); });
+                if (left.length !== all.length) setToFetch(left);
+                waitingNote.hidden = !left.length;
+                waitingNote.textContent = "";
+                if (!left.length) return;
+                waitingNote.appendChild(make("span", "", left.length +
+                    (left.length === 1 ? " beatmap from imported data is not downloaded yet." : " beatmaps from imported data are not downloaded yet.")));
+                var get = make("button", "primary", "Download all");
+                get.type = "button";
+                get.onclick = function () {
+                    if (window.batchDownload) window.batchDownload.add(left.map(function (r) {
+                        return { sid: String(r.sid), setdata: r.meta || null };
+                    }), "keep");
+                };
+                var drop = make("button", "", "Dismiss");
+                drop.type = "button";
+                drop.onclick = function () { setToFetch([]); paintToFetch(); };
+                waitingNote.appendChild(get);
+                waitingNote.appendChild(drop);
+            });
+        }
+        // maps kept or dropped meanwhile (a batch download, another tab)
+        function indexOfEntry(sid) {
+            for (var i = 0; i < entries.length; ++i) if (entries[i].sid === sid) return i;
+            return -1;
+        }
+        var stopWatch = cache.onChange(function (sid) {
+            if (gone || sid === null || sid === undefined || !cache.isReady()) return;
+            sid = String(sid);
+            var e = cache.has(sid), at = indexOfEntry(sid);
+            if (e && at === -1) {
+                var entry = cache.entries().filter(function (x) { return x.sid === sid; })[0];
+                if (!entry) return;
+                if (list.querySelector(".local-empty")) { list.textContent = ""; bar.hidden = false; }
+                entries.push(entry);
+                cards[sid] = make("div", "card-slot");
+                list.appendChild(cards[sid]);
+                paintUsage();
+                layout();
+                queue.push(entry);
+                pump();
+                paintToFetch();
+            } else if (!e && at !== -1 && !waiting(sid)) {
+                entries.splice(at, 1);
+                if (cards[sid]) cards[sid].remove();
+                delete cards[sid];
+                picked.delete(sid);
+                paintUsage();
+                layout();
+                if (!entries.length) showEmpty();
+            }
+        });
 
         filterIn.oninput = layoutSoon;
         sortSel.onchange = function () {
@@ -572,6 +861,7 @@
             note.textContent = limit > 0
                 ? "Kept in this browser, up to " + formatBytes(limit) + " (Settings, Beatmaps). When space runs out, those played longest ago are deleted first."
                 : "The beatmap cache is off. Turn it on in Settings, under Beatmaps.";
+            paintToFetch();
             if (!entries.length) { showEmpty(); return; }
             entries.forEach(function (e) { cards[e.sid] = make("div", "card-slot"); });
             layout();
@@ -585,12 +875,8 @@
                 commit();
                 gone = true;
                 clearTimeout(relayout);
-                if (scrollRaf) cancelAnimationFrame(scrollRaf);
-                if (marquee.parentNode) marquee.remove();
-                document.removeEventListener("keydown", onKey);
-                window.removeEventListener("pointermove", onMove);
-                window.removeEventListener("pointerup", onUp);
-                window.removeEventListener("pointercancel", onUp);
+                picker.dispose();
+                if (typeof stopWatch === "function") stopWatch();
                 window.removeEventListener("pagehide", flush);
             },
         };
@@ -1018,6 +1304,7 @@
             '<input type="search" class="search-q" name="q" placeholder="Title, artist, mapper, tags or set ID" autocomplete="off" />' +
             '<button type="submit" class="search-go">Search</button>' +
             '<label class="search-sort"><span>Sort</span><select></select></label>' +
+            '<button type="button" class="search-batch">Batch download</button>' +
             // phones: the filters fold away under this
             '<button type="button" class="filters-toggle" aria-expanded="false"><span>Filters</span>' +
             '<span class="filter-count" translate="no"></span></button>' +
@@ -1335,6 +1622,7 @@
         };
         paint();
         run();
+        var batch = batchPicking(box, p.list, box.querySelector(".search-batch"));
         return {
             // the Search link (#search) comes back to the search as it was;
             // a link with a query (#search?q=..., from History) runs that
@@ -1353,7 +1641,7 @@
                 paint();
                 run();
             },
-            dispose: pager.dispose,
+            dispose: function () { pager.dispose(); batch.dispose(); },
             focus: function () { input.focus(); },
         };
     }
@@ -1466,6 +1754,21 @@
         else location.hash = hash;
     });
     window.addEventListener("hashchange", show);
+    // just after an import (Settings, Data): how it went
+    (function () {
+        var done = null;
+        try { done = sessionStorage.getItem("webosuImported"); sessionStorage.removeItem("webosuImported"); } catch (e) { done = null; }
+        if (!done) return;
+        var tell = function () {
+            if (!window.webosuMenu) return;
+            try {
+                var t = window.i18n ? window.i18n.t : function (x) { return x; };
+                window.webosuMenu.notify(JSON.parse(done).map(t).join(window.i18n && window.i18n.lang === "zh" ? "" : " "), { ms: 9000 });
+            } catch (e) { /* ignore */ }
+        };
+        if (document.readyState === "complete") setTimeout(tell, 300);
+        else window.addEventListener("load", function () { setTimeout(tell, 300); });
+    })();
 
     // every view built again (the beatmap source changed in Settings)
     function refresh() {

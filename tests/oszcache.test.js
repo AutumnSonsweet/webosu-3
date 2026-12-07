@@ -136,3 +136,20 @@ test("oszcache: keeps the title, artist and mapper, and when the map came", asyn
   H.eq(cache.has(99), null, "no entry made for an unknown set");
   H.eq(raw().get("index")[8].meta.artist, "A", "saved");
 });
+
+test("oszcache: a read for saving the file does not count as played; a change listener can stop", async () => {
+  await cache.init();
+  await cache.put(77, blob(0.1), {});
+  const before = cache.has(77).time;
+  await cache.get(77, { keepTime: true });
+  H.eq(cache.has(77).time, before, "keepTime: the same time");
+  await cache.get(77);
+  H.assert(cache.has(77).time > before, "a play: later");
+  const heard = [];
+  const stop = cache.onChange((sid) => heard.push(sid));
+  await cache.remove(77);
+  stop();
+  await cache.put(78, blob(0.1), {});
+  H.deepEq(heard, [77], "heard until stopped");
+  await cache.remove(78);
+});
