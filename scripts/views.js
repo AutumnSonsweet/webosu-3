@@ -1,5 +1,5 @@
 // The site as one page (index.html). Home, Latest, Popular, Search,
-// Favourites, Cached, History and FAQ are views switched in place, so the
+// Favourites, Local, History and FAQ are views switched in place, so the
 // game scripts, skin and hitsounds load once, and Home, the lists and the
 // search keep their cards and scroll position when you come back to them.
 // The view is in the address (#latest, #search?q=...): Back, Forward and
@@ -79,7 +79,7 @@
         popular: { title: "Popular Beatmaps", keep: true, render: function (box) { return renderKind(box, "popular"); } },
         search: { title: "Search beatmaps", keep: true, render: renderSearch },
         favourites: { title: "Favourites", keep: false, render: renderFavourites },
-        cached: { title: "Cached Beatmaps", keep: false, render: renderCached },
+        local: { title: "Local Beatmaps", keep: false, render: renderLocal },
         history: { title: "History", keep: false, render: renderHistory },
         faq: { title: "FAQ", keep: true, render: renderFaq },
     };
@@ -175,217 +175,420 @@
         return { dispose: function () { gone = true; } };
     }
 
-    // Cached: the maps kept in this browser, last played first. Select picks
-    // cards (Shift picks a run of them), Delete drops them from the cache.
-    function renderCached(box) {
+    // Local: the maps kept in this browser (scripts/oszcache.js), sorted and
+    // filtered here without the network. Each card has a tick box at its
+    // top left and a bin. Pick several by dragging from a tick box across
+    // others (every card between the first and the one under the pointer),
+    // or with the mouse by dragging a box over them from an empty spot;
+    // Shift picks a run, Ctrl+A all. Once some are picked, a click on a card
+    // picks it too. Deleting waits a few seconds, with Undo.
+    var LOCAL_SORTS = [
+        { id: "played", label: "Last played" }, { id: "added", label: "Recently added" },
+        { id: "title", label: "Title" }, { id: "artist", label: "Artist" }, { id: "size", label: "Largest first" },
+    ];
+    var BIN_SVG = '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M6 2.5h4M3 4.5h10M4.5 4.5l.7 9h5.6l.7-9M7 7v4.5M9 7v4.5" ' +
+        'fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+    function renderLocal(box) {
         var head = make("div", "section-head view-head");
-        head.appendChild(make("h2", "", "Cached Beatmaps"));
+        head.appendChild(make("h2", "", "Local Beatmaps"));
         var usage = make("span", "view-sub");
         head.appendChild(usage);
-        var selectBtn = make("button", "view-action", "Select");
-        selectBtn.type = "button";
-        selectBtn.hidden = true;
-        head.appendChild(selectBtn);
         box.appendChild(head);
         var note = make("p", "view-note");
         box.appendChild(note);
-        var bar = make("div", "select-bar");
-        bar.hidden = true;
+        var bar = make("div", "local-bar");
         bar.innerHTML =
-            '<span class="select-count" aria-live="polite"></span>' +
-            '<button type="button" data-act="all">Select all</button>' +
-            '<button type="button" data-act="none">Select none</button>' +
-            '<span class="select-gap"></span>' +
-            '<button type="button" class="danger" data-act="delete">Delete</button>' +
-            '<button type="button" data-act="done">Done</button>';
+            '<label class="local-all"><input type="checkbox" aria-label="Select all" /><span></span>Select all</label>' +
+            '<input type="search" class="local-filter" placeholder="Filter by title, artist or mapper" autocomplete="off" />' +
+            '<label class="search-sort"><span>Sort</span><select></select></label>' +
+            '<span class="local-picked" aria-live="polite"></span>' +
+            '<button type="button" class="local-delete danger">Delete</button>' +
+            '<button type="button" class="local-cancel">Cancel</button>';
         box.appendChild(bar);
-        var p = listAndMore(box);
-        p.more.style.display = "none";
-        var gone = false;
+        var list = make("div", "beatmap-list local-list");
+        box.appendChild(list);
+        var toast = make("div", "undo-toast");
+        toast.hidden = true;
+        toast.innerHTML = '<span class="undo-text"></span><button type="button">Undo</button>';
+        box.appendChild(toast);
         var cache = window.oszCache;
+        var gone = false;
         if (!cache) {
-            p.list.appendChild(emptyState("The beatmap cache is not available in this browser."));
+            bar.hidden = true;
+            list.appendChild(emptyState("The beatmap cache is not available in this browser."));
             return {};
         }
-        function btn(act) { return bar.querySelector('[data-act="' + act + '"]'); }
-        var countEl = bar.querySelector(".select-count");
-        var entries = [], pos = 0;
-        var selected = new Set(), selecting = false, anchor = null;
-        var armed = false, armTimer = 0;
+        var allBox = bar.querySelector(".local-all input");
+        var filterIn = bar.querySelector(".local-filter");
+        var sortSel = bar.querySelector("select");
+        var pickedEl = bar.querySelector(".local-picked");
+        var delBtn = bar.querySelector(".local-delete");
+        var cancelBtn = bar.querySelector(".local-cancel");
+        LOCAL_SORTS.forEach(function (s) {
+            var o = make("option", "", s.label);
+            o.value = s.id;
+            sortSel.appendChild(o);
+        });
+        var sortKey = "played";
+        try { var saved = localStorage.getItem("webosuLocalSort"); if (LOCAL_SORTS.some(function (s) { return s.id === saved; })) sortKey = saved; } catch (e) { /* ignore */ }
+        sortSel.value = sortKey;
 
+        var entries = [];       // cache.entries(), less what was deleted
+        var cards = {};         // sid -> card (or the slot it comes into)
+        var order = [];         // the sids on show, in order
+        var picked = new Set(), anchor = null;
+        var pending = null;     // a delete waiting for its Undo time
+
+        function sidOf(card) { return String(card.sid); }
+        function metaOf(e) {
+            var c = cards[e.sid];
+            var sd = c && c.setdata;
+            return e.meta || (sd ? { title: sd.title, artist: sd.artist, creator: sd.creator } : {});
+        }
+        function waiting(sid) { return !!(pending && pending.drop[sid]); }
         function paintUsage() {
-            var u = cache.usage();
-            usage.textContent = u.count ? u.count + (u.count === 1 ? " beatmap, " : " beatmaps, ") + formatBytes(u.bytes) : "";
+            var count = 0, bytes = 0;
+            entries.forEach(function (e) { if (!waiting(e.sid)) { count++; bytes += e.size; } });
+            usage.textContent = count ? count + (count === 1 ? " beatmap, " : " beatmaps, ") + formatBytes(bytes) : "";
         }
-        function cards() { return Array.prototype.slice.call(p.list.querySelectorAll(".beatmapbox")); }
-        function paintCard(b) {
-            var on = selecting && selected.has(String(b.sid));
-            b.classList.toggle("selected", on);
-            if (selecting) b.setAttribute("aria-selected", on ? "true" : "false");
-            else b.removeAttribute("aria-selected");
-        }
-        function disarm() {
-            armed = false;
-            clearTimeout(armTimer);
-            btn("delete").classList.remove("armed");
-            btn("delete").textContent = "Delete";
-        }
-        function paintBar() {
-            var bytes = 0;
-            selected.forEach(function (sid) { var e = cache.has(sid); if (e) bytes += e.size || 0; });
-            countEl.textContent = selected.size ? selected.size + " selected, " + formatBytes(bytes) : "None selected";
-            btn("delete").disabled = !selected.size;
-            btn("none").disabled = !selected.size;
-            btn("all").disabled = selected.size >= entries.length;
-            disarm();
-        }
-        function paintAll() { cards().forEach(paintCard); paintBar(); }
-        function setSelecting(on) {
-            selecting = on;
-            box.classList.toggle("selecting", on);
-            bar.hidden = !on;
-            selectBtn.hidden = on || !entries.length;
-            if (on && typeof closeDifficultyList === "function") closeDifficultyList();
-            if (!on) { selected.clear(); anchor = null; }
-            paintAll();
-        }
-        selectBtn.onclick = function () { setSelecting(true); };
-        btn("done").onclick = function () { setSelecting(false); };
-        btn("all").onclick = function () {
-            entries.forEach(function (e) { selected.add(e.sid); });
-            paintAll();
-        };
-        btn("none").onclick = function () { selected.clear(); anchor = null; paintAll(); };
-        // two clicks: the first arms it for a few seconds
-        btn("delete").onclick = function () {
-            if (!selected.size) return;
-            if (!armed) {
-                armed = true;
-                btn("delete").classList.add("armed");
-                btn("delete").textContent = "Confirm delete";
-                armTimer = setTimeout(disarm, 4000);
-                return;
-            }
-            removeSelected();
-        };
-
-        // a click on a card while selecting picks it, and does not open it
-        p.list.addEventListener("click", function (e) {
-            if (!selecting) return;
-            var card = e.target && e.target.closest ? e.target.closest(".beatmapbox") : null;
-            if (!card || !p.list.contains(card)) return;
-            e.preventDefault();
-            e.stopPropagation();
-            var sid = String(card.sid);
-            var order = entries.map(function (x) { return x.sid; });
-            if (e.shiftKey && anchor !== null && order.indexOf(anchor) !== -1 && order.indexOf(sid) !== -1) {
-                var a = order.indexOf(anchor), b = order.indexOf(sid);
-                var on = selected.has(anchor);
-                order.slice(Math.min(a, b), Math.max(a, b) + 1).forEach(function (s) {
-                    if (on) selected.add(s); else selected.delete(s);
-                });
-            } else {
-                if (selected.has(sid)) selected.delete(sid); else selected.add(sid);
-                anchor = sid;
-            }
-            paintAll();
-        }, true);
-        function onKey(e) {
-            if (!selecting || gone || box.hidden) return;
-            var t = e.target;
-            if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return;
-            if (e.key === "Escape") { e.preventDefault(); setSelecting(false); }
-            else if ((e.key === "a" || e.key === "A") && (e.ctrlKey || e.metaKey)) { e.preventDefault(); btn("all").onclick(); }
-        }
-        document.addEventListener("keydown", onKey);
-
-        function removeSelected() {
-            var sids = Array.from(selected);
-            disarm();
-            btn("delete").disabled = true;
-            Promise.all(sids.map(function (sid) { return cache.remove(sid); })).then(function () {
-                if (gone) return;
-                var drop = {};
-                sids.forEach(function (s) { drop[s] = true; });
-                pos -= entries.slice(0, pos).filter(function (e) { return drop[e.sid]; }).length;
-                entries = entries.filter(function (e) { return !drop[e.sid]; });
-                cards().forEach(function (b) {
-                    if (!drop[String(b.sid)]) return;
-                    b.classList.add("removing");
-                    setTimeout(function () { b.remove(); }, 180);
-                });
-                selected.clear();
-                anchor = null;
-                paintUsage();
-                if (!entries.length) {
-                    setSelecting(false);
-                    setTimeout(showEmpty, 200);
-                    return;
-                }
-                paintBar();
-                p.more.style.display = pos < entries.length ? "" : "none";
-                // keep a page's worth on show
-                if (pos < Math.min(PAGE, entries.length)) page();
+        function paint() {
+            var n = 0, bytes = 0;
+            entries.forEach(function (e) { if (picked.has(e.sid)) { n++; bytes += e.size; } });
+            if (n && !box.classList.contains("picking") && typeof closeDifficultyList === "function") closeDifficultyList();
+            box.classList.toggle("picking", n > 0);
+            pickedEl.textContent = n ? n + " selected, " + formatBytes(bytes) : "";
+            var shownPicked = order.filter(function (s) { return picked.has(s); }).length;
+            allBox.checked = order.length > 0 && shownPicked === order.length;
+            allBox.indeterminate = shownPicked > 0 && shownPicked < order.length;
+            Object.keys(cards).forEach(function (sid) {
+                var c = cards[sid];
+                if (!c.classList.contains("beatmapbox")) return;
+                var on = picked.has(sid);
+                c.classList.toggle("picked", on);
+                if (c.pickEl) c.pickEl.setAttribute("aria-checked", on ? "true" : "false");
             });
         }
+        // the cards in the order chosen, without those filtered out
+        function layout() {
+            var f = filterIn.value.trim().toLowerCase();
+            var shown = entries.filter(function (e) {
+                if (waiting(e.sid)) return false;
+                if (!f) return true;
+                var m = metaOf(e);
+                return [m.title, m.artist, m.creator, e.sid].some(function (x) { return x && String(x).toLowerCase().indexOf(f) !== -1; });
+            });
+            var text = function (e, k) { return (metaOf(e)[k] || "").toLowerCase(); };
+            var by = {
+                played: function (a, b) { return b.time - a.time; },
+                added: function (a, b) { return b.added - a.added || b.time - a.time; },
+                size: function (a, b) { return b.size - a.size; },
+                title: function (a, b) { return (text(a, "title") || "￿").localeCompare(text(b, "title") || "￿") || b.time - a.time; },
+                artist: function (a, b) { return (text(a, "artist") || "￿").localeCompare(text(b, "artist") || "￿") || b.time - a.time; },
+            }[sortKey];
+            shown.sort(by);
+            order = shown.map(function (e) { return e.sid; });
+            var on = {};
+            order.forEach(function (sid) { on[sid] = true; if (cards[sid]) list.appendChild(cards[sid]); });
+            Object.keys(cards).forEach(function (sid) { cards[sid].classList.toggle("filtered-out", !on[sid]); });
+            var none = list.querySelector(".local-none");
+            if (!order.length && entries.some(function (e) { return !waiting(e.sid); })) {
+                if (!none) { none = emptyState("No local beatmaps match.", "Try another filter."); none.classList.add("local-none"); list.appendChild(none); }
+            } else if (none) none.remove();
+            // picks that went out of sight stay picked only while shown
+            picked.forEach(function (sid) { if (!on[sid]) picked.delete(sid); });
+            paint();
+        }
+        var relayout = 0;
+        function layoutSoon() { clearTimeout(relayout); relayout = setTimeout(layout, 120); }
 
-        // a card for a set whose details could not be had (offline, or gone
-        // from the beatmap source): still there to delete
-        function missingCard(sid) {
+        // ---- the cards ----
+        function missingCard(sid, meta) {
             var b = make("div", "beatmapbox missing");
             b.sid = sid;
-            b.appendChild(make("div", "beatmaptitle", "Set " + sid));
+            b.appendChild(make("div", "beatmaptitle", (meta && meta.title) || "Set " + sid));
             b.appendChild(make("div", "beatmapcreator", "Details unavailable"));
             var foot = make("div", "beatmapfoot");
             b.badges = make("div", "beatmapbadges");
             foot.appendChild(b.badges);
+            b.foot = foot;
             b.appendChild(foot);
             return b;
         }
-        // each card: its size, and the mark that shows it is picked
-        function dress(b, sid) {
-            if (!cache.has(sid)) { b.remove(); return; } // deleted while it came
-            var e = cache.has(sid);
-            var size = make("span", "beatmapsize", formatBytes(e.size || 0));
-            (b.badges || b).appendChild(size);
-            var mark = make("span", "select-mark");
-            mark.setAttribute("aria-hidden", "true");
-            b.appendChild(mark);
-            paintCard(b);
+        function dress(b, e) {
+            b.badges.appendChild(make("span", "beatmapsize", formatBytes(e.size)));
+            var pick = make("span", "pick");
+            pick.setAttribute("role", "checkbox");
+            pick.setAttribute("aria-checked", "false");
+            pick.setAttribute("aria-label", "Select");
+            pick.tabIndex = 0;
+            b.appendChild(pick);
+            b.pickEl = pick;
+            var bin = make("button", "card-delete");
+            bin.type = "button";
+            bin.title = "Delete from this browser";
+            bin.setAttribute("aria-label", "Delete from this browser");
+            bin.innerHTML = BIN_SVG;
+            (b.foot || b).appendChild(bin);
         }
-        function page() {
-            var batch = entries.slice(pos, pos + PAGE).map(function (e) { return e.sid; });
-            pos += batch.length;
-            p.more.style.display = pos < entries.length ? "" : "none";
-            addSidsInOrder(batch, p.list, { fallback: missingCard, onBox: dress });
+        // a few at a time, the first on show first
+        var queue = [], running = 0;
+        function pump() {
+            while (running < 8 && queue.length) {
+                var e = queue.shift();
+                running++;
+                load(e).then(function () { running--; if (!gone) pump(); });
+            }
         }
+        function load(e) {
+            var holder = document.createElement("div");
+            return Promise.resolve(addBeatmapSid(e.sid, holder)).then(function (b) {
+                if (gone) return;
+                if (!cache.has(e.sid)) return; // deleted meanwhile
+                var named = false; // its title and artist known only now
+                if (!b) b = missingCard(e.sid, e.meta);
+                else if (!e.meta && b.setdata) {
+                    e.meta = { title: b.setdata.title, artist: b.setdata.artist, creator: b.setdata.creator };
+                    cache.setMeta(e.sid, e.meta);
+                    named = true;
+                }
+                dress(b, e);
+                var slot = cards[e.sid];
+                cards[e.sid] = b;
+                if (slot && slot.parentNode) slot.parentNode.replaceChild(b, slot);
+                b.classList.toggle("filtered-out", !!(slot && slot.classList.contains("filtered-out")));
+                paint();
+                if (named && (sortKey === "title" || sortKey === "artist" || filterIn.value)) layoutSoon();
+            });
+        }
+
+        // ---- picking ----
+        function setPick(sid, on) { if (on) picked.add(sid); else picked.delete(sid); }
+        function pickRange(a, b, on) {
+            var i = order.indexOf(a), j = order.indexOf(b);
+            if (i === -1 || j === -1) return false;
+            order.slice(Math.min(i, j), Math.max(i, j) + 1).forEach(function (s) { setPick(s, on); });
+            return true;
+        }
+        function cardAt(x, y) {
+            var el = document.elementFromPoint(x, y);
+            var c = el && el.closest ? el.closest(".beatmapbox") : null;
+            return c && list.contains(c) && !c.classList.contains("filtered-out") ? c : null;
+        }
+        var drag = null, swallowClick = false, lastPoint = null, scrollRaf = 0;
+        var marquee = make("div", "marquee");
+        function scrollTopNow() { return Math.max(window.scrollY || 0, document.body.scrollTop || 0); }
+        function dragTo(x, y) {
+            if (!drag) return;
+            if (Math.abs(x - drag.x) + Math.abs(y - drag.y) > 4) drag.moved = true;
+            picked = new Set(drag.base);
+            if (drag.mode === "paint") {
+                var c = cardAt(x, y);
+                if (c) drag.last = sidOf(c);
+                pickRange(drag.first, drag.last, drag.state);
+            } else if (drag.moved) {
+                var top = scrollTopNow();
+                var x0 = Math.min(drag.x, x), x1 = Math.max(drag.x, x);
+                var y0 = Math.min(drag.y + drag.top - top, y), y1 = Math.max(drag.y + drag.top - top, y);
+                if (!marquee.parentNode) document.body.appendChild(marquee);
+                marquee.style.cssText = "left:" + x0 + "px;top:" + y0 + "px;width:" + (x1 - x0) + "px;height:" + (y1 - y0) + "px";
+                order.forEach(function (sid) {
+                    var c = cards[sid];
+                    if (!c || !c.classList.contains("beatmapbox")) return;
+                    var r = c.getBoundingClientRect();
+                    if (r.right > x0 && r.left < x1 && r.bottom > y0 && r.top < y1) picked.add(sid);
+                });
+            }
+            paint();
+        }
+        // near the top or bottom while dragging: the page scrolls
+        function autoScroll() {
+            scrollRaf = 0;
+            if (!drag || !lastPoint) return;
+            var nav = document.getElementById("main-nav");
+            var topEdge = nav && getComputedStyle(nav).position === "fixed" ? nav.getBoundingClientRect().bottom : 0;
+            var dy = 0;
+            if (lastPoint.y < topEdge + 40) dy = -Math.min(24, topEdge + 40 - lastPoint.y);
+            else if (lastPoint.y > window.innerHeight - 40) dy = Math.min(24, lastPoint.y - window.innerHeight + 40);
+            if (dy) {
+                document.body.scrollTop += dy;
+                dragTo(lastPoint.x, lastPoint.y);
+                scrollRaf = requestAnimationFrame(autoScroll);
+            }
+        }
+        function onMove(e) {
+            if (!drag || e.pointerId !== drag.id) return;
+            lastPoint = { x: e.clientX, y: e.clientY };
+            dragTo(e.clientX, e.clientY);
+            if (!scrollRaf) scrollRaf = requestAnimationFrame(autoScroll);
+        }
+        function onUp(e) {
+            if (!drag || e.pointerId !== drag.id) return;
+            var d = drag;
+            drag = null;
+            lastPoint = null;
+            if (marquee.parentNode) marquee.remove();
+            // a click on an empty spot lets go of the picks
+            if (d.mode === "box" && !d.moved && !d.keep) { picked.clear(); paint(); }
+        }
+        box.addEventListener("pointerdown", function (e) {
+            swallowClick = false;
+            if (e.button !== 0) return;
+            var t = e.target;
+            if (!t.closest || t.closest("input, select, textarea, a, button, .beatmaplike, .local-bar, .undo-toast, .difficulty-box")) return;
+            var card = t.closest(".beatmapbox");
+            if (card && !list.contains(card)) return;
+            if (card) {
+                var onPick = !!t.closest(".pick");
+                // on a card's body, a press opens it until something is picked;
+                // a finger there scrolls the page (it picks on the tap)
+                if (!onPick && (!picked.size || e.pointerType !== "mouse")) return;
+                var sid = sidOf(card);
+                e.preventDefault();
+                swallowClick = true;
+                if (e.shiftKey && anchor !== null && pickRange(anchor, sid, picked.has(anchor))) { paint(); return; }
+                var on = !picked.has(sid);
+                setPick(sid, on);
+                anchor = sid;
+                drag = { mode: "paint", id: e.pointerId, x: e.clientX, y: e.clientY, first: sid, last: sid, state: on, base: new Set(picked) };
+                paint();
+            } else if (e.pointerType === "mouse" && (t === list || t === box)) {
+                // from a gap between the cards or the space under them
+                e.preventDefault();
+                var keep = e.ctrlKey || e.metaKey || e.shiftKey;
+                drag = { mode: "box", id: e.pointerId, x: e.clientX, y: e.clientY, top: scrollTopNow(), keep: keep, base: keep ? new Set(picked) : new Set() };
+            }
+        });
+        window.addEventListener("pointermove", onMove);
+        window.addEventListener("pointerup", onUp);
+        window.addEventListener("pointercancel", onUp);
+        // clicks: the bin; a tick box; any card once some are picked
+        list.addEventListener("click", function (e) {
+            var t = e.target;
+            if (swallowClick) { swallowClick = false; e.preventDefault(); e.stopPropagation(); return; }
+            var card = t.closest ? t.closest(".beatmapbox") : null;
+            if (!card || !list.contains(card) || t.closest(".beatmaplike, .difficulty-box")) return;
+            var bin = t.closest(".card-delete");
+            if (bin) {
+                e.preventDefault();
+                e.stopPropagation();
+                softDelete([sidOf(card)]);
+                return;
+            }
+            if (t.closest(".pick") || picked.size) {
+                e.preventDefault();
+                e.stopPropagation();
+                var sid = sidOf(card);
+                if (e.shiftKey && anchor !== null && pickRange(anchor, sid, picked.has(anchor))) { paint(); return; }
+                setPick(sid, !picked.has(sid));
+                anchor = sid;
+                paint();
+            }
+        }, true);
+        list.addEventListener("keydown", function (e) {
+            var pick = e.target.closest && e.target.closest(".pick");
+            if (!pick || (e.key !== " " && e.key !== "Enter")) return;
+            e.preventDefault();
+            e.stopPropagation();
+            var sid = sidOf(pick.closest(".beatmapbox"));
+            setPick(sid, !picked.has(sid));
+            anchor = sid;
+            paint();
+        });
+        allBox.onchange = function () {
+            if (allBox.checked) order.forEach(function (s) { picked.add(s); }); else picked.clear();
+            paint();
+        };
+        cancelBtn.onclick = function () { picked.clear(); paint(); };
+        delBtn.onclick = function () { softDelete(order.filter(function (s) { return picked.has(s); })); };
+        function onKey(e) {
+            if (gone || box.hidden) return;
+            var t = e.target;
+            var typing = t && (t.tagName === "INPUT" && t.type !== "checkbox" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable);
+            if (typing) return;
+            if (e.key === "Escape" && picked.size) { e.preventDefault(); picked.clear(); paint(); }
+            else if ((e.key === "a" || e.key === "A") && (e.ctrlKey || e.metaKey)) { e.preventDefault(); order.forEach(function (s) { picked.add(s); }); paint(); }
+            else if (e.key === "Delete" && picked.size) { e.preventDefault(); delBtn.onclick(); }
+        }
+        document.addEventListener("keydown", onKey);
+
+        // ---- deleting, with a few seconds to undo ----
+        function softDelete(sids) {
+            commit();
+            sids = sids.filter(function (s) { return cache.has(s); });
+            if (!sids.length) return;
+            if (typeof closeDifficultyList === "function") closeDifficultyList();
+            var drop = {};
+            sids.forEach(function (s) { drop[s] = true; picked.delete(s); });
+            pending = { drop: drop, sids: sids, timer: setTimeout(commit, 6000) };
+            toast.querySelector(".undo-text").textContent = "Deleted " + sids.length + (sids.length === 1 ? " beatmap." : " beatmaps.");
+            toast.hidden = false;
+            paintUsage();
+            layout();
+        }
+        function commit() {
+            if (!pending) return;
+            var p = pending;
+            pending = null;
+            clearTimeout(p.timer);
+            toast.hidden = true;
+            entries = entries.filter(function (e) { return !p.drop[e.sid]; });
+            p.sids.forEach(function (s) { if (cards[s]) cards[s].remove(); delete cards[s]; });
+            Promise.all(p.sids.map(function (s) { return cache.remove(s); })).then(function () {
+                if (gone) return;
+                paintUsage();
+                if (!entries.length) showEmpty();
+            });
+        }
+        toast.querySelector("button").onclick = function () {
+            if (!pending) return;
+            clearTimeout(pending.timer);
+            pending = null;
+            toast.hidden = true;
+            paintUsage();
+            layout();
+        };
         function showEmpty() {
-            if (gone) return;
-            p.list.textContent = "";
-            p.more.style.display = "none";
-            p.list.appendChild(emptyState("No cached beatmaps",
+            bar.hidden = true;
+            list.textContent = "";
+            list.appendChild(emptyState("No local beatmaps",
                 "Beatmaps you play are kept in this browser, so they open again without downloading.",
                 { href: "#latest", text: "Browse latest beatmaps" }));
         }
 
+        filterIn.oninput = layoutSoon;
+        sortSel.onchange = function () {
+            sortKey = sortSel.value;
+            try { localStorage.setItem("webosuLocalSort", sortKey); } catch (e) { /* ignore */ }
+            layout();
+        };
         cache.init().then(function () {
             if (gone) return;
             entries = cache.entries();
             var limit = cache.limitBytes();
             paintUsage();
             note.textContent = limit > 0
-                ? "Last played first, up to " + formatBytes(limit) + " kept (Settings, Beatmaps)."
+                ? "Kept in this browser, up to " + formatBytes(limit) + " (Settings, Beatmaps). When full, those played longest ago make room."
                 : "The beatmap cache is off. Turn it on in Settings, under Beatmaps.";
             if (!entries.length) { showEmpty(); return; }
-            selectBtn.hidden = false;
-            p.more.onclick = page;
-            page();
+            entries.forEach(function (e) { cards[e.sid] = make("div", "card-slot"); });
+            layout();
+            queue = order.map(function (sid) { return entries.filter(function (e) { return e.sid === sid; })[0]; });
+            pump();
         });
+        function flush() { commit(); }
+        window.addEventListener("pagehide", flush);
         return {
             dispose: function () {
+                commit();
                 gone = true;
-                clearTimeout(armTimer);
+                clearTimeout(relayout);
+                if (scrollRaf) cancelAnimationFrame(scrollRaf);
+                if (marquee.parentNode) marquee.remove();
                 document.removeEventListener("keydown", onKey);
+                window.removeEventListener("pointermove", onMove);
+                window.removeEventListener("pointerup", onUp);
+                window.removeEventListener("pointercancel", onUp);
+                window.removeEventListener("pagehide", flush);
             },
         };
     }
@@ -399,16 +602,52 @@
         return d.getDate() + " " + MONTHS[d.getMonth()] + " " + two(d.getHours()) + ":" + two(d.getMinutes());
     }
     function isCount(n) { return typeof n === "number" && isFinite(n); }
-    // History: the plays in this browser, newest first, one row each: the
-    // grade, the map, the mods and when, the hit counts, pp, accuracy,
-    // score and combo. Plays saved before the counts and pp were kept show
-    // a dash for them.
+    // History: the plays in this browser, one row each: the grade, the map,
+    // the mods and when, the hit counts, pp, accuracy, score and combo, and
+    // two buttons: play the difficulty again, or find the map in Search.
+    // Above them: a filter, the grades and mods to show, the best play of
+    // each difficulty only, and the order. Plays saved before the counts
+    // and pp were kept show a dash for them.
+    var HISTORY_SORTS = [
+        { id: "newest", label: "Newest" }, { id: "pp", label: "Highest pp" }, { id: "score", label: "Highest score" },
+        { id: "acc", label: "Best accuracy" }, { id: "stars", label: "Highest stars" }, { id: "combo", label: "Highest combo" },
+        { id: "miss", label: "Fewest misses" },
+    ];
+    var HISTORY_GRADES = ["SS", "S", "A", "B", "C", "D", "F"];
+    // a chip and the mods it stands for (NC is DT too, DC is HT too)
+    var HISTORY_MODS = [
+        { id: "NM", any: [] }, { id: "HD", any: ["HD"] }, { id: "HR", any: ["HR"] }, { id: "DT", any: ["DT", "NC"] },
+        { id: "EZ", any: ["EZ"] }, { id: "HT", any: ["HT", "DC"] },
+    ];
+    var PLAY_SVG = '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M5 3.2v9.6L12.6 8z" fill="currentColor"/></svg>';
+    var LOCATE_SVG = '<svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><circle cx="7" cy="7" r="4.2" fill="none" stroke="currentColor" stroke-width="1.6"/>' +
+        '<path d="M10.2 10.2l3.4 3.4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
+    function locateHash(s) {
+        return "#search?q=" + encodeURIComponent(s.sid || s.title || "") + (s.sid && s.bid ? "&bid=" + encodeURIComponent(s.bid) : "");
+    }
+    // run fn once the game can start (the skin, the sounds and the scripts)
+    function whenGameReady(fn) {
+        if (window.scriptReady && window.soundReady && window.skinReady) { fn(); return; }
+        window.addEventListener("webosu-ready", function once() {
+            window.removeEventListener("webosu-ready", once);
+            fn();
+        });
+    }
     function renderHistory(box) {
         var head = make("div", "section-head view-head");
         head.appendChild(make("h2", "", "History"));
         var sub = make("span", "view-sub");
         head.appendChild(sub);
         box.appendChild(head);
+        var bar = make("div", "history-bar");
+        bar.hidden = true;
+        bar.innerHTML =
+            '<input type="search" class="local-filter" placeholder="Filter by title, artist, mapper or difficulty" autocomplete="off" />' +
+            '<div class="chips history-grades" role="group" aria-label="Grades"></div>' +
+            '<div class="chips history-mods" role="group" aria-label="Mods"></div>' +
+            '<label class="history-best"><input type="checkbox" /><span></span>Best per difficulty</label>' +
+            '<label class="search-sort"><span>Sort</span><select></select></label>';
+        box.appendChild(bar);
         var list = make("div", "play-list");
         list.id = "history-list";
         box.appendChild(list);
@@ -419,8 +658,64 @@
         box.appendChild(more);
         var gone = false;
 
+        var filterIn = bar.querySelector(".local-filter");
+        var sortSel = bar.querySelector("select");
+        var bestBox = bar.querySelector(".history-best input");
+        var grades = {}, mods = {};
+        HISTORY_SORTS.forEach(function (s) {
+            var o = make("option", "", s.label);
+            o.value = s.id;
+            sortSel.appendChild(o);
+        });
+        function chips(row, items, on) {
+            items.forEach(function (id) {
+                var b = make("button", "chip", id);
+                b.type = "button";
+                b.setAttribute("translate", "no");
+                b.setAttribute("aria-pressed", "false");
+                b.onclick = function () {
+                    on[id] = !on[id];
+                    b.setAttribute("aria-pressed", on[id] ? "true" : "false");
+                    show();
+                };
+                row.appendChild(b);
+            });
+        }
+        chips(bar.querySelector(".history-grades"), HISTORY_GRADES, grades);
+        chips(bar.querySelector(".history-mods"), HISTORY_MODS.map(function (m) { return m.id; }), mods);
+        var pref = {};
+        try { pref = JSON.parse(localStorage.getItem("webosuHistoryView") || "{}") || {}; } catch (e) { pref = {}; }
+        sortSel.value = HISTORY_SORTS.some(function (s) { return s.id === pref.sort; }) ? pref.sort : "newest";
+        bestBox.checked = !!pref.best;
+        function savePref() {
+            try { localStorage.setItem("webosuHistoryView", JSON.stringify({ sort: sortSel.value, best: bestBox.checked })); } catch (e) { /* ignore */ }
+        }
+
+        function num(x) { var n = Number(x); return isFinite(n) && x !== null && x !== undefined && x !== "" ? n : null; }
+        function accOf(s) { return num(String(s.acc || "").replace("%", "")); }
+        function modsOf(s) { return String(s.mods || "").split(/[+,\s]+/).filter(Boolean); }
+
+        function playAgain(s, r, btn) {
+            if (r.classList.contains("busy")) return;
+            r.classList.add("busy");
+            btn.disabled = true;
+            // the row stands in for a card (scripts/downloader.js): the
+            // download's progress runs along its bottom
+            r.sid = s.sid;
+            r.setdata = { title: s.title, artist: s.artist, creator: s.creator };
+            function done() { r.classList.remove("busy"); btn.disabled = false; }
+            r.onDownloadFailed = done;
+            whenGameReady(function () {
+                if (gone) return;
+                startdownload(r, function (blob) {
+                    done();
+                    if (gone || box.hidden) return;
+                    launchGame(blob, s.bid, s.version);
+                });
+            });
+        }
+
         function row(s) {
-            s = s || {};
             var r = make("div", "play");
             var grade = String(s.grade || "-");
             var g = make("div", "play-grade grade-" + grade.replace(/[^A-Za-z]/g, ""), grade);
@@ -437,7 +732,8 @@
 
             var main = make("div", "play-main");
             var title = make("a", "play-title");
-            title.href = "#search?q=" + encodeURIComponent(s.sid || s.title || "");
+            title.href = locateHash(s);
+            title.title = "Find in Search";
             title.appendChild(make("span", "", s.title || "Unknown"));
             title.appendChild(make("span", "play-version", " [" + (s.version || "?") + "]"));
             main.appendChild(title);
@@ -448,13 +744,14 @@
                 main.appendChild(by);
             }
             var meta = make("div", "play-meta");
-            String(s.mods || "").split(/[+,\s]+/).filter(Boolean).forEach(function (m) {
+            modsOf(s).forEach(function (m) {
                 var chip = make("span", "play-mod", m);
                 chip.setAttribute("translate", "no");
                 meta.appendChild(chip);
             });
             if (isCount(s.stars)) meta.appendChild(make("span", "play-stars", s.stars.toFixed(2) + "★"));
             meta.appendChild(make("time", "play-time", playTime(s.time)));
+            if (s.plays > 1) meta.appendChild(make("span", "play-count", s.plays + " plays"));
             main.appendChild(meta);
             r.appendChild(main);
 
@@ -487,8 +784,113 @@
             }
             stats.appendChild(line);
             r.appendChild(stats);
+
+            var acts = make("div", "play-acts");
+            if (s.sid) {
+                var again = make("button", "play-act play-again");
+                again.type = "button";
+                again.innerHTML = PLAY_SVG;
+                again.title = "Play again (with the mods chosen now)";
+                again.setAttribute("aria-label", "Play again");
+                again.onclick = function () { playAgain(s, r, again); };
+                acts.appendChild(again);
+                var find = make("button", "play-act play-locate");
+                find.type = "button";
+                find.innerHTML = LOCATE_SVG;
+                find.title = "Find in Search";
+                find.setAttribute("aria-label", "Find in Search");
+                find.onclick = function () { location.hash = locateHash(s); };
+                acts.appendChild(find);
+            }
+            r.appendChild(acts);
             list.appendChild(r);
         }
+
+        var plays = [], shown = [], pos = 0, SIZE = 50;
+        // the plays chosen above, in the order chosen
+        function pick() {
+            var f = filterIn.value.trim().toLowerCase();
+            var gOn = HISTORY_GRADES.filter(function (x) { return grades[x]; });
+            var mOn = HISTORY_MODS.filter(function (m) { return mods[m.id]; });
+            var out = plays.filter(function (s) {
+                if (gOn.length && gOn.indexOf(String(s.grade)) === -1) return false;
+                if (mOn.length) {
+                    var have = modsOf(s);
+                    var ok = mOn.every(function (m) {
+                        return m.any.length ? m.any.some(function (x) { return have.indexOf(x) !== -1; }) : !have.length;
+                    });
+                    if (!ok) return false;
+                }
+                if (f && ![s.title, s.artist, s.creator, s.version, s.sid].some(function (x) {
+                    return x !== undefined && x !== null && String(x).toLowerCase().indexOf(f) !== -1;
+                })) return false;
+                return true;
+            });
+            // the best of each difficulty (by pp, then score), with how
+            // often it was played
+            var better = function (a, b) {
+                var pa = num(a.pp), pb = num(b.pp);
+                if (pa !== null && pb !== null && pa !== pb) return pa > pb;
+                return (num(a.score) || 0) > (num(b.score) || 0);
+            };
+            if (bestBox.checked) {
+                var best = {}, keys = [];
+                out.forEach(function (s) {
+                    var k = s.bid ? "b" + s.bid : "v" + s.sid + "/" + s.version;
+                    var cur = best[k];
+                    if (!cur) { keys.push(k); best[k] = Object.assign({}, s, { plays: 1 }); return; }
+                    var n = cur.plays + 1;
+                    if (better(s, cur)) best[k] = Object.assign({}, s, { plays: n });
+                    else cur.plays = n;
+                });
+                out = keys.map(function (k) { return best[k]; });
+            }
+            var down = function (get) {
+                return function (a, b) {
+                    var x = get(a), y = get(b);
+                    if (x === null && y === null) return (b.time || 0) - (a.time || 0);
+                    if (x === null) return 1;
+                    if (y === null) return -1;
+                    return y - x || (b.time || 0) - (a.time || 0);
+                };
+            };
+            var by = {
+                newest: function (a, b) { return (b.time || 0) - (a.time || 0); },
+                pp: down(function (s) { return num(s.pp); }),
+                score: down(function (s) { return num(s.score); }),
+                acc: down(accOf),
+                stars: down(function (s) { return num(s.stars); }),
+                combo: down(function (s) { return num(s.combo); }),
+                miss: down(function (s) { var m = num(s.miss); return m === null ? null : -m; }),
+            }[sortSel.value] || null;
+            if (by) out.sort(by);
+            return out;
+        }
+        function page() {
+            shown.slice(pos, pos + SIZE).forEach(row);
+            pos += SIZE;
+            more.style.display = pos < shown.length ? "" : "none";
+        }
+        function show() {
+            shown = pick();
+            list.textContent = "";
+            pos = 0;
+            var all = plays.length;
+            var count = all + (all === 1 ? " play" : " plays");
+            sub.textContent = shown.length === all && !bestBox.checked ? count : shown.length + " of " + count;
+            if (!shown.length) {
+                list.appendChild(emptyState("No plays match.", "Try fewer filters."));
+                more.style.display = "none";
+                return;
+            }
+            page();
+        }
+        var typing = 0;
+        filterIn.oninput = function () { clearTimeout(typing); typing = setTimeout(show, 150); };
+        sortSel.onchange = function () { savePref(); show(); };
+        bestBox.onchange = function () { savePref(); show(); };
+        more.onclick = page;
+        more.onkeydown = function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); page(); } };
 
         if (!window.localforage) {
             list.appendChild(emptyState("Play history needs local storage support."));
@@ -503,19 +905,11 @@
                         { href: "#latest", text: "Browse latest beatmaps" }));
                 return;
             }
-            var plays = items.slice().reverse();
-            sub.textContent = plays.length + (plays.length === 1 ? " play" : " plays");
-            var pos = 0, SIZE = 50;
-            function page() {
-                plays.slice(pos, pos + SIZE).forEach(row);
-                pos += SIZE;
-                more.style.display = pos < plays.length ? "" : "none";
-            }
-            more.onclick = page;
-            more.onkeydown = function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); page(); } };
-            page();
+            plays = items.filter(Boolean).slice().reverse();
+            bar.hidden = false;
+            show();
         });
-        return { dispose: function () { gone = true; } };
+        return { dispose: function () { gone = true; clearTimeout(typing); } };
     }
 
     function renderFaq(box) {
@@ -681,7 +1075,11 @@
         var resetLink = make("a", "filter-reset", "Reset filters");
         resetLink.setAttribute("role", "button");
         resetLink.tabIndex = 0;
+        // the set's ranges on the first line (Reset at its end), the
+        // difficulty settings together on the second
+        ["stars", "length", "bpm"].forEach(function (k) { if (ranges[k]) rangesBox.appendChild(ranges[k].cell); });
         rangesBox.appendChild(resetLink);
+        ["ar", "od", "cs", "hp"].forEach(function (k) { if (ranges[k]) rangesBox.appendChild(ranges[k].cell); });
         function paintRanges() {
             Object.keys(ranges).forEach(function (key) {
                 var c = ranges[key], r = c.r;
@@ -719,6 +1117,45 @@
         }
 
         var source = null, sid = null, sidShown = null;
+        // History's Find in Search (#search?q=<set>&bid=<difficulty>): the
+        // set's card is shown, lit up, with its difficulties open and the
+        // one played marked
+        var locate = null;
+        function readLocate(params) {
+            var q = (params.get("q") || "").trim(), bid = params.get("bid");
+            locate = bid && /^\d{1,9}$/.test(q) ? { sid: q, bid: bid } : null;
+        }
+        readLocate(params);
+        function spot(card) {
+            if (!locate || !card || String(card.sid) !== locate.sid) return;
+            var bid = locate.bid;
+            locate = null;
+            setTimeout(function () {
+                if (!card.isConnected || box.hidden) return;
+                card.scrollIntoView({ block: "center", behavior: "smooth" });
+                card.classList.remove("located");
+                void card.offsetWidth; // the flash again, if it is lit already
+                card.classList.add("located");
+                setTimeout(function () { card.classList.remove("located"); }, 2400);
+            }, 60);
+            function open() {
+                if (!card.isConnected || box.hidden || typeof createDifficultyList !== "function") return;
+                if (!card.classList.contains("open")) createDifficultyList(card);
+                var items = card.querySelectorAll(".difficulty-item");
+                for (var i = 0; i < items.length; ++i) {
+                    if (items[i].data && String(items[i].data.bid) === String(bid)) items[i].classList.add("played");
+                }
+            }
+            if (card.data) setTimeout(open, 80);
+            else {
+                var prev = card.onDetails;
+                card.onDetails = function (d) {
+                    if (prev) prev(d);
+                    card.onDetails = prev;
+                    setTimeout(open, 0);
+                };
+            }
+        }
         var pager = createBeatmapPager(p.list, p.more, null, PAGE, function (isCancelled) {
             // a number: the set with that id first, then the sets that have
             // the number in their names
@@ -728,7 +1165,7 @@
                 sid = null;
                 first = Promise.resolve(addBeatmapSid(one, p.list)).then(function (b) {
                     if (b && isCancelled()) b.remove();
-                    else if (b) { sidShown = String(one); checkCard(b); }
+                    else if (b) { sidShown = String(one); checkCard(b); spot(b); }
                     return b;
                 });
             }
@@ -808,8 +1245,15 @@
             // a link with a query (#search?q=..., from History) runs that
             show: function (params2) {
                 if (!Array.from(params2.keys()).length) { syncHash(); return; }
+                readLocate(params2);
                 var q2 = S.paramsToQuery(params2);
-                if (S.queryToParams(q2).toString() === S.queryToParams(query).toString()) return;
+                if (S.queryToParams(q2).toString() === S.queryToParams(query).toString()) {
+                    // the same search: its card is there already (or coming)
+                    syncHash();
+                    var cards = p.list.querySelectorAll(".beatmapbox");
+                    for (var i = 0; i < cards.length; ++i) if (locate && String(cards[i].sid) === locate.sid) { spot(cards[i]); break; }
+                    return;
+                }
                 query = q2;
                 paint();
                 run();
@@ -842,6 +1286,7 @@
         var h = (hash || "").replace(/^#\/?/, "");
         var i = h.indexOf("?");
         var name = (i === -1 ? h : h.slice(0, i)) || "home";
+        if (name === "cached") name = "local"; // its name before
         if (!VIEWS[name]) name = "home";
         return { name: name, params: new URLSearchParams(i === -1 ? "" : h.slice(i + 1)) };
     }

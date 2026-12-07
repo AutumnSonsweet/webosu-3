@@ -42,6 +42,9 @@
         "Continue": "继续",
         "Retry": "重试",
         "Quit": "退出",
+        "Retry count:": "重试次数：",
+        "Song progress:": "歌曲进度：",
+        "Accuracy:": "准确率：",
         "Ranking": "评级",
         "Skip intro »": "跳过前奏 »",
         "Skip intro": "跳过前奏",
@@ -111,19 +114,27 @@
         "Try fewer filters or another keyword.": "试试减少筛选条件或换个关键词。",
         "Could not search (network error). Please retry.": "搜索失败（网络错误），请重试。",
 
-        // cached
-        "Cached Beatmaps": "已缓存的谱面",
-        "No cached beatmaps": "还没有缓存的谱面",
+        // local
+        "Local": "本地",
+        "Local Beatmaps": "本地谱面",
+        "No local beatmaps": "还没有本地谱面",
+        "No local beatmaps match.": "没有符合条件的本地谱面。",
+        "Try another filter.": "换个关键词试试。",
+        "Filter by title, artist or mapper": "按标题、艺术家或谱师筛选",
+        "Last played": "最近游玩",
+        "Recently added": "最近添加",
+        "Title": "标题",
+        "Artist": "艺术家",
+        "Largest first": "占用最大",
+        "Cancel": "取消",
+        "Undo": "撤销",
+        "Delete from this browser": "从这个浏览器删除",
         "Beatmaps you play are kept in this browser, so they open again without downloading.": "玩过的谱面会保存在这个浏览器里，再次打开时无需重新下载。",
         "The beatmap cache is off. Turn it on in Settings, under Beatmaps.": "谱面缓存已关闭，可以在设置的“谱面”中打开。",
         "The beatmap cache is not available in this browser.": "这个浏览器无法使用谱面缓存。",
         "Select": "选择",
         "Select all": "全选",
-        "Select none": "全不选",
-        "None selected": "未选择",
         "Delete": "删除",
-        "Confirm delete": "确认删除",
-        "Done": "完成",
         "Details unavailable": "无法获取详情",
         "Exit fullscreen": "退出全屏",
 
@@ -174,6 +185,20 @@
         "No plays yet": "还没有游玩记录",
         "Your results show up here after you play a beatmap.": "玩过谱面后，成绩会显示在这里。",
         "Play history needs local storage support.": "游玩记录需要浏览器支持本地存储。",
+        "Filter by title, artist, mapper or difficulty": "按标题、艺术家、谱师或难度筛选",
+        "Grades": "评级",
+        "Best per difficulty": "每个难度只看最好成绩",
+        "Highest pp": "pp 最高",
+        "Highest score": "分数最高",
+        "Best accuracy": "准确率最高",
+        "Highest stars": "星级最高",
+        "Highest combo": "连击最高",
+        "Fewest misses": "Miss 最少",
+        "No plays match.": "没有符合条件的游玩记录。",
+        "Try fewer filters.": "试试减少筛选条件。",
+        "Play again": "再玩一次",
+        "Play again (with the mods chosen now)": "再玩一次（使用现在选择的 Mod）",
+        "Find in Search": "在搜索中定位",
 
         // FAQ
         "How do I play Osu?": "怎么玩 osu!？",
@@ -256,7 +281,6 @@
         "Clear": "清空",
         "Remove every kept beatmap from this browser? They download again when played.":
             "要从这个浏览器删除所有已保存的谱面吗？之后游玩时会重新下载。",
-        "Cached": "已缓存",
         "Kept in this browser: plays without downloading again": "已保存在这个浏览器里，游玩时不用重新下载",
         "Search settings": "搜索设置",
         "Settings sections": "设置分区",
@@ -364,10 +388,12 @@
             "这张谱面的视频（$1）无法在浏览器中播放，只支持 mp4/webm/ogv/mov。"],
         [/^Sorted among the (\d+) newest matches\. A keyword or filters narrow it down\.$/,
             "已在最新的 $1 个结果中排序。加上关键词或筛选条件可以缩小范围。"],
-        [/^Last played first, up to (.+) kept \(Settings, Beatmaps\)\.$/,
-            "最近玩过的在前，最多保留 $1（在设置的“谱面”中调整）。"],
+        [/^Kept in this browser, up to (.+) \(Settings, Beatmaps\)\. When full, those played longest ago make room\.$/,
+            "保存在这个浏览器里，最多 $1（在设置的“谱面”中调整）。存满后，最久没玩的谱面会让出空间。"],
+        [/^Deleted (\d+) beatmaps?\.$/, "已删除 $1 张谱面。"],
         [/^(\d+) selected, (.+)$/, "已选 $1 张，共 $2"],
         [/^(\d+) plays?$/, "$1 次游玩"],
+        [/^(\d+) of (\d+) plays?$/, "显示 $1 条，共 $2 次游玩"],
         [/^(\d+) favourited map\(s\) could not be loaded \(deleted or network error\)\.$/,
             "有 $1 张收藏的谱面无法加载（已删除或网络错误）。"],
         // the tab's title for a view of index.html (scripts/views.js)
@@ -380,7 +406,7 @@
     // Never translated: user content and live readouts
     var SKIP = "[translate=\"no\"], script, style, textarea, .beatmaptitle, .beatmapartist, .beatmapauthor, " +
         ".versionline .version, .beatmap-info .title, .beatmap-info .artist, .beatmap-info .version, " +
-        ".download-progress .title, #history-list a, #fps-hud";
+        ".download-progress .title, #history-list .play-title, #fps-hud";
     var ATTRS = ["placeholder", "title", "aria-label"];
     var has = Object.prototype.hasOwnProperty;
 

@@ -116,6 +116,8 @@ function main() {
         if (window.scriptReady && window.skinReady && window.soundReady) {
             const box = document.getElementById("statuslines");
             if (box) box.classList.add("done");
+            // History's Play again waits for this (scripts/views.js)
+            window.dispatchEvent(new Event("webosu-ready"));
         }
     }
     function markFailed(part) {

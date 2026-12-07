@@ -265,6 +265,10 @@ test("i18n: the views of index.html and the search filters are translated", () =
   grab(views, /section\("([^"]+)"/g);                                      // home sections
   grab(views, />([A-Za-z][^<>"]*?)</g);                                     // text in the HTML strings
   grab(views, /placeholder="([^"]+)"/g);
+  grab(views, /aria-label="([^"]+)"/g);
+  grab(views, /setAttribute\("aria-label", "([^"]+)"\)/g);
+  grab(views, /\.title = "([^"]+)"/g);                                     // tooltips
+  grab(views, /label: "([^"]+)"/g);                                        // Local's and History's orders
   // the statuses keep osu!'s words (translate="no"); AR, OD... are KEEP,
   // and so are pp and FC (History)
   const statuses = search.slice(search.indexOf("var STATUSES"), search.indexOf("var GENRES"));
@@ -274,11 +278,13 @@ test("i18n: the views of index.html and the search filters are translated", () =
   H.assert(found.size > 60, "strings found: " + found.size);
   H.assert(!missing.length, "untranslated:\n  " + missing.join("\n  "));
   // made at run time
-  for (const s of ["3 beatmaps, 120 MB", "1 beatmap, 4.2 MB", "Last played first, up to 256 MB kept (Settings, Beatmaps).",
+  for (const s of ["3 beatmaps, 120 MB", "1 beatmap, 4.2 MB",
+    "Kept in this browser, up to 256 MB (Settings, Beatmaps). When full, those played longest ago make room.",
     "Sorted among the 3000 newest matches. A keyword or filters narrow it down.",
     "The beatmap cache is off. Turn it on in Settings, under Beatmaps.",
-    "3 selected, 45 MB", "None selected", "Confirm delete", "12 plays", "1 play", "mapped by Someone"]) {
+    "3 selected, 45 MB", "Deleted 3 beatmaps.", "Deleted 1 beatmap.", "12 plays", "1 play", "40 of 340 plays",
+    "mapped by Someone", "Retry count:", "Song progress:", "Accuracy:"]) {
     H.assert(i18n.translateTo("zh", s) !== null, "untranslated: " + s);
   }
-  H.eq(i18n.translateTo("zh", "Cached Beatmaps - WebOsu 3.0!"), "已缓存的谱面 - WebOsu 3.0!", "tab title");
+  H.eq(i18n.translateTo("zh", "Local Beatmaps - WebOsu 3.0!"), "本地谱面 - WebOsu 3.0!", "tab title");
 });

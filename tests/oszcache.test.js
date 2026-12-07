@@ -1,5 +1,5 @@
 // Tests: beatmap cache (scripts/oszcache.js) over an in-memory localforage,
-// and the Cached badge on cards (scripts/addbeatmaplist.js).
+// and the Local badge on cards (scripts/addbeatmaplist.js).
 // NOTE: plain-script eval at module top; see liked.test.js.
 const fs = require("fs");
 const H = require("./helpers");
@@ -98,11 +98,41 @@ test("oszcache: cards show Cached and follow the cache", async () => {
   await cache.put(42, blob(1));
   syncCachedBadge(box); // the page's listener does this for boxes in the document
   H.eq(box.cachedBadge.className, "beatmapcached", "badge");
-  H.eq(box.cachedBadge.innerText, "Cached", "text");
+  H.eq(box.cachedBadge.innerText, "Local", "text");
   H.eq(box.badges.children[0], box.cachedBadge, "first in the badge row");
   H.assert(box.classList.contains("cached"), "marked");
   await cache.remove(42);
   syncCachedBadge(box);
   H.eq(box.cachedBadge, null, "badge gone");
   H.eq(box.badges.children.length, 0, "row empty");
+});
+
+test("oszcache: keeps the title, artist and mapper, and when the map came", async () => {
+  await cache.clear();
+  await cache.put(7, blob(1), { meta: { title: "Song", artist: "Band", creator: "Mapper", junk: 1 } });
+  const first = cache.entries().find((e) => e.sid === "7");
+  H.deepEq(first.meta, { title: "Song", artist: "Band", creator: "Mapper" }, "meta, only the three");
+  const added = first.added;
+  H.assert(added > 0, "added");
+  // played again (put without meta): the meta and when it came stay
+  await cache.put(7, blob(1));
+  const again = cache.entries().find((e) => e.sid === "7");
+  H.deepEq(again.meta, first.meta, "meta kept");
+  H.eq(again.added, added, "added kept");
+  H.assert(again.time > first.time, "played later");
+  // meta learned later (a map cached before), saved only when it changes
+  await cache.put(8, blob(1));
+  H.eq(cache.entries().find((e) => e.sid === "8").meta || null, null, "none yet");
+  let saves = 0;
+  const map = raw();
+  map.set = function (k, v) { if (k === "index") saves++; return Map.prototype.set.call(this, k, v); };
+  try {
+    await cache.setMeta(8, { title: "T", artist: "A", creator: "C" });
+    await cache.setMeta(8, { title: "T", artist: "A", creator: "C" });
+    await cache.setMeta(99, { title: "gone" });
+  } finally { delete map.set; }
+  H.eq(cache.entries().find((e) => e.sid === "8").meta.title, "T", "meta set");
+  H.eq(saves, 1, "the index saved once");
+  H.eq(cache.has(99), null, "no entry made for an unknown set");
+  H.eq(raw().get("index")[8].meta.artist, "A", "saved");
 });

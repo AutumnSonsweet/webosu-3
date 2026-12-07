@@ -5,16 +5,19 @@
 // Classic script. window.oszCache:
 //   init()            starts once localforage is there (jsloader.js calls
 //                     it after loading it; safe to call more than once)
-//   has(sid)          the entry {size, time, video} or null (null until
-//                     the index has loaded)
+//   has(sid)          the entry {size, time, added, video, meta} or null
+//                     (null until the index has loaded)
 //   get(sid, {needVideo}) -> Promise<Blob | null>: null when absent, or
 //                     when a copy with video is wanted and the one kept
 //                     was downloaded without
-//   put(sid, blob, {video}) -> Promise<boolean>: keeps it, first letting go
-//                     of the least recently played maps to stay under the
-//                     size limit; false when it does not fit or the cache
-//                     is off
-//   entries()         [{sid, size, time, video}], last played first
+//   put(sid, blob, {video, meta}) -> Promise<boolean>: keeps it, first
+//                     letting go of the least recently played maps to stay
+//                     under the size limit; false when it does not fit or
+//                     the cache is off. meta: {title, artist, creator}, so
+//                     the Local view can sort and filter without the network
+//   setMeta(sid, meta) the same for a map kept before meta was saved
+//   entries()         [{sid, size, time, added, video, meta}], last played
+//                     first (time: last played; added: first kept)
 //   remove(sid), clear(), usage() -> {count, bytes}, limitBytes(),
 //   enforceLimit()    after the limit setting changes
 //   onChange(fn)      fn(sid) after a map is kept or dropped, fn(null)
@@ -28,7 +31,7 @@
     var PREFIX = "osz:";
     var DEFAULT_MB = 256;
     var inst = null;
-    var index = null; // sid -> {size, time, video}
+    var index = null; // sid -> {size, time, added, video, meta}
     var initing = null;
     var listeners = [];
     var writes = Promise.resolve();
@@ -158,7 +161,11 @@
             return makeRoom(extra, sid).then(function () {
                 return store().setItem(key(sid), blob);
             }).then(function () {
-                index[sid] = { size: blob.size, time: Date.now(), video: !!(opts && opts.video) };
+                var now = Date.now();
+                var entry = { size: blob.size, time: now, added: (old && old.added) || now, video: !!(opts && opts.video) };
+                var meta = cleanMeta(opts && opts.meta) || (old && old.meta);
+                if (meta) entry.meta = meta;
+                index[sid] = entry;
                 return saveIndex();
             }).then(function () {
                 notify(sid);
@@ -168,6 +175,26 @@
             console.warn("beatmap not cached:", e);
             return false;
         });
+    }
+
+    // {title, artist, creator} as short strings, or null
+    function cleanMeta(m) {
+        if (!m || typeof m !== "object") return null;
+        var out = {}, any = false;
+        ["title", "artist", "creator"].forEach(function (k) {
+            if (typeof m[k] === "string" && m[k]) { out[k] = m[k].slice(0, 200); any = true; }
+        });
+        return any ? out : null;
+    }
+
+    function setMeta(sid, m) {
+        var e = index && index[sid];
+        var meta = cleanMeta(m);
+        if (!e || !meta) return Promise.resolve(false);
+        if (e.meta && e.meta.title === meta.title && e.meta.artist === meta.artist && e.meta.creator === meta.creator)
+            return Promise.resolve(false);
+        e.meta = meta;
+        return saveIndex().then(function () { return true; });
     }
 
     function clear() {
@@ -188,18 +215,20 @@
         has: has,
         get: get,
         put: put,
+        setMeta: setMeta,
         remove: forget,
         clear: clear,
         usage: usage,
         limitBytes: limitBytes,
         enforceLimit: enforceLimit,
         isReady: function () { return !!index; },
-        // [{sid, size, time, video}], the most recently played first
+        // [{sid, size, time, added, video, meta}], the most recently played first
         entries: function () {
             if (!index) return [];
             return Object.keys(index).map(function (sid) {
                 var e = index[sid];
-                return { sid: sid, size: e.size || 0, time: e.time || 0, video: !!e.video };
+                return { sid: sid, size: e.size || 0, time: e.time || 0, added: e.added || e.time || 0, video: !!e.video,
+                    meta: e.meta ? { title: e.meta.title, artist: e.meta.artist, creator: e.meta.creator } : null };
             }).sort(function (a, b) { return b.time - a.time; });
         },
         onChange: function (fn) { listeners.push(fn); },
