@@ -231,6 +231,36 @@ var defaultsettings = {
 var MOD_SETTING_KEYS = ["easy", "daycore", "hardrock", "nightcore", "doubletime",
   "halftime", "hidden", "autoplay", "relax", "autopilot",
   "adjustSpeed", "adjustCS", "adjustAR", "adjustOD", "adjustHP", "lockAR", "lockOD"];
+// The Mods-screen settings for a play's mods as History keeps them ("HD+DT",
+// "HT+1.25x+DA": modstext in scripts/overlay/score.js), to play it again
+// with the same mods. DA keeps the difficulty adjust of `current` (History
+// does not keep its values); without DA it is off.
+function modSettingsFromText(text, current) {
+  const have = String(text || "").split(/[+,\s]+/).filter(Boolean);
+  const on = function (m) { return have.indexOf(m) !== -1; };
+  const out = {
+    easy: on("EZ"), daycore: on("DC"), hardrock: on("HR"), nightcore: on("NC"),
+    doubletime: on("DT"), halftime: on("HT"), hidden: on("HD"),
+    autoplay: on("AT"), relax: on("RL"), autopilot: on("AP"), adjustSpeed: -1,
+  };
+  for (const m of have) {
+    const x = /^(\d+(?:\.\d+)?)x$/.exec(m);
+    if (x) out.adjustSpeed = Math.max(SPEED_MIN, Math.min(SPEED_MAX, parseFloat(x[1])));
+  }
+  const keep = on("DA") && current ? current : null;
+  for (const k of ["adjustCS", "adjustAR", "adjustOD", "adjustHP"]) out[k] = keep ? keep[k] : -1;
+  out.lockAR = keep ? !!keep.lockAR : false;
+  out.lockOD = keep ? !!keep.lockOD : false;
+  return out;
+}
+// The game takes a play's mods for one play (and its retries); the Mods
+// screen keeps its own choice.
+function loadRecordedModsToGame(text) {
+  const gs = window.gamesettings, chosen = {};
+  for (const k of MOD_SETTING_KEYS) chosen[k] = gs[k];
+  Object.assign(gs, modSettingsFromText(text, gs));
+  try { gs.loadToGame(); } finally { Object.assign(gs, chosen); }
+}
 window.gamesettings = {};
 Object.assign(gamesettings, defaultsettings);
 gamesettings.refresh = loadFromLocal;

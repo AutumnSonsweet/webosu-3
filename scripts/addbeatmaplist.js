@@ -368,6 +368,101 @@ function onBeatmapBoxClick(box, e) {
     try { startpreview(box); } catch (err) { console.error(err); }
 }
 
+// A card's right-click menu (scripts/contextmenu.js): its difficulties and
+// preview; favourite, save the .osz, delete the copy kept here; the set's
+// ID, its page on osu!, more by the artist or the mapper. Cards without
+// details (Local's "Details unavailable") get what needs only the ID.
+function beatmapMenuItems(box) {
+    var sid = box.sid, sd = box.setdata || null;
+    var items = [];
+    if (sd) {
+        var open = !!window.currentDifficultyList && window.currentDifficultyList.parentElement === box;
+        items.push({
+            label: open ? "Hide difficulties" : "Show difficulties",
+            disabled: !box.data, // the details are still coming
+            action: function () { createDifficultyList(box); },
+        });
+        items.push({ label: "Preview", action: function () { startpreview(box); } });
+        items.push("-");
+        if (typeof box.like === "function" && window.liked_sid_set) {
+            var liked = likedHas(sid);
+            items.push({
+                label: liked ? "Remove from favourites" : "Add to favourites",
+                action: function () { (liked ? box.undolike : box.like)({ stopPropagation: function () {} }); },
+            });
+        }
+        items.push({ label: "Save .osz", action: function () { saveOsz(box); } });
+    }
+    var cache = window.oszCache;
+    if (cache && cache.has(sid)) items.push({ label: "Delete from Local", danger: true, action: function () { deleteFromLocal(box); } });
+    items.push("-");
+    items.push({ label: "Copy beatmap set ID", hint: String(sid), action: function () { copySetId(sid); } });
+    items.push({
+        label: "Open on the osu! website",
+        action: function () { window.open("https://osu.ppy.sh/beatmapsets/" + encodeURIComponent(sid), "_blank", "noopener"); },
+    });
+    // Search's fields: 2 is the artist, 4 the mapper (scripts/sayosearch.js)
+    if (sd && sd.artist) items.push({
+        label: "Search this artist", hint: sd.artist,
+        action: function () { location.hash = "#search?q=" + encodeURIComponent(sd.artist) + "&in=2"; },
+    });
+    if (sd && sd.creator) items.push({
+        label: "Search this mapper", hint: sd.creator,
+        action: function () { location.hash = "#search?q=" + encodeURIComponent(sd.creator) + "&in=4"; },
+    });
+    return items;
+}
+// The set's .osz as a file, named as osu! names them ("123 Artist - Title.osz")
+function saveOsz(box) {
+    startdownload(box, function (blob) {
+        var sd = box.setdata || {};
+        var name = (box.sid + " " + (sd.artist || "") + " - " + (sd.title || "")).replace(/[\\/:*?"<>|]+/g, "_").trim() + ".osz";
+        var url = URL.createObjectURL(blob);
+        var a = document.createElement("a");
+        a.href = url;
+        a.download = name;
+        a.style.display = "none";
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
+    });
+}
+function copySetId(sid) {
+    var text = String(sid);
+    var say = function (msg) { if (window.webosuMenu) window.webosuMenu.notify(msg); };
+    var fallback = function () {
+        var ta = document.createElement("textarea");
+        ta.value = text;
+        ta.setAttribute("readonly", "");
+        ta.style.cssText = "position:fixed;left:-9999px;top:0";
+        document.body.appendChild(ta);
+        ta.select();
+        var ok = false;
+        try { ok = document.execCommand("copy"); } catch (e) { /* ignore */ }
+        ta.remove();
+        say(ok ? "Copied set ID " + text + "." : "Could not copy.");
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(function () { say("Copied set ID " + text + "."); }, fallback);
+    } else fallback();
+}
+// The copy kept here goes when the notice does, so Undo can keep it. On
+// the Local view the card's own delete does it (box.localDelete).
+function deleteFromLocal(box) {
+    if (typeof box.localDelete === "function") { box.localDelete(); return; }
+    var cache = window.oszCache, sid = box.sid;
+    if (!cache || !cache.has(sid)) return;
+    var badge = box.cachedBadge;
+    if (badge) badge.style.display = "none";
+    var forget = function () { cache.remove(sid); }; // its badges go then (listenToCache)
+    if (!window.webosuMenu) { forget(); return; }
+    window.webosuMenu.notify("Deleted from Local.", {
+        undo: function () { if (badge) badge.style.display = ""; },
+        done: forget,
+    });
+}
+
 
 var NSaddBeatmapList = {
 
@@ -485,6 +580,7 @@ var NSaddBeatmapList = {
         pBeatmapProgress.className = "beatmapprogress";
         pBeatmapBox.appendChild(pBeatmapProgress);
         NSaddBeatmapList.addlikeicon(pBeatmapBox);
+        pBeatmapBox.menuItems = function () { return beatmapMenuItems(pBeatmapBox); };
         // set beatmap title & artist display (prefer ascii title)
         pBeatmapTitle.innerText = map.title;
         pBeatmapArtist.innerText = map.artist;

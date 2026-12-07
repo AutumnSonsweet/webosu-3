@@ -198,7 +198,25 @@
         "Try fewer filters.": "试试减少筛选条件。",
         "Play again": "再玩一次",
         "Play again (with the mods chosen now)": "再玩一次（使用现在选择的 Mod）",
-        "Find in Search": "在搜索中定位",
+        "Play again (same mods)": "再玩一次（同 Mod）",
+        "Locate": "定位",
+        "Delete record": "删除记录",
+        "Record deleted.": "已删除记录。",
+
+        // right-click menus of the beatmap cards (scripts/addbeatmaplist.js)
+        "Show difficulties": "展开难度",
+        "Hide difficulties": "收起难度",
+        "Preview": "试听",
+        "Add to favourites": "收藏",
+        "Remove from favourites": "取消收藏",
+        "Save .osz": "保存 .osz",
+        "Delete from Local": "从本地删除",
+        "Deleted from Local.": "已从本地删除。",
+        "Copy beatmap set ID": "复制谱面集 ID",
+        "Could not copy.": "无法复制。",
+        "Open on the osu! website": "在 osu! 官网打开",
+        "Search this artist": "搜索这位艺术家",
+        "Search this mapper": "搜索这位谱师",
 
         // FAQ
         "How do I play Osu?": "怎么玩 osu!？",
@@ -377,6 +395,7 @@
     // Strings with a variable part (whole-string matches)
     var ZH_RULES = [
         [/^mapped by (.+)$/, "谱师：$1"],
+        [/^Copied set ID (\d+)\.$/, "已复制谱面集 ID $1。"],
         [/^(\d+) beatmaps?, (.+)$/, "$1 张谱面，共 $2"],
         [/^Play (.+)$/, "开始游玩 $1"],
         [/^Could not start this difficulty \((.*)\)\.$/, "无法开始这个难度（$1）。"],

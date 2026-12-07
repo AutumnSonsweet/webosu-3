@@ -150,6 +150,7 @@ test("i18n: literal UI strings in the scripts are translated", () => {
     /setAttribute\("aria-label",\s*"([^"]+)"\)/g,
     /Hint\s*=\s*(?:[\w.]+\s*\|\|\s*)?"([^"]+)"/g,
     /newdiv\([^,]+,\s*"[^"]*",\s*"([^"]+)"\)/g,
+    /\bnotify\(\s*"([^"]+)"/g,                                  // scripts/contextmenu.js notices
   ];
   const IGNORE = new Set(["commit "]);
   const missing = [];
@@ -159,12 +160,18 @@ test("i18n: literal UI strings in the scripts are translated", () => {
       re.lastIndex = 0;
       let m;
       while ((m = re.exec(src))) {
-        const s = m[1];
-        if (IGNORE.has(s) || i18n.translateTo("zh", s) !== null) continue;
-        missing.push(f + ": " + JSON.stringify(s));
+        for (const s of m.slice(1)) {
+          if (s === undefined || IGNORE.has(s) || i18n.translateTo("zh", s) !== null) continue;
+          missing.push(f + ": " + JSON.stringify(s));
+        }
       }
     }
   }
+  // the cards' right-click menu (two words for an item that switches)
+  const cards = fs.readFileSync(path.join(global.ROOT, "scripts/addbeatmaplist.js"), "utf8");
+  const items = [...cards.matchAll(/\blabel: (?:\w+ \? "([^"]+)" : )?"([^"]+)"/g)].flatMap((m) => m.slice(1)).filter(Boolean);
+  H.assert(items.length >= 10, "menu items found: " + items.length);
+  for (const s of items) if (i18n.translateTo("zh", s) === null) missing.push("addbeatmaplist.js: " + JSON.stringify(s));
   H.assert(!missing.length, "untranslated:\n  " + missing.join("\n  "));
   // strings with variable parts
   const cases = [
@@ -178,6 +185,7 @@ test("i18n: literal UI strings in the scripts are translated", () => {
     ["3 favourited map(s) could not be loaded (deleted or network error).", "有 3 张收藏的谱面无法加载（已删除或网络错误）。"],
     ["4 Dec 14:05", "12月4日 14:05"],
     ["Skip intro »", "跳过前奏 »"],
+    ["Copied set ID 1510388.", "已复制谱面集 ID 1510388。"],
   ];
   for (const [en, zh] of cases) H.eq(i18n.translateTo("zh", en), zh, en);
   // the beatmap statuses stay osu!'s words
@@ -283,7 +291,7 @@ test("i18n: the views of index.html and the search filters are translated", () =
     "Sorted among the 3000 newest matches. A keyword or filters narrow it down.",
     "The beatmap cache is off. Turn it on in Settings, under Beatmaps.",
     "3 selected, 45 MB", "Deleted 3 beatmaps.", "Deleted 1 beatmap.", "12 plays", "1 play", "40 of 340 plays",
-    "mapped by Someone", "Retry count:", "Song progress:", "Accuracy:"]) {
+    "mapped by Someone", "Retry count:", "Song progress:", "Accuracy:", "Could not copy."]) {
     H.assert(i18n.translateTo("zh", s) !== null, "untranslated: " + s);
   }
   H.eq(i18n.translateTo("zh", "Local Beatmaps - WebOsu 3.0!"), "本地谱面 - WebOsu 3.0!", "tab title");

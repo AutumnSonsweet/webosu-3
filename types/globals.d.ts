@@ -21,6 +21,15 @@ interface SoundSample {
   play(): void;
 }
 
+/** contextmenu.js: a menu item, or "-" between groups. */
+type MenuEntry = {
+  label: string;
+  action: () => void;
+  disabled?: boolean;
+  danger?: boolean;
+  hint?: string;
+} | "-";
+
 interface Window {
   hitKeyGate: HitKeyGate;
   gamesettings?: GameSettings;
@@ -36,6 +45,17 @@ interface Window {
   oszCache?: unknown;
   /** settingspanel.js */
   settingsPanel: { open(): Promise<void>; close(): void; isOpen(): boolean };
+  /** contextmenu.js: the page's right-click menus, and notices. */
+  webosuMenu?: {
+    open(x: number, y: number, entries: Array<MenuEntry>,
+      opts?: { focusFirst?: boolean; returnTo?: HTMLElement | null; target?: HTMLElement | null }): void;
+    close(opts?: { restoreFocus?: boolean }): void;
+    isOpen(): boolean;
+    notify(text: string, opts?: { undo?: () => void; done?: () => void; ms?: number }): void;
+    /** the notice goes now, and what waited for it happens */
+    settle(): void;
+    _place(w: number, h: number, x: number, y: number, vw: number, vh: number): { left: number; top: number };
+  };
   /** views.js: the views of index.html (absent on the other pages). */
   webosuViews?: { current(): string | null; refresh(): void };
 }

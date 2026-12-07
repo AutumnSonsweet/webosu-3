@@ -5180,3 +5180,129 @@ html:lang(zh) .play-by > span + span::before {
   }
 }
 
+/* right-click menus (scripts/contextmenu.js): beatmap cards, History's plays */
+.ctx-menu {
+  position: fixed;
+  z-index: 80;
+  min-width: 200px;
+  max-width: min(340px, calc(100vw - 8px));
+  padding: 4px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 6px;
+  background: #24242b;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55);
+  color: #eee;
+  font-size: 14px;
+  line-height: 1.3;
+  outline: none;
+  animation: ctx-in .1s ease-out;
+}
+
+@keyframes ctx-in {
+  from { opacity: 0; transform: translateY(-3px); }
+}
+
+.ctx-item {
+  display: flex;
+  align-items: baseline;
+  gap: 16px;
+  width: 100%;
+  margin: 0;
+  padding: 7px 10px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  box-shadow: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.ctx-item:hover,
+.ctx-item:focus {
+  background: var(--accent-soft);
+  box-shadow: none;
+  color: #fff;
+  outline: none;
+}
+
+.ctx-item:focus-visible {
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.ctx-item:disabled,
+.ctx-item:disabled:hover {
+  background: none;
+  color: rgba(255, 255, 255, 0.35);
+  cursor: default;
+  opacity: 1;
+}
+
+.ctx-item.danger {
+  color: #ff8a9e;
+}
+
+.ctx-item.danger:hover,
+.ctx-item.danger:focus {
+  background: rgba(255, 80, 110, 0.16);
+  color: #ffb3c0;
+}
+
+.ctx-label {
+  flex: none;
+}
+
+/* the card or play the menu is for */
+.beatmapbox.ctx-target,
+.play.ctx-target {
+  box-shadow: 0 4px 14px rgba(0, 0, 0, .55), 0 0 0 1px var(--accent);
+}
+
+/* the artist's, the mapper's name, the set's ID */
+.ctx-hint {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: rgba(255, 255, 255, 0.45);
+  font-size: 12px;
+  text-align: right;
+  text-overflow: ellipsis;
+}
+
+.ctx-sep {
+  height: 1px;
+  margin: 4px 6px;
+  background: rgba(255, 255, 255, 0.1);
+}
+
+/* a long press opens the menu: no text selection or link callout under it */
+@media (hover: none) {
+  .beatmapbox,
+  #history-list .play {
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+
+  .ctx-item {
+    padding: 10px 12px;
+  }
+}
+
+/* a notice without Undo */
+.page-notice:not(:has(button)) {
+  padding-right: 16px;
+}
+
+body.gaming .ctx-menu,
+body.gaming .page-notice {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ctx-menu {
+    animation: none;
+  }
+}

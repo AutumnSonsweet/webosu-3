@@ -60,6 +60,9 @@ jobs:
           check scripts/sayosearch.js "window.sayoSearch"
           check scripts/views.js "window.webosuViews"
           check scripts/fullscreen.js "fullscreenchange"
+          check scripts/contextmenu.js "window.webosuMenu"
+          check scripts/addbeatmaplist.js "function beatmapMenuItems"
+          check scripts/settings.js "function loadRecordedModsToGame"
           check scripts/osu.js "export default"
           check scripts/playback.js "export default"
           exit $fail

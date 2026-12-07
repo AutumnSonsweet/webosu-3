@@ -75,13 +75,13 @@ test("html-inline: the old pages forward to their view of index.html", () => {
 });
 
 test("html-inline: index.html loads localforage before the beatmap cache", () => {
-  // oszcache.js reads its index as it loads, so the Cached marks are there
+  // oszcache.js reads its index as it loads, so the Local badges are there
   // with the first cards (they went missing when localforage came later)
   const html = fs.readFileSync(path.join(global.ROOT, "index.html"), "utf8");
   const tags = [...html.matchAll(/<script\s+src="([^"]+)"/g)].map((m) => m[1]);
   const lf = tags.indexOf("scripts/lib/localforage.min.js"), oc = tags.indexOf("scripts/oszcache.js");
   if (!(lf !== -1 && oc !== -1 && lf < oc)) throw new Error("localforage at " + lf + ", oszcache at " + oc);
-  for (const s of ["scripts/sayosearch.js", "scripts/views.js"]) {
+  for (const s of ["scripts/sayosearch.js", "scripts/views.js", "scripts/contextmenu.js"]) {
     if (tags.indexOf(s) === -1) throw new Error("index.html does not load " + s);
   }
   if (!html.includes('<div id="views">')) throw new Error("index.html has no #views");
