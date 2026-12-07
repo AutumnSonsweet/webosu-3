@@ -1734,22 +1734,24 @@ import {
                         hit.approach.y = at.y;
                     }
 
-                    let dx = game.mouseX - at.x;
-                    let dy = game.mouseY - at.y;
                     let followPixelSize = hit.followSize * this.circleRadius;
-                    let isfollowing = dx * dx + dy * dy <= followPixelSize * followPixelSize;
-                    let predict = game.mouse(this.realtime);
-                    let dx1 = predict.x - at.x;
-                    let dy1 = predict.y - at.y;
-                    isfollowing |= dx1 * dx1 + dy1 * dy1 <= (followPixelSize + predict.r) * (followPixelSize + predict.r);
-                    // touch play: any finger in the follow circle, as
-                    // osu!droid (playerActions.js lists the fingers)
-                    if (!isfollowing && game.touchPoints) {
-                        const fingers = game.touchPoints();
+                    let isfollowing = false;
+                    const fingers = game.touchPoints ? game.touchPoints() : null;
+                    if (fingers && fingers.length) {
+                        // touch play: any finger in the follow circle, all
+                        // alike, as osu!droid (playerActions.js lists them)
                         for (let i = 0; i < fingers.length && !isfollowing; ++i) {
                             const fx = fingers[i].x - at.x, fy = fingers[i].y - at.y;
                             isfollowing = fx * fx + fy * fy <= followPixelSize * followPixelSize;
                         }
+                    } else {
+                        let dx = game.mouseX - at.x;
+                        let dy = game.mouseY - at.y;
+                        isfollowing = dx * dx + dy * dy <= followPixelSize * followPixelSize;
+                        let predict = game.mouse(this.realtime);
+                        let dx1 = predict.x - at.x;
+                        let dy1 = predict.y - at.y;
+                        isfollowing = isfollowing || dx1 * dx1 + dy1 * dy1 <= (followPixelSize + predict.r) * (followPixelSize + predict.r);
                     }
                     let activated = this.game.down && isfollowing || hit.followSize > 1.01;
 
