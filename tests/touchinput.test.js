@@ -180,3 +180,42 @@ test("touch: a cancelled touch lets go; reset forgets every touch", () => {
   r.t.move([P(1, 0, 0)]);
   H.deepEq(r.take(), [], "old touches are gone");
 });
+
+test("touch: once the aim finger has dragged, other fingers in the playfield only tap, unless on an object", () => {
+  const r = rig({ zone: null });
+  r.env.lockDistance = () => 40;
+  r.env.onObject = (x, y) => x === 600 && y === 100;
+  r.t.start([P(1, 300, 200)]);
+  r.t.move([P(1, 320, 200)]);
+  r.take();
+  // 20 px so far: a new finger still aims (two fingers tapping the objects)
+  r.t.start([P(2, 500, 300)]);
+  H.deepEq(r.take(), ["jump 500,300", "press M2 @500,300"], "not dragged far yet: aims");
+  r.t.end([P(2, 500, 300)]);
+  H.deepEq(r.take(), ["release M2", "jump 320,200"], "back to the dragging finger");
+  r.t.move([P(1, 350, 200)]);
+  r.take();
+  // 50 px: the other hand taps anywhere, at the cursor
+  r.t.start([P(3, 500, 300)]);
+  H.deepEq(r.take(), ["press M2 @350,200", "release M1"], "a tap: no jump, the aim finger gives its button back");
+  r.t.start([P(4, 700, 250)]);
+  H.deepEq(r.take(), ["press M1 @350,200"], "a second tap finger takes the other button");
+  r.t.move([P(3, 520, 310), P(1, 380, 210)]);
+  H.deepEq(r.take(), ["move 380,210"], "only the aim finger moves the cursor");
+  r.t.end([P(3, 520, 310), P(4, 700, 250)]);
+  r.take();
+  // a finger landing on an object aims there
+  r.t.start([P(5, 600, 100)]);
+  H.deepEq(r.take(), ["jump 600,100", "press M1 @600,100"], "on an object: aims");
+  r.t.start([P(6, 450, 350)]);
+  H.deepEq(r.take(), ["jump 450,350", "press M2 @450,350"], "the new aim finger has not dragged: the next aims too");
+});
+
+test("touch: without lockDistance every finger in the playfield aims", () => {
+  const r = rig({ zone: null });
+  r.t.start([P(1, 300, 200)]);
+  r.t.move([P(1, 500, 200)]);
+  r.take();
+  r.t.start([P(2, 100, 100)]);
+  H.deepEq(r.take(), ["jump 100,100", "press M2 @100,100"]);
+});

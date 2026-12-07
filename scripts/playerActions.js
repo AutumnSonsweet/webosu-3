@@ -404,6 +404,20 @@ import { HitButtons, KEY, MOUSE, TOUCH } from './hitbuttons.js';
         return tapZone(playback.game.touchTapZone || "left", playback.game.window.innerWidth,
           gfx.xoffset, gfx.width, playback.circleRadius * scale);
       },
+      // about osu!lazer's 100 pixels on a 1080p screen
+      lockDistance: function () { return gfx.height * 0.12; },
+      // a circle or slider head there could be hit now
+      onObject: function (x, y) {
+        if (!playback.osu || !playback.osu.audio) return false;
+        var at = inUpcoming({
+          x: ((x - gfx.xoffset) / gfx.width) * 512,
+          y: ((y - gfx.yoffset) / gfx.height) * 384,
+          time: playback.osu.audio.getPosition() * 1000,
+        });
+        return playback.upcomingHits.some(function (hit) {
+          return (hit.type === "circle" || hit.type === "slider") && at(hit);
+        });
+      },
       aims: !playback.autopilot,
       hits: !playback.relax,
     });
@@ -440,13 +454,10 @@ import { HitButtons, KEY, MOUSE, TOUCH } from './hitbuttons.js';
     };
 
     // Touch devices have no Esc: a pause button at the edge of the screen,
-    // on the side away from the tap zone (style/main.css places it). It
-    // pauses after a hold of PAUSE_HOLD_MS, a ring filling round it, so a
-    // stray tap does not stop the map; a short tap only says to hold, and a
-    // finger sliding away (one passing over it in a jump) lets it go. Only
-    // touches that start on it count. They stay off the game's handlers on
-    // window.
-    var PAUSE_HOLD_MS = 500;
+    // on the side away from the tap zone, where neither skin's HUD is
+    // (style/main.css places it). A tap pauses. Only touches that start on
+    // it count, and one sliding off before it lifts does not; they stay
+    // off the game's handlers on window. Back pauses too (launchgame.js).
     var PAUSE_SLIDE_PX = 24;
     var pauseButton = null;
     if ("ontouchstart" in window) {
@@ -456,60 +467,48 @@ import { HitButtons, KEY, MOUSE, TOUCH } from './hitbuttons.js';
         if (playback.game.touchTapZone === "right") pauseButton.classList.add("at-left");
         pauseButton.setAttribute("role", "button");
         pauseButton.setAttribute("aria-label", "Pause");
-        // the ring fills in the time the hold takes
-        if (pauseButton.style.setProperty) pauseButton.style.setProperty("--hold", PAUSE_HOLD_MS + "ms");
-        var ring = document.createElement("span");
-        ring.className = "touch-pause-ring";
-        ring.innerHTML = '<svg viewBox="0 0 44 44" aria-hidden="true"><circle cx="22" cy="22" r="20.5" pathLength="100"/></svg>';
-        pauseButton.appendChild(ring);
-        // a short tap shows this for a moment
-        var hint = document.createElement("span");
-        hint.className = "touch-pause-hint";
-        hint.textContent = "Hold to pause";
-        pauseButton.appendChild(hint);
-        var hintTimer = 0;
-        var showHint = function () {
-          pauseButton.classList.add("hint");
-          if (hintTimer) clearTimeout(hintTimer);
-          hintTimer = setTimeout(function () { hintTimer = 0; pauseButton.classList.remove("hint"); }, 1500);
-        };
-        var holdTimer = 0;
-        var holdX = 0, holdY = 0;
-        var stopHold = function () {
-          if (holdTimer) clearTimeout(holdTimer);
-          holdTimer = 0;
-          pauseButton.classList.remove("holding");
-        };
+        var pressId = null;
+        var pressX = 0, pressY = 0;
         var pauseNow = function () {
-          stopHold();
+          pressId = null;
+          pauseButton.classList.remove("pressed");
           if (playing() && typeof playback.pause === "function") playback.pause();
+        };
+        var findTouch = function (list) {
+          if (!list) return null;
+          for (var i = 0; i < list.length; ++i) if (list[i].identifier === pressId) return list[i];
+          return null;
         };
         pauseButton.addEventListener("touchstart", function (e) {
           e.stopPropagation();
-          e.preventDefault(); // no click after: a tap alone does not pause
-          if (!playing() || holdTimer) return;
+          e.preventDefault(); // no click after it
           var t = e.changedTouches && e.changedTouches[0];
-          holdX = t ? t.clientX : 0;
-          holdY = t ? t.clientY : 0;
-          pauseButton.classList.add("holding");
-          holdTimer = setTimeout(pauseNow, PAUSE_HOLD_MS);
+          if (!playing() || pressId !== null || !t) return;
+          pressId = t.identifier;
+          pressX = t.clientX;
+          pressY = t.clientY;
+          pauseButton.classList.add("pressed");
         }, { passive: false });
         pauseButton.addEventListener("touchmove", function (e) {
           e.stopPropagation();
-          var t = e.changedTouches && e.changedTouches[0];
-          if (!holdTimer || !t) return;
-          // sliding, not holding: let go, no hint
-          if (Math.hypot(t.clientX - holdX, t.clientY - holdY) > PAUSE_SLIDE_PX) stopHold();
+          var t = findTouch(e.changedTouches);
+          // sliding away: not a tap
+          if (t && Math.hypot(t.clientX - pressX, t.clientY - pressY) > PAUSE_SLIDE_PX) {
+            pressId = null;
+            pauseButton.classList.remove("pressed");
+          }
         }, { passive: true });
         pauseButton.addEventListener("touchend", function (e) {
           e.stopPropagation();
           e.preventDefault();
-          if (holdTimer) showHint(); // let go before it paused
-          stopHold();
+          if (findTouch(e.changedTouches)) pauseNow();
         }, { passive: false });
         pauseButton.addEventListener("touchcancel", function (e) {
           e.stopPropagation();
-          stopHold();
+          if (findTouch(e.changedTouches)) {
+            pressId = null;
+            pauseButton.classList.remove("pressed");
+          }
         });
         // a mouse: a click pauses, and is not a hit
         pauseButton.addEventListener("mousedown", function (e) { e.stopPropagation(); });
@@ -605,7 +604,6 @@ import { HitButtons, KEY, MOUSE, TOUCH } from './hitbuttons.js';
       playback.game.window.removeEventListener("touchcancel", touchendCallback);
       touchInput.reset();
       if (pauseButton && pauseButton.parentNode) pauseButton.parentNode.removeChild(pauseButton);
-      if (hintTimer) clearTimeout(hintTimer);
       if (playback.touchPauseButton === pauseButton) playback.touchPauseButton = null;
       if (lock) {
         playback.game.window.removeEventListener("mousedown", lockGesture, true);

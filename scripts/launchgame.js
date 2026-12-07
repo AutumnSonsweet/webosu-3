@@ -59,6 +59,142 @@ function clearGameStage(stage) {
   }
 }
 
+// ---- phones and tablets, and Back ----
+// The playfield is 4:3: on a phone held upright it is a strip a third of
+// the screen high, so maps are played sideways. Where the browser can lock
+// the orientation (Android, in fullscreen) a map goes fullscreen and
+// sideways as it starts; elsewhere (iPhone) a note asks to turn the phone,
+// and the map waits, paused, while it is upright. Leaving that fullscreen
+// (Android's Back does) pauses; Continue goes back to it.
+// Back, on any device, pauses the map instead of leaving the page: the map
+// has its own history entry, and going back from it pauses, or continues
+// from the pause menu (as Esc), or leaves the results. It is put back each
+// time, and taken away when the map closes.
+const handheld = {
+  open: false,       // a map is open
+  sideways: false,   // fullscreen and the orientation lock were asked for
+  fullscreen: false, // this put the page in fullscreen
+  locked: false,     // this locked the orientation
+  upright: false,
+  note: null,
+};
+function isHandheld() {
+  try { return window.matchMedia("(hover: none) and (pointer: coarse)").matches; } catch (e) { return false; }
+}
+function canLockSideways() {
+  return !!(document.documentElement.requestFullscreen && screen.orientation && typeof screen.orientation.lock === "function");
+}
+// fullscreen, then sideways (the lock needs fullscreen); in a tap or
+// shortly after one
+function goSideways() {
+  if (!canLockSideways()) return;
+  handheld.sideways = true;
+  const lock = function () {
+    screen.orientation.lock("landscape").then(function () { handheld.locked = true; }, function () { /* not here */ });
+  };
+  if (document.fullscreenElement) { lock(); return; }
+  document.documentElement.requestFullscreen({ navigationUI: "hide" }).then(function () {
+    handheld.fullscreen = true;
+    lock();
+  }, function () { /* no tap to allow it: the note offers one */ });
+}
+function paintUpright() {
+  handheld.upright = handheld.open && isHandheld() && window.innerHeight > window.innerWidth;
+  if (handheld.note) handheld.note.hidden = !handheld.upright;
+}
+function makeUprightNote() {
+  const note = document.createElement("div");
+  note.className = "upright-note";
+  note.hidden = true;
+  note.innerHTML = '<svg viewBox="0 0 48 48" width="56" height="56" aria-hidden="true"><rect x="16" y="6" width="16" height="28" rx="3" fill="none" stroke="currentColor" stroke-width="2.4"/>' +
+    '<path d="M10 40a16 16 0 0 0 28 0" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M34 35l4 5 5-3" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  const title = document.createElement("strong");
+  title.textContent = "Turn your phone sideways to play";
+  note.appendChild(title);
+  const text = document.createElement("p");
+  text.textContent = "The map is paused until then.";
+  note.appendChild(text);
+  if (canLockSideways()) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.textContent = "Fullscreen, sideways";
+    btn.addEventListener("click", goSideways);
+    note.appendChild(btn);
+  }
+  // taps here are not the game's
+  ["touchstart", "touchmove", "touchend", "mousedown"].forEach(function (t) {
+    note.addEventListener(t, function (e) { e.stopPropagation(); });
+  });
+  return note;
+}
+let backArmed = false, backDropping = false;
+function armBack() {
+  try { history.pushState({ webosuGame: true }, ""); backArmed = true; } catch (e) { /* ignore */ }
+}
+window.addEventListener("popstate", function () {
+  if (backDropping) { backDropping = false; return; }
+  if (!backArmed) return;
+  backArmed = false;
+  if (!handheld.open || !window.app) return;
+  const pb = window.playback;
+  if (pb && pb.ended) { pb.quit(); return; } // the results: Back leaves
+  if (pb && pb.audioReady) {
+    if (!window.game.paused) pb.pause();
+    else {
+      const cont = document.getElementById("pausebtn-continue");
+      if (cont && cont.onclick) cont.click();
+    }
+  }
+  armBack();
+});
+window.addEventListener("resize", paintUpright);
+document.addEventListener("fullscreenchange", function () {
+  if (document.fullscreenElement) return;
+  // left the fullscreen this asked for (Android's Back): pause
+  const was = handheld.fullscreen;
+  handheld.fullscreen = false;
+  handheld.locked = false;
+  const pb = window.playback;
+  if (was && handheld.open && pb && !window.game.paused && !pb.ended) pb.pause();
+});
+// Continue (a tap) goes back to fullscreen and sideways
+document.addEventListener("click", function (e) {
+  if (!handheld.open || !handheld.sideways || document.fullscreenElement) return;
+  if (e.target instanceof Element && e.target.closest("#pausebtn-continue")) goSideways();
+}, true);
+function openHandheld() {
+  handheld.open = true;
+  if (!handheld.note) {
+    handheld.note = makeUprightNote();
+    document.body.appendChild(handheld.note);
+  }
+  paintUpright();
+  armBack();
+}
+// the game loop asks each frame: a map upright on a phone waits, paused
+function pauseUpright(playback) {
+  if (handheld.upright && playback && playback.audioReady && !window.game.paused && !playback.ended) playback.pause();
+}
+function closeHandheld() {
+  handheld.open = false;
+  paintUpright();
+  if (handheld.locked) {
+    try { screen.orientation.unlock(); } catch (e) { /* ignore */ }
+    handheld.locked = false;
+  }
+  if (handheld.fullscreen && document.fullscreenElement) {
+    handheld.fullscreen = false;
+    document.exitFullscreen().catch(function () { /* ignore */ });
+  }
+  handheld.sideways = false;
+  // take the map's history entry away again
+  if (backArmed) {
+    backArmed = false;
+    backDropping = true;
+    history.back();
+  }
+}
+
 // opts.mods: the mods of a play in History ("HD+DT"), for this play and its
 // retries only (History's "Play again (original mods)"); else those chosen on
 // the Mods screen.
@@ -312,7 +448,11 @@ async function launchOSU(osu, beatmapid, version, opts) {
     } catch (e) { game.trail = []; }
 
   // switch page to game view
-  if (game.autofullscreen) document.documentElement.requestFullscreen();
+  if (game.autofullscreen && !document.fullscreenElement) {
+    const fs = document.documentElement.requestFullscreen();
+    if (fs && fs.catch) fs.catch(function () { /* no tap to allow it */ });
+  }
+  openHandheld();
   // A text box that kept focus (e.g. search) would keep receiving the
   // game keys, and with a Chinese/Japanese input method they turn into
   // composition (keyCode 229) instead of Z/X presses.
@@ -416,6 +556,7 @@ async function launchOSU(osu, beatmapid, version, opts) {
     pMainPage.removeAttribute("hidden");
     pNav.removeAttribute("style");
     document.body.classList.remove("gaming");
+    closeHandheld();
     // restore page scroll position
     document.body.scrollTop = scrollTop;
     // TODO application level clean up
@@ -475,6 +616,7 @@ async function launchOSU(osu, beatmapid, version, opts) {
   // start main loop
   gameLoop = function (timestamp) {
     const workStart = performance.now();
+    pauseUpright(playback);
     if (game.scene) {
       game.scene.render(timestamp);
     }
@@ -618,6 +760,9 @@ async function launchOSU(osu, beatmapid, version, opts) {
 }
 
 function launchGame(osublob, beatmapid, version, opts) {
+  // phones: fullscreen and sideways now, while the tap that started the
+  // map still allows it
+  if (!window.app && isHandheld() && !handheld.open) goSideways();
   // unzip osz & parse beatmap
   let fs = new zip.fs.FS();
   fs.root.importBlob(

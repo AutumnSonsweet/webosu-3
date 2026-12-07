@@ -8,12 +8,17 @@
 // - Each touch gets its role where it lands and keeps it until it lifts:
 //   "aim" in the playfield (and everywhere when the zone is off), "tap" in
 //   the zone. A finger sliding across the edge does not change role.
+// - Once the finger aiming has slid some way (lockDistance) since it
+//   landed, a new touch in the playfield is a tap too, wherever it lands,
+//   unless it lands on an object that can be hit now (as osu!lazer's touch
+//   input): one hand drags the cursor, the other taps anywhere, and two
+//   fingers tapping the objects themselves still aim each tap.
 // - An aim touch puts the cursor where it lands and hits there. The newest
 //   aim touch drives the cursor; when it lifts, the cursor goes back to the
 //   most recent one still down (the finger still holding a slider).
 // - A press takes the first free button, M1 then M2; with both held the
 //   touch does not hit (osu! has two hit buttons).
-// - A tap in the zone frees the buttons aim touches hold (as osu!lazer's
+// - A tap frees the buttons aim touches hold (as osu!lazer's
 //   touch input does once the tap hand is in use), so the aim hand only
 //   aims and the tap hand alternates both buttons. The tap presses first
 //   and the aim touch lets go after, so a slider held through the switch
@@ -33,13 +38,17 @@
  *   release(b: Button): void,
  *   moveCursor(x: number, y: number, jump: boolean): void,
  *   zone(): TapZone | null,
+ *   lockDistance?: () => number,
+ *   onObject?: (x: number, y: number) => boolean,
  *   aims: boolean,
  *   hits: boolean,
  * }} TouchEnv
  * held: the button is down (by a touch, the mouse or anything else).
  * press: put it down and judge a hit at the cursor (e: the event, for its
  * time). moveCursor: in screen pixels; jump: the cursor jumped there
- * (no trail, no movement prediction across it). aims: touches move the
+ * (no trail, no movement prediction across it). lockDistance: how far
+ * (screen pixels) the finger aiming slides before other touches only tap;
+ * onObject: a touch there would hit an object. aims: touches move the
  * cursor (not under Autopilot); hits: touches press (not under Relax).
  */
 
@@ -77,7 +86,7 @@ export function inTapZone(zone, x) {
   return zone.side === "left" ? x < zone.edge : x > zone.edge;
 }
 
-/** @typedef {{ id: number, role: "aim" | "tap", x: number, y: number, button: Button | null }} Contact */
+/** @typedef {{ id: number, role: "aim" | "tap", x: number, y: number, button: Button | null, travel: number }} Contact */
 
 export class TouchInput {
   /** @param {TouchEnv} env */
@@ -126,6 +135,19 @@ export class TouchInput {
   }
 
   /**
+   * A touch landing in the playfield only taps: the finger aiming is
+   * dragging the cursor, and the touch is not on an object.
+   * @param {TouchPoint} p
+   */
+  tapsOnly(p) {
+    var env = this.env;
+    var d = this.driver();
+    if (!d || !env.lockDistance) return false;
+    if (d.travel < env.lockDistance()) return false;
+    return !(env.onObject && env.onObject(p.x, p.y));
+  }
+
+  /**
    * Touches landing (touchstart's changedTouches). Returns how many were
    * taken (the caller keeps the browser from scrolling for those).
    * @param {TouchPoint[]} points
@@ -142,9 +164,9 @@ export class TouchInput {
       var p = points[i];
       if (this.contacts.has(p.id)) continue;
       // Autopilot aims: every touch only hits, at the cursor
-      var tap = !env.aims || inTapZone(zone, p.x);
+      var tap = !env.aims || inTapZone(zone, p.x) || this.tapsOnly(p);
       /** @type {Contact} */
-      var c = { id: p.id, role: tap ? "tap" : "aim", x: p.x, y: p.y, button: null };
+      var c = { id: p.id, role: tap ? "tap" : "aim", x: p.x, y: p.y, button: null, travel: 0 };
       this.contacts.set(p.id, c);
       (tap ? taps : aims).push(c);
     }
@@ -196,6 +218,7 @@ export class TouchInput {
       var c = this.contacts.get(points[i].id);
       if (!c || c.role !== "aim") continue;
       used++;
+      c.travel += Math.hypot(points[i].x - c.x, points[i].y - c.y);
       c.x = points[i].x;
       c.y = points[i].y;
       if (c === d) this.env.moveCursor(c.x, c.y, false);

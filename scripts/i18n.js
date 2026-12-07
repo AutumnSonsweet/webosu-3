@@ -314,8 +314,11 @@
         "Cursor sensitivity": "光标灵敏度",
         "Speed with high precision mouse on.": "开启高精度鼠标时的鼠标速度。",
         "Touch tap zone": "触屏打击区",
-        "Taps beside the playfield hit at the cursor. Hold sideways.": "触屏：在游玩区旁点击，会在光标处打击，光标不动。需横屏。",
-        "Hold to pause": "按住暂停",
+        "Taps beside the playfield hit at the cursor. So does any tap while another finger slides to aim.":
+            "触屏：在游玩区旁点击，会在光标处打击，光标不动。另一根手指滑动瞄准时，点在哪里都一样。",
+        "Turn your phone sideways to play": "请把手机横过来玩",
+        "The map is paused until then.": "横过来之前，谱面暂停。",
+        "Fullscreen, sideways": "全屏横屏",
         "Left": "左侧",
         "Right": "右侧",
         "Left click": "左键",

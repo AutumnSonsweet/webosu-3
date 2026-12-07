@@ -405,16 +405,7 @@ nav .brand {
 /* RESPONSIVE LAYOUT */
 @media screen and (max-width: 1088px) {
   nav {
-    flex-direction: column;
-    align-items: stretch;
-    height: auto;
-    position: static;
-    padding: 12px;
-    gap: 8px;
-  }
-
-  body {
-    padding-top: 0;
+    padding: 0 12px;
   }
 
   .nav-center,
@@ -464,22 +455,29 @@ nav .brand {
   }
 }
 
+/* phones: two rows, the name and the buttons over the links; the bar
+   stays at the top as on wider screens */
 @media screen and (max-width: 700px) {
+  :root {
+    --nav-h: 86px;
+  }
+
   nav#main-nav {
     padding: 0 10px;
   }
 
   .topbar {
     flex-wrap: wrap;
-    height: auto;
+    align-content: flex-start;
+    height: var(--nav-h);
     column-gap: 8px;
     row-gap: 0;
-    padding-top: 8px;
+    padding-top: 6px;
   }
 
   .topbar .brand {
-    font-size: 0; /* the circle alone */
-    height: 36px;
+    font-size: 16px;
+    height: 38px;
   }
 
   .topbar-search {
@@ -676,7 +674,7 @@ thead {
   margin-bottom: 22px;
 }
 
-/* touch screens: hold to pause (scripts/playerActions.js), at the edge
+/* touch screens: a tap pauses (scripts/playerActions.js), at the edge
    away from the tap zone, where the HUD leaves room: on the right between
    the score and the key counter, on the left under the statistics */
 .touch-pause {
@@ -723,70 +721,63 @@ thead {
   right: 13px;
 }
 
-/* held: a ring fills round the edge, from the top, in the time the hold
-   takes (--hold, set by playerActions.js); let go early, it runs back */
-.touch-pause.holding {
-  background: rgba(255, 102, 170, 0.3);
-}
-
-.touch-pause-ring {
-  position: absolute;
-  top: -2px;
-  left: -2px;
-  width: 44px;
-  height: 44px;
-  pointer-events: none;
-}
-
-.touch-pause-ring svg {
-  display: block;
-  width: 100%;
-  height: 100%;
-  transform: rotate(-90deg);
-}
-
-.touch-pause-ring circle {
-  fill: none;
-  stroke: var(--accent);
-  stroke-width: 3;
-  stroke-dasharray: 100;
-  stroke-dashoffset: 100;
-  transition: stroke-dashoffset 0.15s ease-out;
-}
-
-.touch-pause.holding .touch-pause-ring circle {
-  stroke-dashoffset: 0;
-  transition: stroke-dashoffset var(--hold, 0.5s) linear;
+.touch-pause.pressed {
+  border-color: var(--accent);
+  background: rgba(255, 102, 170, 0.35);
 }
 
 .touch-pause[hidden] {
   display: none;
 }
 
-/* a short tap says to hold */
-.touch-pause-hint {
-  position: absolute;
-  top: 50%;
-  right: calc(100% + 8px);
-  padding: 3px 9px;
-  border-radius: 3px;
-  background: rgba(0, 0, 0, 0.75);
+/* a map open on a phone held upright (scripts/launchgame.js): over the
+   game and its pause menu, until the phone is turned */
+.upright-note {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 24px;
+  background: rgba(12, 12, 16, 0.97);
   color: #fff;
-  font: 13px/1.5 var(--font-ui);
-  white-space: nowrap;
-  transform: translateY(-50%);
-  opacity: 0;
-  transition: opacity 0.2s ease;
-  pointer-events: none;
+  text-align: center;
+  font-family: var(--font-ui);
+  touch-action: none;
 }
 
-.touch-pause.at-left .touch-pause-hint {
-  right: auto;
-  left: calc(100% + 8px);
+.upright-note[hidden] {
+  display: none;
 }
 
-.touch-pause.hint .touch-pause-hint {
-  opacity: 1;
+.upright-note svg {
+  color: var(--accent);
+  margin-bottom: 6px;
+}
+
+.upright-note strong {
+  font-size: 18px;
+}
+
+.upright-note p {
+  margin: 0;
+  color: #b8b8c2;
+  font-size: 14px;
+}
+
+.upright-note button {
+  margin-top: 14px;
+  height: 40px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: 4px;
+  background: var(--accent);
+  box-shadow: none;
+  color: #fff;
+  font-size: 15px;
 }
 
 /* in-game pause menu, laid out like osu!lazer's: a title over the middle,
@@ -4324,13 +4315,6 @@ body::-webkit-scrollbar-thumb:hover,
 
 .local-bar[hidden] {
   display: none;
-}
-
-/* where the top bar scrolls away with the page */
-@media screen and (max-width: 1088px) {
-  .local-bar {
-    top: 0;
-  }
 }
 
 .local-all {
