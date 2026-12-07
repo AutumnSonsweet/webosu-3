@@ -390,7 +390,8 @@
             if (lastPoint.y < topEdge + 40) dy = -Math.min(24, topEdge + 40 - lastPoint.y);
             else if (lastPoint.y > window.innerHeight - 40) dy = Math.min(24, lastPoint.y - window.innerHeight + 40);
             if (dy) {
-                document.body.scrollTop += dy;
+                window.scrollBy(0, dy);
+                document.body.scrollTop += dy; // where <body> scrolls
                 dragTo(lastPoint.x, lastPoint.y);
                 scrollRaf = requestAnimationFrame(autoScroll);
             }
@@ -1655,8 +1656,8 @@
     var current = null;
     if ("scrollRestoration" in history) history.scrollRestoration = "manual";
 
-    // The page scrolls in <body> (style/main.css gives html and body the
-    // window's height), or in the window where that changes.
+    // The page scrolls in the window (style/main.css); <body> did once,
+    // and setting both costs nothing.
     function getScroll() {
         return Math.max(window.scrollY || 0, document.body.scrollTop || 0);
     }
