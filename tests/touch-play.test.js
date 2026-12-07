@@ -195,35 +195,30 @@ test("touch play: aim in the playfield, tap beside it, the pause button", async 
   e = fire("touchstart", [[4, 700, 300, pb.skipButton]]);
   H.assert(!e.prevented && !game.down, "not a hit, and the click goes through");
 
-  // the pause button: on the right (the zone is left), a hold pauses
+  // the pause button: on the right (the zone is left), a tap pauses
   const btn = dom.body.children.find((c) => c.className === "touch-pause");
   H.assert(btn, "pause button on a touch screen");
   H.eq(pb.touchPauseButton, btn);
   H.assert(!btn.classList.contains("at-left"), "away from the left zone");
-  const hold = { stopPropagation() { this.stopped = true; }, preventDefault() { this.prevented = true; } };
-  btn._listeners.touchstart[0](hold);
-  H.assert(hold.stopped && hold.prevented, "not a touch for the game, no click after");
-  H.assert(btn.classList.contains("holding"), "filling up");
-  btn._listeners.touchend[0](hold);
-  H.assert(!btn.classList.contains("holding") && !game.paused, "a short tap does not pause");
-  H.assert(btn.classList.contains("hint"), "it says to hold");
+  const ev = { stopPropagation() { this.stopped = true; }, preventDefault() { this.prevented = true; } };
+  const at = (id, x, y) => Object.assign({}, ev, { changedTouches: [{ identifier: id, clientX: x, clientY: y }] });
   // a finger landing on it and sliding away (a jump passing over it)
-  const at = (x, y) => Object.assign({}, hold, { changedTouches: [{ clientX: x, clientY: y }] });
-  btn._listeners.touchstart[0](at(800, 100));
-  btn._listeners.touchmove[0](at(810, 110));
-  H.assert(btn.classList.contains("holding"), "a wobble keeps holding");
-  btn._listeners.touchmove[0](at(760, 120));
-  H.assert(!btn.classList.contains("holding"), "slid away: let go");
-  await new Promise((r) => setTimeout(r, 560));
+  const slide = at(7, 800, 100);
+  btn._listeners.touchstart[0](slide);
+  H.assert(slide.stopped && slide.prevented, "not a touch for the game, no click after");
+  H.assert(btn.classList.contains("pressed"), "pressed");
+  btn._listeners.touchmove[0](at(7, 810, 110));
+  H.assert(btn.classList.contains("pressed"), "a wobble is still a tap");
+  btn._listeners.touchmove[0](at(7, 760, 120));
+  H.assert(!btn.classList.contains("pressed"), "slid away");
+  btn._listeners.touchend[0](at(7, 760, 120));
   H.assert(!game.paused, "and it does not pause");
-  btn._listeners.touchend[0](hold);
-  // a hold
-  btn._listeners.touchstart[0](at(800, 100));
-  await new Promise((r) => setTimeout(r, 300));
-  H.assert(!game.paused && btn.classList.contains("holding"), "not yet at 0.3 s");
-  await new Promise((r) => setTimeout(r, 260));
-  H.assert(game.paused, "held 0.5 s: paused");
-  H.assert(!btn.classList.contains("holding"), "the ring empties");
+  // a tap
+  btn._listeners.touchstart[0](at(8, 800, 100));
+  H.assert(!game.paused, "not on landing");
+  btn._listeners.touchend[0](at(8, 802, 101));
+  H.assert(game.paused, "a tap pauses");
+  H.assert(!btn.classList.contains("pressed"), "let go");
 
   // paused: touches belong to the pause menu
   e = fire("touchstart", [[5, sx(256), sy(192)]]);
