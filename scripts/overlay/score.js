@@ -246,7 +246,8 @@ import * as PIXI from '../lib/pixi.mjs';
             this.setSpriteArrayPos(this.comboDigits, basex + this.scoreDigits.width / 2 + 16 * unit, basey + 3 * unit);
         }
 
-        showSummary(metadata, hiterrors, retryCallback, quitCallback) {
+        // stats: { pp, stars, ssPP } of the play (playback.js finalStats), or null
+        showSummary(metadata, hiterrors, retryCallback, quitCallback, stats) {
             // Note: For clarity, this method code has been kept similar to your original.
             function errortext(a) {
                 let sum = 0;
@@ -330,18 +331,30 @@ import * as PIXI from '../lib/pixi.mjs';
             }
             window.setTimeout(() => { grading.classList.remove("transparent"); }, 100);
 
-            // Generate summary data
+            // Generate summary data (the History view shows it; plays saved
+            // before the hit counts, pp and stars were added lack them)
             let summary = {
                 sid: metadata.BeatmapSetID,
                 bid: metadata.BeatmapID,
                 title: metadata.Title,
+                artist: metadata.Artist,
+                creator: metadata.Creator,
                 version: metadata.Version,
                 mods: modstext(window.game),
                 grade: rank,
                 score: Math.round(this.score).toString(),
                 combo: this.maxcombo.toString(),
                 acc: (acc * 100).toFixed(2) + "%",
+                great: this.judgecnt.great,
+                good: this.judgecnt.good,
+                meh: this.judgecnt.meh,
+                miss: this.judgecnt.miss,
+                fc: !!this.fullcombo,
                 time: new Date().getTime()
+            }
+            if (stats && Number.isFinite(stats.pp)) {
+                summary.pp = Math.round(stats.pp * 100) / 100;
+                if (Number.isFinite(stats.stars)) summary.stars = Math.round(stats.stars * 100) / 100;
             }
             // Add play history...
             if (!window.playHistory1000) window.playHistory1000 = [];

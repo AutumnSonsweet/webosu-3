@@ -519,6 +519,15 @@ test("gameplay-perf: the statistics at the left show live pp, reaching SS pp und
   H.eq(plain.pb.liveStats, null, "no pp line: the difficulty isn't worked out");
   H.eq(plain.pb.statsOverlay.lines.length, 2, "just the lines asked for");
   plain.pb.destroy();
+
+  // the results (and History) still get pp and stars: worked out at the end
+  const quiet = await boot({ autoplay: true, hudStats: [] });
+  runMap(quiet.pb, () => {});
+  H.eq(quiet.pb.liveStats, null, "no pp work during play");
+  const st = quiet.pb.finalStats();
+  H.assert(st && st.pp > 0 && st.stars > 0, "pp and stars at the end: " + JSON.stringify(st));
+  H.assert(st.pp <= st.ssPP + 1e-6, "no more than SS pp");
+  quiet.pb.destroy();
 });
 
 test("gameplay-perf: a bundled osu! skin judges whole objects and shows its HUD and follow points", async () => {

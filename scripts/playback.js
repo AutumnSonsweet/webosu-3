@@ -242,15 +242,17 @@ import {
             // object is worked out here, once, while the song loads
             self.liveStats = null;
             self.statsOverlay = null;
+            // also at the end of a play without the pp lines, for History
+            self.liveStatsOpts = {
+                hits: self.hits, difficulty: self.difficulty, rate: self.playbackRate,
+                sliderTickRate: track.difficulty.SliderTickRate || 1,
+                hidden: !!game.hidden, relax: self.relax, autopilot: self.autopilot,
+            };
             const statItems = Array.isArray(game.hudStats) ? game.hudStats : [];
             if (statItems.length) {
                 if (statItems.some((id) => LIVE_STATS.indexOf(id) !== -1)) {
                     try {
-                        self.liveStats = new LiveStats({
-                            hits: self.hits, difficulty: self.difficulty, rate: self.playbackRate,
-                            sliderTickRate: track.difficulty.SliderTickRate || 1,
-                            hidden: !!game.hidden, relax: self.relax, autopilot: self.autopilot,
-                        });
+                        self.liveStats = new LiveStats(self.liveStatsOpts);
                     } catch (e) { console.warn("live pp unavailable:", e); }
                 }
                 self.statsOverlay = new StatsOverlay({ width: game.window.innerWidth, height: game.window.innerHeight }, {
@@ -2036,11 +2038,25 @@ import {
                         try { if (self.osu.audio && self.osu.audio.finish) self.osu.audio.finish(); } catch (e) { /* ignore */ }
                         this.scoreOverlay.visible = false;
                         if (this.stableHud) this.stableHud.visible = false;
-                        this.scoreOverlay.showSummary(this.track.metadata, this.errorMeter.record, this.retry, this.quit);
+                        this.scoreOverlay.showSummary(this.track.metadata, this.errorMeter.record, this.retry, this.quit, this.finalStats());
                     }
                     self.background.tint = 0xffffff;
                 }
             }
+
+            // The play's pp and star rating, for the results and History
+            // (the live numbers when they were shown, else worked out now
+            // that the play is over); null when they cannot be had.
+            this.finalStats = function () {
+                try {
+                    const live = self.liveStats || new LiveStats(self.liveStatsOpts);
+                    live.advance(self.scoreOverlay.maxcombo);
+                    return { pp: live.pp, stars: live.totalStars, ssPP: live.ssPP };
+                } catch (e) {
+                    console.warn("pp for the results unavailable:", e);
+                    return null;
+                }
+            };
 
             this.destroy = function () {
                 // clean up
