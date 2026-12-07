@@ -400,6 +400,47 @@ test("gameplay-perf: a mouse button released unseen does not stay held", async (
   pb.destroy();
 });
 
+test("gameplay-perf: a retry is a new Playback; nothing of the play before carries over", async () => {
+  const { pb, game } = await boot({});
+  game.scene = pb;
+  const told = [];
+  pb.onretry = (n) => told.push(n);
+  pb.onload = function () {};
+  pb.pausing = true; // the state of the play before
+  pb.leftover = 1;
+  const keydowns = (listeners.keydown || []).length;
+  const key = (type) => {
+    const evt = { type, keyCode: 88, timeStamp: fakeNow, preventDefault() {}, stopPropagation() {} };
+    for (const fn of (listeners[type] || []).slice()) fn(evt);
+  };
+  key("keydown");
+  H.eq(game.K2down, true, "a key held when retrying");
+  const next = pb.retry();
+  H.assert(next && next !== pb, "a new object");
+  H.assert(told.length === 1 && told[0] === next, "whoever kept the play is told");
+  H.eq(game.scene, next, "the loop draws the new one");
+  H.eq(global.window.playback, next, "window.playback");
+  H.eq(next.onretry, pb.onretry, "a retry of the retry is told too");
+  H.eq(next.onload, pb.onload, "onload kept");
+  H.eq(next.pausing, false, "fresh state");
+  H.eq(next.leftover, undefined, "nothing carried over");
+  H.eq(next.osu.retryCount, 1, "retries counted on the map");
+  H.assert(next.audioReady && !game.paused, "playing");
+  H.eq(game.K2down, false, "the key held across the retry is up");
+  H.eq((listeners.keydown || []).length, keydowns, "the old play's listeners went with it");
+  H.assert(next.buttons && next.buttons !== pb.buttons, "its own buttons");
+  global.playback = next; // playerActions reads the global (window.playback in a browser)
+  key("keyup");
+  key("keydown");
+  H.eq(game.K2down, true, "the new play takes the keys");
+  key("keyup");
+  const third = next.retry();
+  H.eq(third.osu.retryCount, 2, "counted again");
+  H.assert(told.length === 2 && told[1] === third, "told again");
+  global.playback = third;
+  third.destroy();
+});
+
 test("gameplay-perf: the key counter counts K1, K2, M1 and M2 apart, like osu!", async () => {
   const { pb, game } = await boot({});
   global.gfx = { width: 1024, height: 768, xoffset: 0, yoffset: 0 };
