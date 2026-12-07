@@ -105,8 +105,10 @@ function main() {
     game.stage = new PIXI.Container();
     game.cursor = null;
 
-    // Loading status at the top left: a line shows OK when its part is
-    // ready, and the box goes away once scripts, skin and hitsounds all are.
+    // Loading status at the bottom left, shown only while a map picked
+    // waits or if a part failed (style/main.css): a line shows OK when its
+    // part is ready, and the lines go once scripts, skin and hitsounds all
+    // are.
     function markReady(part) {
         window[part + "Ready"] = true;
         const line = document.getElementById(part + "-progress");
@@ -122,6 +124,8 @@ function main() {
     function markFailed(part) {
         const line = document.getElementById(part + "-progress");
         if (line) line.classList.add("failed");
+        const box = document.getElementById("statuslines");
+        if (box) box.classList.add("trouble");
     }
 
     // load skin & game cursor; a failed load is tried twice more

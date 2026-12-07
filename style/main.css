@@ -3048,12 +3048,23 @@ body:not(.sound-ready) .difficulty-item {
   animation: none;
 }
 
-/* everything loaded: the three loading lines go, and the box fades out
-   unless a beatmap download is showing in it (scripts/downloader.js) */
+/* The game's own loading (scripts, skin, hitsounds: scripts/initgame.js)
+   is silent. Its lines show only while a map picked waits for it
+   (.waiting, scripts/addbeatmaplist.js) or once a part failed (.trouble),
+   and go when everything has loaded. The box shows for them and for
+   beatmap downloads (.busy, scripts/downloader.js), and fades out
+   otherwise. */
+.statuslines .progress {
+  display: none;
+}
+.statuslines.waiting .progress,
+.statuslines.trouble .progress {
+  display: block;
+}
 .statuslines.done .progress {
   display: none;
 }
-.statuslines.done:not(.busy) {
+.statuslines:not(.busy):not(.waiting):not(.trouble) {
   opacity: 0;
   visibility: hidden;
   pointer-events: none;

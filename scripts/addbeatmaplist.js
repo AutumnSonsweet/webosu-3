@@ -248,6 +248,33 @@ function closeDifficultyList() {
 // only that has room), so the card stays in sight. One list at a time: a
 // click outside, Esc or a second click on the card closes it. Returns false
 // when the click closed the card's list.
+// A difficulty picked while the game is still loading (silently: the
+// loading lines at the bottom left show while a pick waits for them,
+// style/main.css) starts once it has loaded. The last pick wins; one
+// whose list was closed meanwhile does not start.
+let pickWaiting = null;
+function waitForGame(item) {
+    const first = !pickWaiting;
+    if (pickWaiting && pickWaiting !== item) pickWaiting.classList.remove("downloading");
+    pickWaiting = item;
+    item.classList.add("downloading");
+    const box = document.getElementById("statuslines");
+    if (box) box.classList.add("waiting");
+    // phones: fullscreen and sideways while this tap allows it
+    // (scripts/launchgame.js), undone if the map does not open
+    if (window.webosuSideways) window.webosuSideways.begin();
+    if (!first) return;
+    window.addEventListener("webosu-ready", function once() {
+        window.removeEventListener("webosu-ready", once);
+        const it = pickWaiting;
+        pickWaiting = null;
+        if (box) box.classList.remove("waiting");
+        if (it) it.classList.remove("downloading");
+        if (it && it.isConnected) it.activate(true);
+        else if (window.webosuSideways) window.webosuSideways.cancel();
+    });
+}
+
 function createDifficultyList(boxclicked, event) {
     if (event && event.stopPropagation) event.stopPropagation();
     if (closeDifficultyList() === boxclicked) return false;
@@ -309,9 +336,11 @@ function createDifficultyList(boxclicked, event) {
         difficultyItem.setAttribute("tabindex", "0");
         difficultyItem.setAttribute("role", "button");
         difficultyItem.setAttribute("aria-label", "Play " + boxclicked.data[i].version);
-        difficultyItem.activate = function () {
-            // need game assets ready
+        // fromWait: picked while the game loaded, now ready (waitForGame)
+        difficultyItem.activate = function (fromWait) {
+            // the game loading still: this map starts once it is ready
             if (!window.scriptReady || !window.soundReady || !window.skinReady) {
+                waitForGame(this);
                 return;
             }
             var box = this.box;
@@ -324,9 +353,10 @@ function createDifficultyList(boxclicked, event) {
                     try { self.classList.add("downloading"); } catch (e) {}
                 }
                 // phones: fullscreen and sideways while this tap allows it
-                // (scripts/launchgame.js), undone if the download fails
+                // (scripts/launchgame.js; waitForGame asked at the tap),
+                // undone if the download fails
                 if (window.webosuSideways) {
-                    window.webosuSideways.begin();
+                    if (!fromWait) window.webosuSideways.begin();
                     box.onDownloadFailed = function () {
                         try { self.classList.remove("downloading"); } catch (e) {}
                         window.webosuSideways.cancel();
