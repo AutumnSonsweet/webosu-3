@@ -77,6 +77,7 @@ const handheld = {
   locked: false,     // this locked the orientation
   upright: false,
   note: null,
+  early: false,      // asked for at the tap, the map not open yet
 };
 function isHandheld() {
   try { return window.matchMedia("(hover: none) and (pointer: coarse)").matches; } catch (e) { return false; }
@@ -162,8 +163,32 @@ document.addEventListener("click", function (e) {
   if (!handheld.open || !handheld.sideways || document.fullscreenElement) return;
   if (e.target instanceof Element && e.target.closest("#pausebtn-continue")) goSideways();
 }, true);
+// A tap that starts a map (a difficulty, Play again) allows fullscreen for a
+// few seconds only, and the map may take longer to come (a download): so
+// fullscreen and sideways at the tap itself, and let go of them if the map
+// does not open after all.
+function sidewaysForMap() {
+  if (window.app || handheld.open || !isHandheld()) return;
+  handheld.early = true;
+  goSideways();
+}
+function noMapAfterAll() {
+  if (!handheld.early || handheld.open) return;
+  handheld.early = false;
+  if (handheld.locked) {
+    try { screen.orientation.unlock(); } catch (e) { /* ignore */ }
+    handheld.locked = false;
+  }
+  if (handheld.fullscreen && document.fullscreenElement) {
+    handheld.fullscreen = false;
+    document.exitFullscreen().catch(function () { /* ignore */ });
+  }
+  handheld.sideways = false;
+}
+window.webosuSideways = { begin: sidewaysForMap, cancel: noMapAfterAll };
 function openHandheld() {
   handheld.open = true;
+  handheld.early = false;
   if (!handheld.note) {
     handheld.note = makeUprightNote();
     document.body.appendChild(handheld.note);
@@ -370,11 +395,13 @@ async function launchOSU(osu, beatmapid, version, opts) {
 
   // load cursor. With the hardware cursor it is only drawn while the
   // pointer is locked (high precision mouse): the browser hides the
-  // system cursor then.
-  const lockedCursorOnly = game.showhwmouse && !game.autoplay;
+  // system cursor then. A phone or tablet has no system cursor: the game
+  // draws it, under the finger aiming, as osu!droid does.
+  const touchFirst = isHandheld();
+  const lockedCursorOnly = game.showhwmouse && !game.autoplay && !touchFirst;
   // a bundled osu! skin's cursor (scripts/skin.js), else WebOsu's
   const skinCursor = window.SkinStable && window.SkinStable.textures["cursor.png"];
-  if (!game.showhwmouse || game.autoplay || (game.highPrecisionMouse && !game.autopilot)) {
+  if (!game.showhwmouse || game.autoplay || touchFirst || (game.highPrecisionMouse && !game.autopilot)) {
     game.cursor = new PIXI.Sprite(skinCursor || Skin["cursor.png"]);
     game.cursor.anchor.x = game.cursor.anchor.y = 0.5;
     game.cursor.scale.x = game.cursor.scale.y = 0.3 * game.cursorSize;
@@ -638,10 +665,13 @@ async function launchOSU(osu, beatmapid, version, opts) {
       if (game.cursorPulseEnabled === false) game.cursorPulse = 0;
       else if (game.down) game.cursorPulse = Math.min(1, (game.cursorPulse || 0) + dtPulse / 140);
       else game.cursorPulse = Math.max(0, (game.cursorPulse || 0) - dtPulse / 180);
-      const cs = (game.cursor._baseScale || 0.3 * game.cursorSize) * (1 + 0.3 * game.cursorPulse);
+      // and a pop at each touch press (playerActions.js, touchmarks.js)
+      const kick = playback.touchKick ? playback.touchKick(timestamp) : 1;
+      const cs = (game.cursor._baseScale || 0.3 * game.cursorSize) * (1 + 0.3 * game.cursorPulse) * kick;
       game.cursor.scale.x = game.cursor.scale.y = cs;
       game.cursor.bringToFront(); // no-op while it already is on top
     }
+    if (playback.paintTouches) playback.paintTouches(timestamp);
     if (game.trailLayer) {
       // just under the cursor (or on top without one); moved only when a
       // layer was added above it

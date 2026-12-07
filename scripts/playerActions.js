@@ -2,6 +2,7 @@
 import * as PIXI from './lib/pixi.mjs';
 import { MouseLock, browserLockEnv } from './mouselock.js';
 import { TouchInput, tapZone } from './touchinput.js';
+import { TouchMarks } from './touchmarks.js';
 import { HitButtons, KEY, MOUSE, TOUCH } from './hitbuttons.js';
   // Song time (ms) of an input. With the event, the time the browser
   // stamped on it: the input is judged by when it happened, not by when
@@ -388,10 +389,40 @@ import { HitButtons, KEY, MOUSE, TOUCH } from './hitbuttons.js';
       movehistory.unshift({ x: g.mouseX, y: g.mouseY, t: new Date().getTime() });
       if (movehistory.length > 10) movehistory.pop();
     };
+    // Feedback under the fingers (touchmarks.js): a fainter cursor under
+    // each finger but the one driving, and the cursor pops at each press.
+    var markLayer = null, marks = null;
+    if ("ontouchstart" in window) {
+      markLayer = new PIXI.Container();
+      markLayer.eventMode = 'none';
+      marks = new TouchMarks(function () {
+        var g = playback.game;
+        var tex = (g.cursor && g.cursor.texture) ||
+          (window.SkinStable && window.SkinStable.textures["cursor.png"]) || (window.Skin && window.Skin["cursor.png"]);
+        var s = new PIXI.Sprite(tex || PIXI.Texture.WHITE);
+        s.anchor.set(0.5);
+        markLayer.addChild(s);
+        return s;
+      }, function (s) {
+        if (s.parent) s.parent.removeChild(s);
+        s.destroy();
+      });
+    }
+    // each frame (launchgame.js): the marks, and the cursor's pop
+    playback.paintTouches = function (now) {
+      if (!marks) return;
+      var stage = playback.game.stage;
+      if (stage && markLayer.parent !== stage) stage.addChild(markLayer);
+      var d = touchInput.driver();
+      marks.paint(touchInput.contacts.values(), d && touchInput.env.aims ? d.id : null, now,
+        0.3 * (playback.game.cursorSize || 0.6));
+    };
+    playback.touchKick = function (now) { return marks ? marks.cursorScale(now) : 1; };
     var touchInput = new TouchInput({
       held: function (b) { return buttons.held(b); },
       // touchinput.js decides each press: every one hits
       press: function (b, e) {
+        if (marks) marks.kick(performance.now());
         countPress(b === "M1" ? 2 : 3);
         buttons.press(b, TOUCH);
         checkClickdown(e);
@@ -453,9 +484,10 @@ import { HitButtons, KEY, MOUSE, TOUCH } from './hitbuttons.js';
       if (touchInput.end(gameTouches(e.changedTouches)) && playing()) e.preventDefault();
     };
 
-    // Touch devices have no Esc: a pause button at the edge of the screen,
-    // on the side away from the tap zone, where neither skin's HUD is
-    // (style/main.css places it). A tap pauses. Only touches that start on
+    // Touch devices have no Esc: a pause button in the top corner on the
+    // side away from the tap zone, outside the playfield, below the score
+    // of a bundled osu! skin, which has it there (style/main.css places
+    // it). A tap pauses. Only touches that start on
     // it count, and one sliding off before it lifts does not; they stay
     // off the game's handlers on window. Back pauses too (launchgame.js).
     var PAUSE_SLIDE_PX = 24;
@@ -465,6 +497,7 @@ import { HitButtons, KEY, MOUSE, TOUCH } from './hitbuttons.js';
         pauseButton = document.createElement("div");
         pauseButton.className = "touch-pause";
         if (playback.game.touchTapZone === "right") pauseButton.classList.add("at-left");
+        else if (window.SkinStable) pauseButton.classList.add("under-score");
         pauseButton.setAttribute("role", "button");
         pauseButton.setAttribute("aria-label", "Pause");
         var pressId = null;
@@ -603,6 +636,11 @@ import { HitButtons, KEY, MOUSE, TOUCH } from './hitbuttons.js';
       playback.game.window.removeEventListener("touchend", touchendCallback);
       playback.game.window.removeEventListener("touchcancel", touchendCallback);
       touchInput.reset();
+      if (marks) marks.clear();
+      if (markLayer) {
+        if (markLayer.parent) markLayer.parent.removeChild(markLayer);
+        markLayer.destroy();
+      }
       if (pauseButton && pauseButton.parentNode) pauseButton.parentNode.removeChild(pauseButton);
       if (playback.touchPauseButton === pauseButton) playback.touchPauseButton = null;
       if (lock) {

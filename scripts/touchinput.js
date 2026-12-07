@@ -8,11 +8,12 @@
 // - Each touch gets its role where it lands and keeps it until it lifts:
 //   "aim" in the playfield (and everywhere when the zone is off), "tap" in
 //   the zone. A finger sliding across the edge does not change role.
-// - Once the finger aiming has slid some way (lockDistance) since it
-//   landed, a new touch in the playfield is a tap too, wherever it lands,
-//   unless it lands on an object that can be hit now (as osu!lazer's touch
-//   input): one hand drags the cursor, the other taps anywhere, and two
-//   fingers tapping the objects themselves still aim each tap.
+// - Once the finger aiming keeps the cursor, a new touch in the playfield
+//   is a tap too, wherever it lands, unless it lands on an object that can
+//   be hit now (as osu!lazer's touch input). It keeps the cursor when it
+//   landed on an object, or has slid some way (lockDistance) since it
+//   landed: one hand holds or drags the cursor, the other taps anywhere,
+//   and two fingers tapping the objects themselves still aim each tap.
 // - An aim touch puts the cursor where it lands and hits there. The newest
 //   aim touch drives the cursor; when it lifts, the cursor goes back to the
 //   most recent one still down (the finger still holding a slider).
@@ -86,7 +87,11 @@ export function inTapZone(zone, x) {
   return zone.side === "left" ? x < zone.edge : x > zone.edge;
 }
 
-/** @typedef {{ id: number, role: "aim" | "tap", x: number, y: number, button: Button | null, travel: number }} Contact */
+/**
+ * @typedef {{ id: number, role: "aim" | "tap", x: number, y: number, button: Button | null,
+ *   travel: number, direct: boolean }} Contact
+ * direct: it landed on an object
+ */
 
 export class TouchInput {
   /** @param {TouchEnv} env */
@@ -135,16 +140,17 @@ export class TouchInput {
   }
 
   /**
-   * A touch landing in the playfield only taps: the finger aiming is
-   * dragging the cursor, and the touch is not on an object.
-   * @param {TouchPoint} p
+   * A touch landing in the playfield only taps: the finger aiming keeps
+   * the cursor (it landed on an object, or has slid some way), and the
+   * touch is not on an object.
+   * @param {boolean} onObject
    */
-  tapsOnly(p) {
-    var env = this.env;
+  tapsOnly(onObject) {
     var d = this.driver();
-    if (!d || !env.lockDistance) return false;
-    if (d.travel < env.lockDistance()) return false;
-    return !(env.onObject && env.onObject(p.x, p.y));
+    if (!d || onObject) return false;
+    if (d.direct) return true;
+    var env = this.env;
+    return !!env.lockDistance && d.travel >= env.lockDistance();
   }
 
   /**
@@ -164,9 +170,12 @@ export class TouchInput {
       var p = points[i];
       if (this.contacts.has(p.id)) continue;
       // Autopilot aims: every touch only hits, at the cursor
-      var tap = !env.aims || inTapZone(zone, p.x) || this.tapsOnly(p);
+      var inZone = !env.aims || inTapZone(zone, p.x);
+      var onObject = !inZone && !!(env.onObject && env.onObject(p.x, p.y));
+      var tap = inZone || this.tapsOnly(onObject);
       /** @type {Contact} */
-      var c = { id: p.id, role: tap ? "tap" : "aim", x: p.x, y: p.y, button: null, travel: 0 };
+      var c = { id: p.id, role: tap ? "tap" : "aim", x: p.x, y: p.y, button: null, travel: 0,
+        direct: !tap && onObject };
       this.contacts.set(p.id, c);
       (tap ? taps : aims).push(c);
     }
@@ -216,7 +225,13 @@ export class TouchInput {
     var used = 0;
     for (var i = 0; i < points.length; ++i) {
       var c = this.contacts.get(points[i].id);
-      if (!c || c.role !== "aim") continue;
+      if (!c) continue;
+      if (c.role !== "aim") {
+        // a tap finger only moves its mark (the feedback under it)
+        c.x = points[i].x;
+        c.y = points[i].y;
+        continue;
+      }
       used++;
       c.travel += Math.hypot(points[i].x - c.x, points[i].y - c.y);
       c.x = points[i].x;

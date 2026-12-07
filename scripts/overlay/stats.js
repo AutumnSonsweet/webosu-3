@@ -72,7 +72,14 @@ class StatsOverlay extends PIXI.Container {
         const k = size / FONT_SIZE;
         this.scale.set(k);
         this.x = Math.max(8, windowfield.height * 0.008);
-        this.y = windowfield.height * 0.11;
+        // Touch play with the tap zone on the right has its pause button in
+        // the top left corner, 48 CSS pixels down (style/main.css
+        // .touch-pause.at-left): the lines start below it.
+        let clear = 0;
+        if (typeof window !== "undefined" && "ontouchstart" in window && window.game && window.game.touchTapZone === "right") {
+            clear = 56 * windowfield.height / (window.innerHeight || windowfield.height);
+        }
+        this.y = Math.max(windowfield.height * 0.11, clear);
         this.lines.forEach((line, i) => { line.text.y = i * FONT_SIZE * 1.25; });
     }
 
