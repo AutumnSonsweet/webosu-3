@@ -1005,12 +1005,17 @@
             r.sid = s.sid;
             r.setdata = { title: s.title, artist: s.artist, creator: s.creator };
             function done() { r.classList.remove("busy"); if (btn) btn.disabled = false; }
-            r.onDownloadFailed = done;
+            // phones: fullscreen and sideways while this tap allows it
+            // (scripts/launchgame.js), undone if the map does not open
+            var sideways = window.webosuSideways;
+            if (sideways) sideways.begin();
+            var notOpened = function () { if (sideways) sideways.cancel(); };
+            r.onDownloadFailed = function () { done(); notOpened(); };
             whenGameReady(function () {
-                if (gone) return;
+                if (gone) { notOpened(); return; }
                 startdownload(r, function (blob) {
                     done();
-                    if (gone || box.hidden) return;
+                    if (gone || box.hidden) { notOpened(); return; }
                     launchGame(blob, s.bid, s.version, opts);
                 });
             });

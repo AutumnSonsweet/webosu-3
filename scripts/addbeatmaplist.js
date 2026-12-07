@@ -323,6 +323,15 @@ function createDifficultyList(boxclicked, event) {
                 if (!box.downloading) {
                     try { self.classList.add("downloading"); } catch (e) {}
                 }
+                // phones: fullscreen and sideways while this tap allows it
+                // (scripts/launchgame.js), undone if the download fails
+                if (window.webosuSideways) {
+                    window.webosuSideways.begin();
+                    box.onDownloadFailed = function () {
+                        try { self.classList.remove("downloading"); } catch (e) {}
+                        window.webosuSideways.cancel();
+                    };
+                }
                 startdownload(box, function () {
                     try { self.classList.remove("downloading"); } catch (e) {}
                     self.activate();

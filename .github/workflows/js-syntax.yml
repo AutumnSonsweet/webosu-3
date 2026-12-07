@@ -65,6 +65,7 @@ jobs:
           check scripts/settings.js "function loadRecordedModsToGame"
           check scripts/batchdownload.js "window.batchDownload"
           check scripts/userdata.js "window.webosuData"
+          check scripts/touchmarks.js "TouchMarks"
           check scripts/osu.js "export default"
           check scripts/playback.js "export default"
           exit $fail

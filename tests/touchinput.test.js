@@ -208,7 +208,48 @@ test("touch: once the aim finger has dragged, other fingers in the playfield onl
   r.t.start([P(5, 600, 100)]);
   H.deepEq(r.take(), ["jump 600,100", "press M1 @600,100"], "on an object: aims");
   r.t.start([P(6, 450, 350)]);
-  H.deepEq(r.take(), ["jump 450,350", "press M2 @450,350"], "the new aim finger has not dragged: the next aims too");
+  H.deepEq(r.take(), ["press M2 @600,100", "release M1"],
+    "the finger on the object keeps the cursor though it has not dragged: the next only taps");
+});
+
+test("touch: the aim finger holding an object keeps the cursor while the other hand taps", () => {
+  // the right hand lands on a circle (a slider) and barely moves; the left
+  // hand taps in the playfield, beside it
+  const r = rig({ zone: null });
+  r.env.lockDistance = () => 40;
+  let objectAt = { x: 600, y: 200 };
+  r.env.onObject = (x, y) => Math.hypot(x - objectAt.x, y - objectAt.y) < 30;
+  r.t.start([P(1, 600, 200)]);
+  H.deepEq(r.take(), ["jump 600,200", "press M1 @600,200"]);
+  objectAt = { x: 610, y: 205 }; // the head is judged; the slider moves on
+  r.t.move([P(1, 610, 205)]);
+  r.take();
+  for (let i = 0; i < 4; ++i) {
+    const id = 10 + i;
+    r.t.start([P(id, 200 + i * 10, 300)]);
+    r.t.move([P(1, 612 + i, 206)]);
+    r.t.end([P(id, 200 + i * 10, 300)]);
+  }
+  const log = r.take();
+  H.assert(!log.some((l) => l.startsWith("jump")), "the cursor never jumps to the left hand: " + log.join("; "));
+  H.eq(r.cursor.x, 615, "the right hand still drives");
+  H.deepEq(log.filter((l) => l.startsWith("press")), ["press M2 @610,205", "press M1 @612,206", "press M1 @613,206", "press M1 @614,206"],
+    "each tap hits at the right hand's cursor (the first free button: the right hand gave M1 back)");
+  // a tap that lands on an object that can be hit now still aims there
+  objectAt = { x: 300, y: 100 };
+  r.t.start([P(20, 300, 100)]);
+  H.deepEq(r.take(), ["jump 300,100", "press M1 @300,100"], "on an object: aims");
+});
+
+test("touch: a tap finger's place follows it (its mark), without moving the cursor", () => {
+  const r = rig();
+  r.t.start([P(1, 300, 200)]);
+  r.t.start([P(2, 50, 300)]);
+  r.t.move([P(2, 60, 310)]);
+  const tapC = r.t.contacts.get(2);
+  H.eq(tapC.role, "tap");
+  H.deepEq([tapC.x, tapC.y], [60, 310], "the tap finger's place");
+  H.eq(r.cursor.x, 300, "it does not move the cursor");
 });
 
 test("touch: without lockDistance every finger in the playfield aims", () => {
