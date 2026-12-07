@@ -92,6 +92,9 @@ import { HitButtons, KEY, MOUSE, TOUCH } from './hitbuttons.js';
     };
   };
 
+  // told once a visit: the system took three fingers (playerActions)
+  var threeFingersSaid = false;
+
   var playerActions = function (playback) {
     // the hit buttons and what holds them (hitbuttons.js): the only place
     // that sets game.K1down ... and game.down
@@ -570,7 +573,17 @@ import { HitButtons, KEY, MOUSE, TOUCH } from './hitbuttons.js';
       touchInput.move(gameTouches(e.changedTouches));
     };
     var touchendCallback = function (e) {
-      if (e.type === "touchcancel") note("touchcancel", "touch " + idsOf(e.changedTouches) + ", " + (e.touches ? e.touches.length : 0) + " left");
+      if (e.type === "touchcancel") {
+        note("touchcancel", "touch " + idsOf(e.changedTouches) + ", " + (e.touches ? e.touches.length : 0) + " left");
+        // Three fingers or more cancelled at once in play, none left: the
+        // system took them for its own gesture (a three-finger screenshot,
+        // as on vivo and Xiaomi phones), which a page cannot stop
+        if (!threeFingersSaid && playing() && e.changedTouches && e.changedTouches.length >= 3 &&
+            !(e.touches && e.touches.length) && window.webosuMenu) {
+          threeFingersSaid = true;
+          window.webosuMenu.notify("The system took the three fingers for its own gesture (a three-finger screenshot or swipe), so the game lost them. Turn that gesture off in the system settings (search them for three finger).", { ms: 10000 });
+        }
+      }
       // a finger lifting lets its button go, paused or not
       var used = touchInput.end(gameTouches(e.changedTouches));
       dropLost(e);
