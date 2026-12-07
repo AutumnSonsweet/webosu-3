@@ -186,6 +186,19 @@ test("i18n: literal UI strings in the scripts are translated", () => {
     ["4 Dec 14:05", "12月4日 14:05"],
     ["Skip intro »", "跳过前奏 »"],
     ["Copied set ID 1510388.", "已复制谱面集 ID 1510388。"],
+    ["3 selected", "已选 3 张"],
+    ["Downloading 2 of 5", "正在下载 2/5"],
+    ["Downloading 2 of 5, Saving 0 of 3, 1 failed", "正在下载 2/5，正在保存 0/3，失败 1 张"],
+    ["Saving 1 of 2", "正在保存 1/2"],
+    ["Downloaded 3 to Local.", "已下载 3 张到本地。"],
+    ["Downloaded 3 to Local, 2 were already there, 1 failed.", "已下载 3 张到本地，2 张本来就在，1 张失败。"],
+    ["Downloaded 0 to Local, 4 were already there.", "已下载 0 张到本地，4 张本来就在。"],
+    ["Saved 5 .osz, 1 failed.", "已保存 5 个 .osz，1 个失败。"],
+    ["12 beatmaps from imported data are not downloaded yet.", "导入的数据里还有 12 张谱面没有下载。"],
+    ["1 beatmap from imported data is not downloaded yet.", "导入的数据里还有 1 张谱面没有下载。"],
+    ["Favourites: 5 added.", "收藏新增 5 张。"],
+    ["History: 1 play added.", "历史记录新增 1 次游玩。"],
+    ["Local: 12 beatmaps to download again.", "本地有 12 张谱面待重新下载。"],
   ];
   for (const [en, zh] of cases) H.eq(i18n.translateTo("zh", en), zh, en);
   // the beatmap statuses stay osu!'s words

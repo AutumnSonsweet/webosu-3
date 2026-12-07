@@ -19,6 +19,7 @@
   <script src="scripts/config.js"></script>
   <script src="scripts/lib/localforage.min.js"></script>
   <script src="scripts/oszcache.js"></script>
+  <script src="scripts/userdata.js"></script>
   <script src="scripts/settings.js"></script>
   <script src="scripts/modspanel.js" defer></script>
   <script src="scripts/fullscreen.js" defer></script>
@@ -462,6 +463,33 @@
           </div>
           <div class="setting-control">
             <input id="hidefollowpoints-check" type="checkbox" /><span></span>
+          </div>
+        </div>
+      </section>
+
+      <section class="settings-card">
+        <h2>Data</h2>
+
+        <div class="setting">
+          <div class="setting-text">
+            <span>Export data</span>
+            <p>Settings, favourites, history and the list of kept beatmaps, in one file for another browser or device. The beatmap files are not in it.</p>
+            <p class="data-status" id="data-export-status" role="status"></p>
+          </div>
+          <div class="setting-control">
+            <input id="data-export-btn" type="button" value="Export" />
+          </div>
+        </div>
+
+        <div class="setting">
+          <div class="setting-text">
+            <span>Import data</span>
+            <p>Settings are replaced, favourites and history are added to, and the kept beatmaps can be downloaded again in Local.</p>
+            <p class="data-status" id="data-status" role="status"></p>
+          </div>
+          <div class="setting-control">
+            <input id="data-import-btn" type="button" value="Import" />
+            <input id="data-import-file" type="file" accept=".json,application/json" hidden />
           </div>
         </div>
       </section>

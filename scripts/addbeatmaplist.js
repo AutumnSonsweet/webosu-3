@@ -393,6 +393,12 @@ function beatmapMenuItems(box) {
         }
         items.push({ label: "Save .osz", action: function () { saveOsz(box); } });
     }
+    // Local and the lists with Batch download (scripts/views.js)
+    var list = box.parentNode;
+    if (list && typeof list.pickCard === "function") {
+        var picked = typeof list.isPicked === "function" && list.isPicked(box);
+        items.push({ label: picked ? "Deselect" : "Select", action: function () { list.pickCard(box); } });
+    }
     var cache = window.oszCache;
     if (cache && cache.has(sid)) items.push({ label: "Delete from Local", danger: true, action: function () { deleteFromLocal(box); } });
     items.push("-");

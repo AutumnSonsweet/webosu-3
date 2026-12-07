@@ -2294,6 +2294,16 @@ html:lang(zh) .beatmaplike.hint-liked::after {
   grid-row: 3;
 }
 
+/* Data: how the export or import went, under the description */
+.setting-text > p.data-status {
+  grid-row: 3;
+  color: #ff8cc4;
+}
+
+.setting-text > p.data-status:empty {
+  display: none;
+}
+
 /* beside the name; a tall control (a select, a key) reaches into the
    padding instead of pushing the description down */
 .setting-control {
@@ -4667,6 +4677,230 @@ body::-webkit-scrollbar-thumb:hover,
 
 .beatmapbox.missing .beatmaptitle {
   color: #ccc;
+}
+
+/* ---- Batch download (scripts/views.js, batchdownload.js) ---- */
+/* the button on the right of Latest's, Popular's and Favourites' heads,
+   and in Search's bar */
+.view-head .view-action,
+.view-search .search-batch {
+  height: 30px;
+  margin: 0 0 0 auto;
+  padding: 0 14px;
+  border: 1px solid var(--field-line);
+  border-radius: 3px;
+  background: transparent;
+  box-shadow: none;
+  color: #e6e6ea;
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 28px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: border-color .12s ease, background-color .12s ease, color .12s ease;
+}
+
+.view-search .search-batch {
+  height: 36px;
+  margin: 0;
+  line-height: 34px;
+}
+
+.view-head .view-action:hover,
+.view-search .search-batch:hover,
+.view-head .view-action[aria-pressed="true"],
+.view-search .search-batch[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  box-shadow: none;
+  color: #fff;
+}
+
+.view-head:has(.view-action) {
+  margin-bottom: 12px;
+}
+
+/* the lists' tick boxes show only while picking; the text moves over */
+.pickable-list .pick {
+  display: none;
+}
+
+.picking .pickable-list .pick {
+  display: block;
+}
+
+.picking .pickable-list .beatmaptitle,
+.picking .pickable-list .beatmapartist,
+.picking .pickable-list .beatmapcreator {
+  left: 38px;
+}
+
+/* what to do with the cards picked: a bar at the bottom of the screen */
+.pick-bar {
+  position: fixed;
+  left: 50%;
+  bottom: calc(16px + env(safe-area-inset-bottom));
+  z-index: 60;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  width: max-content;
+  max-width: calc(100vw - 24px);
+  box-sizing: border-box;
+  padding: 8px 10px 8px 14px;
+  border: 1px solid rgba(255, 102, 170, 0.45);
+  border-radius: 6px;
+  background: rgba(22, 22, 27, 0.96);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+  transform: translateX(-50%);
+  animation: toast-in .18s ease-out;
+}
+
+.pick-bar[hidden] {
+  display: none;
+}
+
+.pick-bar .local-picked {
+  min-width: 9em;
+  margin: 0 4px 0 0;
+}
+
+.pick-bar button {
+  height: 32px;
+  margin: 0;
+  padding: 0 14px;
+  border: 1px solid var(--field-line);
+  border-radius: 3px;
+  background: transparent;
+  box-shadow: none;
+  color: #e6e6ea;
+  font-size: 13px;
+  line-height: 30px;
+  cursor: pointer;
+}
+
+.pick-bar button:hover:not(:disabled) {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  box-shadow: none;
+  color: #fff;
+}
+
+.pick-bar button.primary,
+.local-waiting button.primary {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: #fff;
+}
+
+.pick-bar button.primary:hover:not(:disabled),
+.local-waiting button.primary:hover {
+  background: #ff7fb8;
+}
+
+.pick-bar button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+@media (max-width: 560px) {
+  .pick-bar {
+    left: 12px;
+    right: 12px;
+    width: auto;
+    transform: none;
+  }
+
+  .pick-bar .local-picked {
+    flex: 1 1 auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pick-bar {
+    animation: none;
+  }
+}
+
+/* the download box moves up over the bar */
+body:has(.view:not([hidden]) .pick-bar:not([hidden])) .statuslines {
+  bottom: 84px;
+}
+
+@media (max-width: 560px) {
+  body:has(.view:not([hidden]) .pick-bar:not([hidden])) .statuslines {
+    bottom: 124px;
+  }
+}
+
+/* the batch's line in the download box: the count, and Stop */
+.batch-line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #fff;
+  font-variant-numeric: tabular-nums;
+}
+
+.batch-line span {
+  flex: 1 1 auto;
+}
+
+.batch-line button {
+  height: 24px;
+  margin: 0;
+  padding: 0 10px;
+  border: 1px solid var(--field-line);
+  border-radius: 3px;
+  background: transparent;
+  box-shadow: none;
+  color: #e6e6ea;
+  font-size: 12px;
+  line-height: 22px;
+  cursor: pointer;
+}
+
+.batch-line button:hover {
+  border-color: #e04848;
+  color: #fff;
+}
+
+/* Local: the maps an import listed, not downloaded yet */
+.local-waiting {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border: 1px solid rgba(255, 102, 170, 0.35);
+  border-radius: 4px;
+  background: rgba(255, 102, 170, 0.08);
+  color: #fff;
+  font-size: 13px;
+}
+
+.local-waiting[hidden] {
+  display: none;
+}
+
+.local-waiting span {
+  flex: 1 1 240px;
+}
+
+.local-waiting button {
+  height: 30px;
+  margin: 0;
+  padding: 0 14px;
+  border: 1px solid var(--field-line);
+  border-radius: 3px;
+  background: transparent;
+  box-shadow: none;
+  color: #e6e6ea;
+  font-size: 13px;
+  line-height: 28px;
+  cursor: pointer;
 }
 
 /* ---- History: a row a play ---- */

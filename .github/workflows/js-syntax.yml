@@ -63,6 +63,8 @@ jobs:
           check scripts/contextmenu.js "window.webosuMenu"
           check scripts/addbeatmaplist.js "function beatmapMenuItems"
           check scripts/settings.js "function loadRecordedModsToGame"
+          check scripts/batchdownload.js "window.batchDownload"
+          check scripts/userdata.js "window.webosuData"
           check scripts/osu.js "export default"
           check scripts/playback.js "export default"
           exit $fail

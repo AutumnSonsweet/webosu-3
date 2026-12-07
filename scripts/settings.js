@@ -688,6 +688,55 @@ function setOptionPanel() {
   bindcheck("hidegreat-check", "hideGreat");
   bindcheck("hidefollowpoints-check", "hideFollowPoints");
 
+  // Data: export and import (scripts/userdata.js). An import reloads the
+  // page so everything reads what came; index.html says how it went in a
+  // notice (scripts/views.js), settings.html here.
+  (function () {
+    var exp = document.getElementById("data-export-btn");
+    var imp = document.getElementById("data-import-btn");
+    var file = document.getElementById("data-import-file");
+    var status = document.getElementById("data-status");
+    var expStatus = document.getElementById("data-export-status");
+    if (!exp || !imp || !file) return;
+    var onIndex = !!document.getElementById("views");
+    var say = function (text) { if (status) status.textContent = text; };
+    var sayExp = function (text) { if (expStatus) expStatus.textContent = text; };
+    exp.onclick = function () {
+      if (!window.webosuData) { sayExp("Unavailable"); return; }
+      window.webosuData.download().then(function () { sayExp("Exported."); },
+        function (e) { console.error(e); sayExp("Could not export."); });
+    };
+    imp.onclick = function () { file.value = ""; file.click(); };
+    file.onchange = function () {
+      var f = file.files && file.files[0];
+      if (!f || !window.webosuData) return;
+      say("Importing…");
+      f.text().then(window.webosuData.importText).then(function (parts) {
+        try { sessionStorage.setItem("webosuImported", JSON.stringify(parts)); } catch (e) { /* ignore */ }
+        // maps to download again: Local, where they wait
+        var toLocal = parts.some(function (t) { return /^Local: /.test(t); });
+        if (onIndex) {
+          if (toLocal) location.hash = "#local";
+          location.reload();
+        } else if (toLocal) location.href = "index.html#local";
+        else location.reload();
+      }, function (e) {
+        console.error(e);
+        say(e && e.message ? e.message : "Could not import.");
+      });
+    };
+    if (!onIndex) {
+      var done = null;
+      try { done = sessionStorage.getItem("webosuImported"); sessionStorage.removeItem("webosuImported"); } catch (e) { done = null; }
+      if (done) {
+        try {
+          var t = window.i18n ? window.i18n.t : function (x) { return x; };
+          say(JSON.parse(done).map(t).join(window.i18n && window.i18n.lang === "zh" ? "" : " "));
+        } catch (e) { /* ignore */ }
+      }
+    }
+  })();
+
   document.getElementById("restoredefault-btn").onclick = function () {
     // The interface language is not a game setting, and the mods have their
     // own reset in the Mods screen: keep them.

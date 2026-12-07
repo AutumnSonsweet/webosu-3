@@ -265,10 +265,12 @@ function fetchOsz(box, wantVideo, deliver) {
             bar.className = "finished";
             retireDownloadLine(container, 2500);
             setCardProgress(box, 1);
-            deliver(blob);
+            // kept for next time (not a batch's Save .osz); box.cached
+            // tells whether it was (scripts/batchdownload.js)
             const sd = box.setdata || {};
-            if (window.oszCache) window.oszCache.put(box.sid, blob, { video: wantVideo,
+            if (window.oszCache && !box.noCache) box.cached = window.oszCache.put(box.sid, blob, { video: wantVideo,
                 meta: { title: sd.title, artist: sd.artist, creator: sd.creator } });
+            deliver(blob);
         })
         .catch(error => {
             console.error("Download failed:", error.message);
@@ -284,7 +286,8 @@ function fetchOsz(box, wantVideo, deliver) {
                 bar.value = 1;
                 bar.className = "failed";
                 retireDownloadLine(container, 8000);
-                if (typeof showErrorToast === "function")
+                // a batch says it once, at the end
+                if (!box.quiet && typeof showErrorToast === "function")
                     showErrorToast("Beatmap download failed. Please retry later.");
             } catch (e) { /* ignore */ }
         });

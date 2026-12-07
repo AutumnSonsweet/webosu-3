@@ -39,6 +39,8 @@
     // the beatmap cache rows
     if (!window.localforage) p = p.then(function () { return loadScript("scripts/lib/localforage.min.js"); });
     if (!window.oszCache) p = p.then(function () { return loadScript("scripts/oszcache.js"); });
+    // Data: export and import
+    if (!window.webosuData) p = p.then(function () { return loadScript("scripts/userdata.js"); });
     return p;
   }
 
