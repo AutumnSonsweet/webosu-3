@@ -38,7 +38,7 @@ interface Window {
   /** config.js (its presence means config.js has loaded). */
   getDownloadUrl?: (...args: unknown[]) => unknown;
   /** perfreport.js */
-  perfReport?: { bindButton?: () => void };
+  perfReport?: { bindButton?: () => void; note?: (kind: string, detail?: string) => void };
   /** lib/localforage.min.js (its presence means it has loaded). */
   localforage?: unknown;
   /** oszcache.js: the beatmaps kept in this browser. */

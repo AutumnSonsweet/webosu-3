@@ -146,6 +146,8 @@
         "Delete": "删除",
         "Details unavailable": "无法获取详情",
         "Exit fullscreen": "退出全屏",
+        "Back leaves the browser's fullscreen before the game can see it. Install WebOsu as an app (browser menu: Install app, or Add to Home screen) and Back pauses instead.":
+            "浏览器全屏时，返回键会先被浏览器拿去退出全屏，游戏收不到。把 WebOsu 安装为应用（浏览器菜单里的“安装应用”或“添加到主屏幕”）后，返回键改为暂停。",
 
         // genres page
         "Beatmap Genres": "谱面分类",

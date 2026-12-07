@@ -87,6 +87,7 @@ const handheld = {
   early: false,      // asked for at the tap, the map not open yet
   last: null,        // the last try: what was asked and how it went
   refusedSaid: false,
+  backSaid: false,   // told once a visit why Back left fullscreen
 };
 // a phone or tablet: no hover and a coarse pointer; or, in a browser that
 // says it hovers (a stylus, a desktop mode), a touch screen and a phone's
@@ -260,6 +261,13 @@ function makeUprightNote() {
   });
   return note;
 }
+// what happened in play, for the performance report (perfreport.js)
+function playNote(kind, detail) {
+  if (window.perfReport && window.perfReport.note) window.perfReport.note(kind, detail);
+}
+document.addEventListener("visibilitychange", function () {
+  if (handheld.open) playNote("visibility", document.visibilityState);
+});
 let backArmed = false, backDropping = false;
 function armBack() {
   try { history.pushState({ webosuGame: true }, ""); backArmed = true; } catch (e) { /* ignore */ }
@@ -269,10 +277,11 @@ window.addEventListener("popstate", function () {
   if (!backArmed) return;
   backArmed = false;
   if (!handheld.open || !window.app) return;
+  playNote("back", fullscreenNow() ? "in fullscreen" : appWindow() ? "app window" : "not fullscreen");
   const pb = window.playback;
   if (pb && pb.ended) { pb.quit(); return; } // the results: Back leaves
   if (pb && pb.audioReady) {
-    if (!window.game.paused) pb.pause();
+    if (!window.game.paused) pb.pause("back");
     // out of the fullscreen it wants (Back left it): stays paused until a
     // tap, which can go back to it
     else if (handheld.sideways && !fullscreenNow() && !appWindow() && canGoSideways()) { /* stay */ }
@@ -286,13 +295,22 @@ window.addEventListener("popstate", function () {
 window.addEventListener("resize", paintUpright);
 FS_CHANGE.forEach(function (type) {
   document.addEventListener(type, function () {
+    if (handheld.open) playNote(type, fullscreenNow() ? "in" : "out");
     if (fullscreenNow()) return;
     // left the fullscreen this asked for (Android's Back): pause
     const was = handheld.fullscreen;
     handheld.fullscreen = false;
     handheld.locked = false;
     const pb = window.playback;
-    if (was && handheld.open && pb && !window.game.paused && !pb.ended) pb.pause();
+    if (was && handheld.open && pb && !window.game.paused && !pb.ended) {
+      pb.pause("fullscreen left");
+      // the browser takes Back (and the edge swipe) for its fullscreen
+      // before the page; an installed app's Back is the page's (popstate)
+      if (!handheld.backSaid && window.webosuMenu) {
+        handheld.backSaid = true;
+        window.webosuMenu.notify("Back leaves the browser's fullscreen before the game can see it. Install WebOsu as an app (browser menu: Install app, or Add to Home screen) and Back pauses instead.", { ms: 10000 });
+      }
+    }
   });
 });
 // a tap on the pause menu (Continue, Retry, or between them; not Quit)
@@ -337,7 +355,7 @@ function openHandheld() {
 }
 // the game loop asks each frame: a map upright on a phone waits, paused
 function pauseUpright(playback) {
-  if (handheld.upright && playback && playback.audioReady && !window.game.paused && !playback.ended) playback.pause();
+  if (handheld.upright && playback && playback.audioReady && !window.game.paused && !playback.ended) playback.pause("upright");
 }
 function closeHandheld() {
   handheld.open = false;

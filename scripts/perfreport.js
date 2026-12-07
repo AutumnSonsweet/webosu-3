@@ -28,6 +28,33 @@
   // txt: the once-a-second clock texts (progress overlay) changed.
   var WORK = ["rt", "spawn", "txt"];
   window.perfCount = window.perfCount || { rt: 0, spawn: 0, txt: 0 };
+
+  // Events of play worth having in a report, above all on phones: why a
+  // map paused, the browser's fullscreen and the window changing, focus,
+  // and touches the browser cancelled or never ended. The last NOTE_KEEP,
+  // kept in localStorage too (written a moment later, not on each one),
+  // so a report after a reload still has them.
+  var NOTE_KEY = "perfreport-events", NOTE_KEEP = 60;
+  var notes = (function () {
+    try {
+      var a = JSON.parse(window.localStorage.getItem(NOTE_KEY) || "[]");
+      return Array.isArray(a) ? a.slice(-NOTE_KEEP) : [];
+    } catch (e) { return []; }
+  })();
+  var noteTimer = 0;
+  function note(kind, detail) {
+    var t = new Date();
+    var ms = String(t.getMilliseconds());
+    while (ms.length < 3) ms = "0" + ms;
+    notes.push(t.toTimeString().slice(0, 8) + "." + ms + " " + kind + (detail ? " " + detail : ""));
+    if (notes.length > NOTE_KEEP) notes.splice(0, notes.length - NOTE_KEEP);
+    if (!noteTimer) {
+      noteTimer = setTimeout(function () {
+        noteTimer = 0;
+        try { window.localStorage.setItem(NOTE_KEY, JSON.stringify(notes)); } catch (e) { /* full or off */ }
+      }, 1000);
+    }
+  }
   function zeroWork() { return { rt: 0, spawn: 0, txt: 0 }; }
 
   function now() { return performance.now(); }
@@ -520,6 +547,10 @@
     if (window.webosuSideways && typeof window.webosuSideways.report === "function") {
       try { L.push("phone: " + window.webosuSideways.report()); } catch (e) { /* ignore */ }
     }
+    if (notes.length) {
+      L.push("events (last " + notes.length + "):");
+      for (var ni = 0; ni < notes.length; ++ni) L.push("  " + notes[ni]);
+    }
     var g = env.gpu || {};
     L.push("gpu: " + (g.gpu || "?") + " | " + (g.vendor || "") + " | webgl" + (g.webgl || 0) +
       (g.softwareFallback ? " | SOFTWARE FALLBACK" : ""));
@@ -613,6 +644,7 @@
 
   window.perfReport = {
     begin: begin, endInfo: endInfo, build: build, last: lastSession,
+    note: note, notes: function () { return notes.slice(); },
     _text: text, _hints: hints, _pct: pct,
     // the in-page settings panel (settingspanel.js) adds the button later
     bindButton: bindButton,

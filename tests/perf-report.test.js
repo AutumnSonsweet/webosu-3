@@ -185,3 +185,14 @@ test("perf report: GPU-bound vs script-bound hint", () => {
   cpuBound.cpu.p95 = 12;
   H.assert(PR._hints({ gpu: {} }, cpuBound).some((h) => /Main thread/.test(h)), "script-bound hint");
 });
+
+test("perf report: the events of play (pauses, fullscreen, lost touches) are listed, the last 60, kept a while", () => {
+  for (let i = 0; i < 65; ++i) PR.note("touchcancel", "touch " + i);
+  PR.note("pause", "blur");
+  const list = PR.notes();
+  H.eq(list.length, 60, "the last 60");
+  H.assert(/^\d\d:\d\d:\d\d\.\d{3} pause blur$/.test(list[59]), "time, kind, detail: " + list[59]);
+  H.assert(/touchcancel touch 6$/.test(list[0]), "the oldest dropped: " + list[0]);
+  const txt = PR._text({ gpu: {}, pageFrames: { frames: 120, median: 8.3, max: 9 } }, null);
+  H.assert(txt.includes("events (last 60):") && txt.includes(" pause blur"), "in the report\n" + txt);
+});

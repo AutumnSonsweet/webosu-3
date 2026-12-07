@@ -274,7 +274,7 @@ import { HitButtons, KEY, MOUSE, TOUCH } from './hitbuttons.js';
           sensitivity: playback.game.mouseSensitivity,
           // Esc or another window took the pointer: pause, as osu! does
           onLost: function () {
-            if (playback.audioReady && !playback.ended && typeof playback.pause === "function") playback.pause();
+            if (playback.audioReady && !playback.ended && typeof playback.pause === "function") playback.pause("mouse lock lost");
           },
         });
       }
@@ -529,8 +529,35 @@ import { HitButtons, KEY, MOUSE, TOUCH } from './hitbuttons.js';
     var playing = function () {
       return !playback.game.paused && !playback.ended;
     };
+    // what happened, for the performance report (perfreport.js)
+    var note = function (kind, detail) {
+      if (window.perfReport && window.perfReport.note) window.perfReport.note(kind, detail);
+    };
+    var idsOf = function (list) {
+      var out = [];
+      if (list) for (var i = 0; i < list.length; ++i) out.push(list[i].identifier);
+      return out.join(",");
+    };
+    // A touch the game holds whose end never came (the system took the
+    // fingers, or the element it started on went away) is not on the
+    // screen any more: let it go (touchinput.js). e.touches: every touch
+    // on the screen now.
+    var dropLost = function (e) {
+      if (!e.touches || !touchInput.contacts.size) return;
+      var gone = touchInput.lost(Array.prototype.map.call(e.touches, function (t) { return t.identifier; }));
+      if (gone.length) note("lost touch end", "touch " + gone.join(","));
+    };
+    var notedPause = false; // touches while paused: told once a pause
     var touchstartCallback = function (e) {
-      if (!playing()) return; // the pause menu and results take the taps
+      dropLost(e);
+      if (!playing()) { // the pause menu and results take the taps
+        if (!notedPause && playback.game.paused && !playback.ended) {
+          notedPause = true;
+          note("touch while paused", "touch " + idsOf(e.changedTouches));
+        }
+        return;
+      }
+      notedPause = false;
       if (touchInput.start(gameTouches(e.changedTouches), e)) {
         e.preventDefault();
         if (touchInput.env.aims) playback.touchCursors = true;
@@ -539,11 +566,15 @@ import { HitButtons, KEY, MOUSE, TOUCH } from './hitbuttons.js';
     var touchmoveCallback = function (e) {
       if (!playing()) return;
       e.preventDefault(); // no scrolling or zooming under the game
+      if (e.touches && e.touches.length < touchInput.contacts.size) dropLost(e);
       touchInput.move(gameTouches(e.changedTouches));
     };
     var touchendCallback = function (e) {
+      if (e.type === "touchcancel") note("touchcancel", "touch " + idsOf(e.changedTouches) + ", " + (e.touches ? e.touches.length : 0) + " left");
       // a finger lifting lets its button go, paused or not
-      if (touchInput.end(gameTouches(e.changedTouches)) && playing()) e.preventDefault();
+      var used = touchInput.end(gameTouches(e.changedTouches));
+      dropLost(e);
+      if (used && playing()) e.preventDefault();
     };
 
     // Touch devices have no Esc: a pause button in the top right corner,
@@ -565,7 +596,7 @@ import { HitButtons, KEY, MOUSE, TOUCH } from './hitbuttons.js';
         var pauseNow = function () {
           pressId = null;
           pauseButton.classList.remove("pressed");
-          if (playing() && typeof playback.pause === "function") playback.pause();
+          if (playing() && typeof playback.pause === "function") playback.pause("pause button");
         };
         var findTouch = function (list) {
           if (!list) return null;
