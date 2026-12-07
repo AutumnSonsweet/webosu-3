@@ -167,6 +167,30 @@ test("touch play: aim in the playfield, tap beside it, the pause button", async 
   H.assert(!game.down, "cancelled: up");
   fire("touchend", [[1, sx(200), sy(150)]]);
 
+  // a mouse on a touch screen: the mouse letting go of M1 does not let go
+  // of a finger holding it, nor the finger of the mouse's
+  const mouse = (type, buttons) => {
+    const evt = { type, button: 0, buttons, clientX: sx(200), clientY: sy(150), timeStamp: 0, preventDefault() {}, stopPropagation() {} };
+    for (const fn of (listeners[type] || []).slice()) fn(evt);
+  };
+  fire("touchstart", [[6, sx(300), sy(100)]]);
+  H.assert(game.M1down, "a finger holds M1");
+  const n = presses.length;
+  mouse("mousedown", 1);
+  H.eq(presses.length, n, "the mouse on M1 held: no second hit");
+  mouse("mouseup", 0);
+  H.assert(game.M1down, "the mouse lets go: the finger still holds it");
+  fire("touchend", [[6, sx(300), sy(100)]]);
+  H.assert(!game.down, "the finger lets go: up");
+  mouse("mousedown", 1);
+  H.assert(game.M1down, "the mouse holds M1");
+  fire("touchstart", [[7, sx(300), sy(100)]]);
+  H.assert(game.M1down && game.M2down, "a finger takes the free M2");
+  fire("touchend", [[7, sx(300), sy(100)]]);
+  H.assert(game.M1down && !game.M2down, "the finger lets go of its own");
+  mouse("mouseup", 0);
+  H.assert(!game.down, "all up");
+
   // the Skip intro button takes its own taps
   e = fire("touchstart", [[4, 700, 300, pb.skipButton]]);
   H.assert(!e.prevented && !game.down, "not a hit, and the click goes through");

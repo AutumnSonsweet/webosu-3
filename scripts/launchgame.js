@@ -451,6 +451,9 @@ async function launchOSU(osu, beatmapid, version) {
     return;
   }
   game.scene = playback;
+  // a retry makes a new Playback (playback.js): the loop, the performance
+  // report and Quit follow it
+  playback.onretry = function (next) { playback = next; };
   playback.onload = function () {
     // stop beatmap preview
     let audios = document.getElementsByTagName("audio");

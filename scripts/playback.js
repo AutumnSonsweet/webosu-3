@@ -49,15 +49,17 @@ import {
             self.backgroundRT = null; // baked blurred background, if any
             self.started = false;
             // Esc held down since it paused: its release must not resume.
-            // Reset here too, since a retry runs this constructor again on
-            // the same object.
             self.pausing = false;
             self.upcomingHits = [];
             // Let go of every hit button (pause, resume): a key or mouse
             // button held across the menu must not keep hitting or spinning.
+            // self.buttons (hitbuttons.js) comes with the player actions.
             function releaseHeldInputs() {
-                game.K1down = game.K2down = game.M1down = game.M2down = false;
-                game.down = false;
+                if (self.buttons) self.buttons.releaseAll();
+                else {
+                    game.K1down = game.K2down = game.M1down = game.M2down = false;
+                    game.down = false;
+                }
             }
             // Resolve gameplay mods before cloning chart objects.
             // Rate mods advance the song clock (audio position x playback
@@ -2172,6 +2174,10 @@ import {
                 }
             };
 
+            // A retry is a new Playback on the same map (its decoded audio
+            // and objects come along in self.osu): nothing of this play
+            // carries into the next. this.onretry(next) tells whoever kept
+            // this one (launchgame.js) to keep the new one.
             this.retry = function () {
                 if (!self.game.paused) {
                     self.osu.audio.pause();
@@ -2180,10 +2186,15 @@ import {
                 console.log("playback: retrying");
                 self.osu.retryCount = (self.osu.retryCount || 0) + 1;
                 self.destroy();
-                self.constructor(self.game, self.osu, self.track);
-                self.loadingMenu.hide();
-                self.audioReady = true;
-                self.start();
+                var next = new Playback(self.game, self.osu, self.track);
+                next.onload = self.onload;
+                next.onretry = self.onretry;
+                if (self.game.scene === self) self.game.scene = next;
+                next.loadingMenu.hide();
+                next.audioReady = true;
+                next.start();
+                if (typeof self.onretry === "function") self.onretry(next);
+                return next;
             }
 
             this.quit = function () {

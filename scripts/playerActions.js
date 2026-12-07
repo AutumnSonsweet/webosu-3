@@ -2,6 +2,7 @@
 import * as PIXI from './lib/pixi.mjs';
 import { MouseLock, browserLockEnv } from './mouselock.js';
 import { TouchInput, tapZone } from './touchinput.js';
+import { HitButtons, KEY, MOUSE, TOUCH } from './hitbuttons.js';
   // Song time (ms) of an input. With the event, the time the browser
   // stamped on it: the input is judged by when it happened, not by when
   // the event loop got to it (up to a frame or more later under load).
@@ -79,6 +80,9 @@ import { TouchInput, tapZone } from './touchinput.js';
   };
 
   var playerActions = function (playback) {
+    // the hit buttons and what holds them (hitbuttons.js): the only place
+    // that sets game.K1down ... and game.down
+    var buttons = playback.buttons = new HitButtons(playback.game);
     playback.auto = {
       currentObject: null,
       curid: 0,
@@ -95,7 +99,7 @@ import { TouchInput, tapZone } from './touchinput.js';
     }
 
     function relaxMod(time) {
-      playback.game.down = true;
+      buttons.setAuto(true); // again after a pause let go
       let cur = playback.hits[playback.auto.curid];
       if (!cur) return;
       playback.ensurePopulated(playback.auto.curid); // judgements are created lazily
@@ -172,11 +176,11 @@ import { TouchInput, tapZone } from './touchinput.js';
       const spinRadius = 60;
       let cur = playback.auto.currentObject;
       // auto move cursor
-      if (playback.game.down && cur) {
+      if (buttons.auto && cur) {
         // already on an object
         if (cur.type == "circle" || time > cur.endTime) {
           // release cursor
-          playback.game.down = false;
+          buttons.setAuto(false);
           playback.auto.currentObject = null;
           playback.auto.lasttime = time;
           playback.auto.lastx = playback.game.mouseX;
@@ -207,8 +211,8 @@ import { TouchInput, tapZone } from './touchinput.js';
           playback.game.mouseY = playback.hits[playback.auto.curid].y;
           if (playback.hits[playback.auto.curid].type == "spinner")
             playback.game.mouseY -= spinRadius;
-          if (!playback.game.down && playback.keyCounter) playback.keyCounter.autoPress();
-          playback.game.down = true;
+          if (!buttons.auto && playback.keyCounter) playback.keyCounter.autoPress();
+          buttons.setAuto(true);
           checkClickdown();
         }
         ++playback.auto.curid;
@@ -223,7 +227,7 @@ import { TouchInput, tapZone } from './touchinput.js';
         playback.auto.lasttime = time;
         return;
       }
-      if (!playback.game.down) {
+      if (!buttons.auto) {
         // move toward the object
         let targX = cur.x;
         let targY = cur.y;
@@ -239,7 +243,7 @@ import { TouchInput, tapZone } from './touchinput.js';
         if (diff > -8) {
           // click the object
           if (playback.keyCounter) playback.keyCounter.autoPress();
-          playback.game.down = true;
+          buttons.setAuto(true);
           checkClickdown();
         }
       }
@@ -303,19 +307,11 @@ import { TouchInput, tapZone } from './touchinput.js';
       };
     };
 
-    // game.down: any hit button held (the two keys, the two mouse buttons,
-    // or touches, which reuse M1/M2). Call after changing any of them.
-    var updateDown = function () {
-      var g = playback.game;
-      g.down = g.K1down || g.K2down || g.M1down || g.M2down;
-    };
     // Key counter (overlay/keycounter.js): 0 and 1 are the hit keys K1
     // and K2, 2 and 3 the mouse buttons M1 and M2 (touches press those).
     var countPress = function (index) {
       if (playback.keyCounter) playback.keyCounter.press(index);
     };
-    // Buttons held by the mouse (not by touch, which reuses M1/M2).
-    var mouseHeld = 0;
     // The pointer's first position replaces the middle of the playfield,
     // where the play put the cursor: no trail across that jump.
     var pointerSeen = false;
@@ -323,10 +319,9 @@ import { TouchInput, tapZone } from './touchinput.js';
     // by another program) must not leave a button held for the rest of
     // the map: every mouse move carries the buttons really down.
     var dropUnheldButtons = function (e) {
-      if (!mouseHeld || typeof e.buttons !== "number") return;
-      if ((mouseHeld & 1) && !(e.buttons & 1)) { mouseHeld &= ~1; playback.game.M1down = false; }
-      if ((mouseHeld & 2) && !(e.buttons & 2)) { mouseHeld &= ~2; playback.game.M2down = false; }
-      updateDown();
+      if (typeof e.buttons !== "number") return;
+      if (!(e.buttons & 1)) buttons.release("M1", MOUSE);
+      if (!(e.buttons & 2)) buttons.release("M2", MOUSE);
     };
     var mousemoveCallback = function (e) {
       dropUnheldButtons(e);
@@ -362,30 +357,22 @@ import { TouchInput, tapZone } from './touchinput.js';
         return;
       }
       mousemoveCallback(e);
-      if (e.button == 0) {
-        if (playback.game.M1down) return;
-        countPress(2);
-        playback.game.M1down = true;
-        mouseHeld |= 1;
-      } else if (e.button == 2) {
-        if (playback.game.M2down) return;
-        countPress(3);
-        playback.game.M2down = true;
-        mouseHeld |= 2;
-      } else return;
+      var b = e.button == 0 ? "M1" : e.button == 2 ? "M2" : null;
+      if (!b) return;
+      // held already (a finger holds it): the mouse holds it too, no hit
+      if (!buttons.press(b, MOUSE)) return;
+      countPress(b === "M1" ? 2 : 3);
       e.preventDefault();
       e.stopPropagation();
-      updateDown();
       checkClickdown(e);
     };
     var mouseupCallback = function (e) {
       mousemoveCallback(e);
-      if (e.button == 0) { playback.game.M1down = false; mouseHeld &= ~1; }
-      else if (e.button == 2) { playback.game.M2down = false; mouseHeld &= ~2; }
-      else return;
+      var b = e.button == 0 ? "M1" : e.button == 2 ? "M2" : null;
+      if (!b) return;
+      buttons.release(b, MOUSE);
       e.preventDefault();
       e.stopPropagation();
-      updateDown();
     };
     // Touch play (touchinput.js): aim in the playfield, tap beside it.
     var touchCursor = function (x, y, jump) {
@@ -402,21 +389,15 @@ import { TouchInput, tapZone } from './touchinput.js';
       if (movehistory.length > 10) movehistory.pop();
     };
     var touchInput = new TouchInput({
-      held: function (b) { return b === "M1" ? !!playback.game.M1down : !!playback.game.M2down; },
+      held: function (b) { return buttons.held(b); },
+      // touchinput.js decides each press: every one hits
       press: function (b, e) {
         countPress(b === "M1" ? 2 : 3);
-        if (b === "M1") playback.game.M1down = true;
-        else playback.game.M2down = true;
-        updateDown();
+        buttons.press(b, TOUCH);
         checkClickdown(e);
       },
-      release: function (b) {
-        // the mouse holds it too
-        if (mouseHeld & (b === "M1" ? 1 : 2)) return;
-        if (b === "M1") playback.game.M1down = false;
-        else playback.game.M2down = false;
-        updateDown();
-      },
+      // the mouse may hold it too: then it stays down
+      release: function (b) { buttons.release(b, TOUCH); },
       moveCursor: touchCursor,
       zone: function () {
         var scale = gfx.width / 512;
@@ -554,26 +535,16 @@ import { TouchInput, tapZone } from './touchinput.js';
       // auto-repeat of a held key is the game's too
       e.preventDefault();
       e.stopPropagation();
-      if (k1) {
-        if (playback.game.K1down) return;
-        countPress(0);
-        playback.game.K1down = true;
-      } else {
-        if (playback.game.K2down) return;
-        countPress(1);
-        playback.game.K2down = true;
-      }
-      updateDown();
+      if (!buttons.press(k1 ? "K1" : "K2", KEY)) return;
+      countPress(k1 ? 0 : 1);
       checkClickdown(e);
     };
     var keyupCallback = function (e) {
-      if (e.keyCode == playback.game.K1keycode) playback.game.K1down = false;
-      else if (e.keyCode == playback.game.K2keycode)
-        playback.game.K2down = false;
+      if (e.keyCode == playback.game.K1keycode) buttons.release("K1", KEY);
+      else if (e.keyCode == playback.game.K2keycode) buttons.release("K2", KEY);
       else return;
       e.preventDefault();
       e.stopPropagation();
-      updateDown();
     };
     var keyHandler = function (e) {
       if (e.type === "keydown") keydownCallback(e);
