@@ -38,3 +38,15 @@ test("score-hud: accuracy math incl. empty state", () => {
   H.eq(o.maxcombo, 0, "maxcombo untouched without hits");
   o.update(300);
 });
+
+test("score-hud: a play's mods as its record keeps them; DA only when something is adjusted", () => {
+  const { modsText } = H.loadModule("scripts/overlay/score.js");
+  // what loadToGame gives with nothing adjusted (scripts/settings.js)
+  const off = { cs: null, ar: null, od: null, hp: null, arLock: false, odLock: false };
+  H.eq(modsText({ adjust: off }), "", "no mods (every play used to say DA)");
+  H.eq(modsText({ hidden: true, doubletime: true, adjust: off }), "HD+DT");
+  H.eq(modsText({ halftime: true, speedOverride: 0.6, adjust: { ...off, ar: 9 } }), "HT+0.60x+DA", "speed, a value");
+  H.eq(modsText({ adjust: { ...off, cs: 0 } }), "DA", "CS 0 is a value");
+  H.eq(modsText({ adjust: { ...off, odLock: true } }), "DA", "a lock alone");
+  H.eq(modsText({ easy: true, nightcore: true, relax: true }), "EZ+NC+RL", "no adjust at all");
+});

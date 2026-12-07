@@ -253,6 +253,20 @@ function modSettingsFromText(text, current) {
   out.lockOD = keep ? !!keep.lockOD : false;
   return out;
 }
+// The mods chosen on the Mods screen, written as a play's record writes
+// them (modsText in scripts/overlay/score.js): History's menu shows them
+// beside the play's own.
+function modsTextOf(s) {
+  const l = [];
+  const flags = [["easy", "EZ"], ["daycore", "DC"], ["halftime", "HT"], ["hidden", "HD"],
+    ["hardrock", "HR"], ["doubletime", "DT"], ["nightcore", "NC"]];
+  for (const [k, m] of flags) if (s[k]) l.push(m);
+  const speed = parseFloat(s.adjustSpeed);
+  if (Number.isFinite(speed) && speed >= SPEED_MIN) l.push(Math.min(SPEED_MAX, speed).toFixed(2) + "x");
+  if (["adjustCS", "adjustAR", "adjustOD", "adjustHP"].some((k) => parseFloat(s[k]) >= 0) || s.lockAR || s.lockOD) l.push("DA");
+  for (const [k, m] of [["relax", "RL"], ["autopilot", "AP"], ["autoplay", "AT"]]) if (s[k]) l.push(m);
+  return l.join("+");
+}
 // The game takes a play's mods for one play (and its retries); the Mods
 // screen keeps its own choice.
 function loadRecordedModsToGame(text) {

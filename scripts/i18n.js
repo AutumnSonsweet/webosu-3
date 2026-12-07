@@ -198,8 +198,9 @@
         "No plays match.": "没有符合条件的游玩记录。",
         "Try fewer filters.": "试试减少筛选条件。",
         "Play again": "再玩一次",
-        "Play again (same mods)": "再玩一次（同 Mod）",
-        "Locate": "定位",
+        "Play again (current mods)": "再玩一次（当前 Mod）",
+        "Play again (original mods)": "再玩一次（原 Mod）",
+        "View beatmap": "查看谱面",
         "Delete record": "删除记录",
         "Record deleted.": "已删除记录。",
 
@@ -215,8 +216,8 @@
         "Copy beatmap set ID": "复制谱面集 ID",
         "Could not copy.": "无法复制。",
         "Open on the osu! website": "在 osu! 官网打开",
-        "Search this artist": "搜索这位艺术家",
-        "Search this mapper": "搜索这位谱师",
+        "Search this artist": "搜索艺术家",
+        "Search this mapper": "搜索谱师",
 
         // FAQ
         "How do I play Osu?": "怎么玩 osu!？",
