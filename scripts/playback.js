@@ -463,6 +463,7 @@ import {
                         var h = self.upcomingHits[i];
                         if (h && h.type === "spinner" && t >= h.time && t <= h.endTime) {
                             h.clicked = false;
+                            h.fingerAngles = null;
                         }
                     }
                 } catch (e) { /* ignore */ }
@@ -1126,6 +1127,7 @@ import {
                 hit.rotation = 0;
                 hit.rotationProgress = 0;
                 hit.clicked = false;
+                hit.fingerAngles = null;
                 let spinRequiredPerSec = this.OD < 5 ? 3 + 0.4 * this.OD : 2.5 + 0.5 * this.OD;
                 spinRequiredPerSec *= 0.7; // make it easier
                 hit.rotationRequired = 2 * Math.PI * spinRequiredPerSec * (hit.endTime - hit.time) / 1000;
@@ -1740,6 +1742,15 @@ import {
                     let dx1 = predict.x - at.x;
                     let dy1 = predict.y - at.y;
                     isfollowing |= dx1 * dx1 + dy1 * dy1 <= (followPixelSize + predict.r) * (followPixelSize + predict.r);
+                    // touch play: any finger in the follow circle, as
+                    // osu!droid (playerActions.js lists the fingers)
+                    if (!isfollowing && game.touchPoints) {
+                        const fingers = game.touchPoints();
+                        for (let i = 0; i < fingers.length && !isfollowing; ++i) {
+                            const fx = fingers[i].x - at.x, fy = fingers[i].y - at.y;
+                            isfollowing = fx * fx + fy * fy <= followPixelSize * followPixelSize;
+                        }
+                    }
                     let activated = this.game.down && isfollowing || hit.followSize > 1.01;
 
 
@@ -1859,6 +1870,32 @@ import {
                 }
             }
 
+            // A spinner turned by fingers: each finger's angle since the last
+            // frame, and the largest turn counts (two fingers on it do not
+            // spin it twice as fast, a finger resting elsewhere does not
+            // hold it back). A finger landing starts from where it is.
+            this.spinWithFingers = function (hit, fingers) {
+                const last = hit.fingerAngles || (hit.fingerAngles = new Map());
+                let turn = 0;
+                for (const id of last.keys()) {
+                    if (!fingers.some(function (f) { return f.id === id; })) last.delete(id);
+                }
+                for (let i = 0; i < fingers.length; ++i) {
+                    const f = fingers[i];
+                    const angle = Math.atan2(f.y - hit.y, f.x - hit.x);
+                    if (last.has(f.id)) {
+                        let delta = angle - last.get(f.id);
+                        if (delta > Math.PI) delta -= Math.PI * 2;
+                        if (delta < -Math.PI) delta += Math.PI * 2;
+                        if (Math.abs(delta) > Math.abs(turn)) turn = delta;
+                    }
+                    last.set(f.id, angle);
+                }
+                hit.clicked = false; // the mouse starts afresh after
+                hit.rotation += turn;
+                hit.rotationProgress += Math.abs(turn);
+            };
+
             this.updateSpinner = function (hit, time) {
                 // Never accumulate spinner progress while paused or ended.
                 // (Fixes pause-menu spinner exploit: time is frozen while
@@ -1866,7 +1903,14 @@ import {
                 if (self.game.paused || self.ended) return;
                 // update rotation
                 if (time >= hit.time && time <= hit.endTime) {
-                    if (this.game.down) {
+                    // touch play: every finger turns it, the one turning
+                    // most counts (playerActions.js lists the fingers)
+                    const fingers = this.game.down && this.game.touchPoints ? this.game.touchPoints() : null;
+                    if (fingers && fingers.length) {
+                        this.spinWithFingers(hit, fingers);
+                    }
+                    else if (this.game.down) {
+                        hit.fingerAngles = null;
                         let Xr = this.game.mouseX - hit.x;
                         let Yr = this.game.mouseY - hit.y;
                         let mouseAngle = Math.atan2(Yr, Xr);
@@ -1884,6 +1928,7 @@ import {
                     }
                     else {
                         hit.clicked = false;
+                        hit.fingerAngles = null;
                     }
                 }
 

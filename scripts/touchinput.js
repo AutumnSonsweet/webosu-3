@@ -1,125 +1,81 @@
 // @ts-check
-// Touch play (phones, tablets, touchscreens), as osu!droid and Pad2Tab's
-// touch mode: one hand aims in the playfield, sliding or tapping the
-// objects; the other taps a zone beside the playfield, which hits at the
-// cursor without moving it. Two fingers there alternate the two buttons,
-// for streams.
+// Touch play (phones, tablets, touchscreens), as osu!droid: every finger is
+// a cursor of its own. No finger is the aiming one or the tapping one, and
+// no finger takes the cursor from another.
 //
-// - Each touch gets its role where it lands and keeps it until it lifts:
-//   "aim" in the playfield (and everywhere when the zone is off), "tap" in
-//   the zone. A finger sliding across the edge does not change role.
-// - Once the finger aiming keeps the cursor, a new touch in the playfield
-//   is a tap too, wherever it lands, unless it lands on an object that can
-//   be hit now (as osu!lazer's touch input). It keeps the cursor when it
-//   landed on an object, has slid some way (lockDistance) since it landed,
-//   or the zone has been tapped while it is down: one hand holds or drags
-//   the cursor, the other taps anywhere, and two fingers tapping the
-//   objects themselves still aim each tap.
-// - An aim touch puts the cursor where it lands and hits there. The newest
-//   aim touch drives the cursor; when it lifts, the cursor goes back to the
-//   most recent one still down (the finger still holding a slider).
-// - A press takes the first free button, M1 then M2; with both held the
-//   touch does not hit (osu! has two hit buttons).
-// - A tap frees the buttons aim touches hold (as osu!lazer's
-//   touch input does once the tap hand is in use), so the aim hand only
-//   aims and the tap hand alternates both buttons. The tap presses first
-//   and the aim touch lets go after, so a slider held through the switch
-//   does not break. With no free button the tap takes the aim touch's.
-// - In one event the aim touches are handled first: a tap landing in the
-//   same event hits where the aim touch just moved the cursor.
+// - A finger landing presses. It hits the earliest object that can be hit
+//   now, under it or under any other finger down at the time (osu!droid's
+//   GameObject.isPressOnObject): one hand rests on or slides along the
+//   objects while the other taps anywhere (beside the playfield is out of
+//   the way), or two fingers tap the objects themselves; either hand, in
+//   any order. env.press gets the places to judge, the finger's own first.
+// - While any finger is down, sliders and spinners are held (env.hold). A
+//   slider is followed while a finger is in its follow circle, and a
+//   spinner turns with the finger turning most (playback.js reads the
+//   fingers through game.touchPoints, playerActions.js).
+// - The cursor with the trail stays with one finger until it lifts, then
+//   goes to the newest finger still down (osu!droid's main cursor, which
+//   Flashlight follows). Every other finger draws a cursor too
+//   (touchmarks.js). It decides nothing about hits.
+// - Each press takes a button, for the key counter: the first free, M1
+//   then M2; with both held by fingers, the one held longest. Every press
+//   hits.
 // - Every touch releases only the button it pressed, when it lifts or is
 //   cancelled. Nothing is pressed again on its own.
-// - While a finger aims, it holds sliders and spinners (env.hold), as in
-//   osu!droid, with or without a button: the aim hand follows a slider
-//   while the tap hand keeps both buttons for the rhythm.
 
 /** @typedef {"M1" | "M2"} Button */
 /** @typedef {{ id: number, x: number, y: number }} TouchPoint */
-/** @typedef {{ side: "left" | "right", edge: number }} TapZone */
 /**
  * @typedef {{
  *   held(b: Button): boolean,
- *   press(b: Button, e?: unknown): void,
+ *   press(b: Button | null, e: unknown, at: TouchPoint[]): void,
  *   release(b: Button): void,
  *   moveCursor(x: number, y: number, jump: boolean): void,
- *   zone(): TapZone | null,
- *   lockDistance?: () => number,
- *   onObject?: (x: number, y: number) => boolean,
  *   hold?: (on: boolean) => void,
  *   aims: boolean,
  *   hits: boolean,
  * }} TouchEnv
  * held: the button is down (by a touch, the mouse or anything else).
- * press: put it down and judge a hit at the cursor (e: the event, for its
- * time). moveCursor: in screen pixels; jump: the cursor jumped there
- * (no trail, no movement prediction across it). lockDistance: how far
- * (screen pixels) the finger aiming slides before other touches only tap;
- * onObject: a touch there would hit an object. hold: a finger aiming
- * holds sliders and spinners, or none does now. aims: touches move the
- * cursor (not under Autopilot); hits: touches press (not under Relax).
+ * press: put it down (null: none free) and judge a hit; at: the places
+ * to judge it at, the pressing finger's first, then every other finger
+ * down; e: the event, for its time. moveCursor: in screen pixels; jump:
+ * the cursor jumped there (no trail, no movement prediction across it).
+ * hold: a finger is down, holding sliders and spinners, or none is now.
+ * aims: fingers move the cursor (not under Autopilot); hits: fingers
+ * press (not under Relax).
  */
 
 /** @type {Button[]} */
 export const BUTTONS = ["M1", "M2"];
-/** The zone must be at least this wide (CSS pixels, about a fingertip). */
-export const MIN_ZONE_WIDTH = 44;
-export const TAP_ZONE_SIDES = ["left", "right", "off"];
 
 /**
- * The tap zone: the strip beside the playfield that no hit circle reaches,
- * on `side`. Null when off, or too narrow (a phone held upright).
- * @param {string} side "left" | "right" | "off"
- * @param {number} viewWidth
- * @param {number} fieldLeft left edge of the playfield
- * @param {number} fieldWidth
- * @param {number} radius hit circle radius on screen
- * @returns {TapZone | null}
- */
-export function tapZone(side, viewWidth, fieldLeft, fieldWidth, radius) {
-  if (side !== "left" && side !== "right") return null;
-  var reach = radius * 1.15; // a circle on the edge, and a little more
-  var left = fieldLeft - reach;
-  var right = viewWidth - (fieldLeft + fieldWidth + reach);
-  if (side === "left") return left >= MIN_ZONE_WIDTH ? { side: "left", edge: left } : null;
-  return right >= MIN_ZONE_WIDTH ? { side: "right", edge: viewWidth - right } : null;
-}
-
-/**
- * @param {TapZone | null} zone
- * @param {number} x
- */
-export function inTapZone(zone, x) {
-  if (!zone) return false;
-  return zone.side === "left" ? x < zone.edge : x > zone.edge;
-}
-
-/**
- * @typedef {{ id: number, role: "aim" | "tap", x: number, y: number, button: Button | null,
- *   travel: number, direct: boolean, paired: boolean }} Contact
- * direct: it landed on an object; paired: the zone was tapped while it
- * was down (two hands at play)
+ * @typedef {{ id: number, x: number, y: number, button: Button | null, order: number }} Contact
+ * order: when it landed (higher is newer)
  */
 
 export class TouchInput {
   /** @param {TouchEnv} env */
   constructor(env) {
     this.env = env;
-    /** @type {Map<number, Contact>} */
+    /** @type {Map<number, Contact>} by touch id, in the order they landed */
     this.contacts = new Map();
-    /** aim touches, in the order they landed; the last drives the cursor */
-    /** @type {number[]} */
-    this.aimOrder = [];
+    /** the finger the cursor is with */
+    /** @type {number | null} */
+    this.mainId = null;
     /** which touch pressed each button */
     /** @type {Record<Button, number | null>} */
     this.owner = { M1: null, M2: null };
     /** what env.hold was last told */
     this.holding = false;
+    this.landed = 0;
   }
 
-  /** Tell env.hold whether a finger aims now. */
+  /**
+   * Tell env.hold whether a finger is down: each time, as a pause lets go
+   * of everything while fingers may stay down.
+   */
   syncHold() {
-    var on = this.env.hits && this.aimOrder.length > 0;
-    if (on === this.holding) return;
+    var on = this.env.hits && this.contacts.size > 0;
     this.holding = on;
     if (this.env.hold) this.env.hold(on);
   }
@@ -129,17 +85,22 @@ export class TouchInput {
     return !!c.button && this.owner[c.button] === c.id && this.env.held(c.button);
   }
 
-  /** @returns {Button | null} */
-  freeButton() {
+  /**
+   * The button for a press: the first free; else the one a finger has
+   * held longest, let go first.
+   * @returns {Button | null}
+   */
+  buttonFor() {
     for (var i = 0; i < BUTTONS.length; ++i) if (!this.env.held(BUTTONS[i])) return BUTTONS[i];
-    return null;
-  }
-
-  /** @param {Contact} c @param {Button} b @param {unknown} e */
-  take(c, b, e) {
-    this.owner[b] = c.id;
-    c.button = b;
-    this.env.press(b, e);
+    /** @type {Contact | null} */
+    var oldest = null;
+    for (var c of this.contacts.values()) {
+      if (this.holds(c) && (!oldest || c.order < oldest.order)) oldest = c;
+    }
+    if (!oldest) return null; // the keys or the mouse hold both
+    var b = oldest.button;
+    this.letGo(oldest);
+    return b;
   }
 
   /** @param {Contact} c */
@@ -151,23 +112,26 @@ export class TouchInput {
     c.button = null;
   }
 
-  /** @returns {Contact | undefined} */
+  /** The finger the cursor is with. @returns {Contact | undefined} */
   driver() {
-    return this.contacts.get(this.aimOrder[this.aimOrder.length - 1]);
+    return this.mainId === null ? undefined : this.contacts.get(this.mainId);
   }
 
   /**
-   * A touch landing in the playfield only taps: the finger aiming keeps
-   * the cursor (it landed on an object, or has slid some way), and the
-   * touch is not on an object.
-   * @param {boolean} onObject
+   * Where a press by c is judged: c, then the cursor's finger, then the
+   * others, newest first.
+   * @param {Contact} c
+   * @returns {TouchPoint[]}
    */
-  tapsOnly(onObject) {
+  placesFor(c) {
+    /** @type {TouchPoint[]} */
+    var out = [{ id: c.id, x: c.x, y: c.y }];
     var d = this.driver();
-    if (!d || onObject) return false;
-    if (d.direct || d.paired) return true;
-    var env = this.env;
-    return !!env.lockDistance && d.travel >= env.lockDistance();
+    if (d && d !== c) out.push({ id: d.id, x: d.x, y: d.y });
+    var rest = [];
+    for (var o of this.contacts.values()) if (o !== c && o !== d) rest.push(o);
+    for (var i = rest.length - 1; i >= 0; --i) out.push({ id: rest[i].id, x: rest[i].x, y: rest[i].y });
+    return out;
   }
 
   /**
@@ -178,69 +142,38 @@ export class TouchInput {
    */
   start(points, e) {
     var env = this.env;
-    var zone = env.zone();
     /** @type {Contact[]} */
-    var aims = [];
-    /** @type {Contact[]} */
-    var taps = [];
+    var fresh = [];
     for (var i = 0; i < points.length; ++i) {
       var p = points[i];
       if (this.contacts.has(p.id)) continue;
-      // Autopilot aims: every touch only hits, at the cursor
-      var inZone = !env.aims || inTapZone(zone, p.x);
-      var onObject = !inZone && !!(env.onObject && env.onObject(p.x, p.y));
-      var tap = inZone || this.tapsOnly(onObject);
       /** @type {Contact} */
-      var c = { id: p.id, role: tap ? "tap" : "aim", x: p.x, y: p.y, button: null, travel: 0,
-        direct: !tap && onObject, paired: false };
+      var c = { id: p.id, x: p.x, y: p.y, button: null, order: ++this.landed };
       this.contacts.set(p.id, c);
-      (tap ? taps : aims).push(c);
-      // the zone tapped: the fingers aiming keep the cursor from now on
-      if (inZone && env.aims) this.pairAims();
+      fresh.push(c);
     }
-    for (var a = 0; a < aims.length; ++a) {
-      var aim = aims[a];
-      this.aimOrder.push(aim.id);
-      env.moveCursor(aim.x, aim.y, true);
-      if (!env.hits) continue;
-      var b = this.freeButton();
-      if (b) this.take(aim, b, e);
+    if (!fresh.length) return 0;
+    // no finger has the cursor: the newest takes it
+    if (!this.driver()) {
+      var n = fresh[fresh.length - 1];
+      this.mainId = n.id;
+      if (env.aims) env.moveCursor(n.x, n.y, true);
     }
-    for (var t = 0; t < taps.length; ++t) {
-      if (!env.hits) break;
-      this.tapLanded(taps[t], e);
+    // every finger of the event is down before any press is judged: one
+    // landing on an object with another tapping elsewhere hits it
+    if (env.hits) {
+      for (var f = 0; f < fresh.length; ++f) {
+        var t = fresh[f];
+        var b = this.buttonFor();
+        if (b) {
+          this.owner[b] = t.id;
+          t.button = b;
+        }
+        env.press(b, e, this.placesFor(t));
+      }
     }
     this.syncHold();
-    return aims.length + taps.length;
-  }
-
-  /** The fingers aiming now keep the cursor until they lift. */
-  pairAims() {
-    for (var i = 0; i < this.aimOrder.length; ++i) {
-      var a = this.contacts.get(this.aimOrder[i]);
-      if (a) a.paired = true;
-    }
-  }
-
-  /** @param {Contact} c @param {unknown} e */
-  tapLanded(c, e) {
-    var holding = [];
-    for (var i = 0; i < this.aimOrder.length; ++i) {
-      var aim = this.contacts.get(this.aimOrder[i]);
-      if (aim && this.holds(aim)) holding.push(aim);
-    }
-    var b = this.freeButton();
-    if (b) {
-      this.take(c, b, e);
-    } else if (holding.length) {
-      // no free button: take the newest aim touch's
-      var from = /** @type {Contact} */ (holding.pop());
-      b = /** @type {Button} */ (from.button);
-      this.letGo(from);
-      this.take(c, b, e);
-    }
-    // the aim hand gives its buttons back, after the tap pressed
-    for (var j = 0; j < holding.length; ++j) this.letGo(holding[j]);
+    return fresh.length;
   }
 
   /**
@@ -248,23 +181,14 @@ export class TouchInput {
    * @param {TouchPoint[]} points
    */
   move(points) {
-    if (!this.env.aims) return 0;
-    var d = this.driver();
     var used = 0;
     for (var i = 0; i < points.length; ++i) {
       var c = this.contacts.get(points[i].id);
       if (!c) continue;
-      if (c.role !== "aim") {
-        // a tap finger only moves its mark (the feedback under it)
-        c.x = points[i].x;
-        c.y = points[i].y;
-        continue;
-      }
       used++;
-      c.travel += Math.hypot(points[i].x - c.x, points[i].y - c.y);
       c.x = points[i].x;
       c.y = points[i].y;
-      if (c === d) this.env.moveCursor(c.x, c.y, false);
+      if (c.id === this.mainId && this.env.aims) this.env.moveCursor(c.x, c.y, false);
     }
     return used;
   }
@@ -279,14 +203,18 @@ export class TouchInput {
       var c = this.contacts.get(points[i].id);
       if (!c) continue;
       used++;
-      var wasDriver = this.driver() === c;
       this.letGo(c);
       this.contacts.delete(c.id);
-      if (c.role !== "aim") continue;
-      this.aimOrder.splice(this.aimOrder.indexOf(c.id), 1);
-      var d = this.driver();
-      // back to the finger still down, as where it is now
-      if (wasDriver && d && this.env.aims) this.env.moveCursor(d.x, d.y, true);
+      if (c.id !== this.mainId) continue;
+      // the cursor goes to the newest finger still down, where it is now
+      this.mainId = null;
+      /** @type {Contact | null} */
+      var next = null;
+      for (var o of this.contacts.values()) if (!next || o.order > next.order) next = o;
+      if (next) {
+        this.mainId = next.id;
+        if (this.env.aims) this.env.moveCursor(next.x, next.y, true);
+      }
     }
     this.syncHold();
     return used;
@@ -297,7 +225,7 @@ export class TouchInput {
     var self = this;
     this.contacts.forEach(function (c) { self.letGo(c); });
     this.contacts.clear();
-    this.aimOrder = [];
+    this.mainId = null;
     this.owner = { M1: null, M2: null };
     this.syncHold();
   }

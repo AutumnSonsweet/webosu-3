@@ -65,8 +65,11 @@ function clearGameStage(stage) {
 // the tap that opens it, where the browser can, and sideways where it can
 // lock the orientation (Android, in fullscreen); elsewhere (iPhone) a note
 // asks to turn the phone, and the map waits, paused, while it is upright.
-// Leaving that fullscreen (Android's Back does) pauses; Continue goes back
-// to it. Each try is kept for the performance report (Settings, Display).
+// In that fullscreen, Android's Back belongs to the browser, which leaves
+// fullscreen (the page cannot keep it): the map pauses, and a tap on the
+// pause menu (Quit aside) or on the note goes back to fullscreen. Back
+// again keeps it paused there. Each try is kept for the performance
+// report (Settings, Display).
 // Back, on any device, pauses the map instead of leaving the page: the map
 // has its own history entry, and going back from it pauses, or continues
 // from the pause menu (as Esc), or leaves the results. It is put back each
@@ -183,8 +186,8 @@ function goSideways() {
     lock();
   }, function (e) {
     last.fullscreen = "refused (" + errorText(e) + ")";
-    // once a visit: why, for a report
-    if (!handheld.refusedSaid && window.webosuMenu) {
+    // once a visit, for a tap that asked: why, for a report
+    if (last.tap !== "no" && !handheld.refusedSaid && window.webosuMenu) {
       handheld.refusedSaid = true;
       const said = "The browser did not allow fullscreen (" + errorText(e) + ").";
       window.webosuMenu.notify(said, { ms: 8000 });
@@ -214,15 +217,13 @@ function makeUprightNote() {
   const title = document.createElement("strong");
   title.textContent = "Turn your phone sideways to play";
   note.appendChild(title);
-  const text = document.createElement("p");
-  text.textContent = "The map is paused until then.";
-  note.appendChild(text);
   if (canGoSideways()) {
+    // a tap anywhere on it; the button shows it
     const btn = document.createElement("button");
     btn.type = "button";
     btn.textContent = "Fullscreen, sideways";
-    btn.addEventListener("click", goSideways);
     note.appendChild(btn);
+    note.addEventListener("click", goSideways);
   }
   // taps here are not the game's
   ["touchstart", "touchmove", "touchend", "mousedown"].forEach(function (t) {
@@ -243,6 +244,9 @@ window.addEventListener("popstate", function () {
   if (pb && pb.ended) { pb.quit(); return; } // the results: Back leaves
   if (pb && pb.audioReady) {
     if (!window.game.paused) pb.pause();
+    // out of the fullscreen it wants (Back left it): stays paused until a
+    // tap, which can go back to it
+    else if (handheld.sideways && !fullscreenNow() && canGoSideways()) { /* stay */ }
     else {
       const cont = document.getElementById("pausebtn-continue");
       if (cont && cont.onclick) cont.click();
@@ -262,10 +266,12 @@ FS_CHANGE.forEach(function (type) {
     if (was && handheld.open && pb && !window.game.paused && !pb.ended) pb.pause();
   });
 });
-// Continue (a tap) goes back to fullscreen and sideways
+// a tap on the pause menu (Continue, Retry, or between them; not Quit)
+// goes back to fullscreen and sideways
 document.addEventListener("click", function (e) {
   if (!handheld.open || !handheld.sideways || fullscreenNow()) return;
-  if (e.target instanceof Element && e.target.closest("#pausebtn-continue")) goSideways();
+  const t = e.target instanceof Element ? e.target : null;
+  if (t && t.closest("#pause-menu, #pausebtn-continue, #pausebtn-retry") && !t.closest("#pausebtn-quit")) goSideways();
 }, true);
 // A tap that starts a map (a difficulty, Play again) allows fullscreen for a
 // few seconds only, and the map may take longer to come (a download): so

@@ -1,7 +1,7 @@
 // Player input handling (ES module). Reads globals playback/game/gfx at event time.
 import * as PIXI from './lib/pixi.mjs';
 import { MouseLock, browserLockEnv } from './mouselock.js';
-import { TouchInput, tapZone } from './touchinput.js';
+import { TouchInput } from './touchinput.js';
 import { TouchMarks } from './touchmarks.js';
 import { HitButtons, KEY, MOUSE, TOUCH } from './hitbuttons.js';
   // Song time (ms) of an input. With the event, the time the browser
@@ -18,34 +18,46 @@ import { HitButtons, KEY, MOUSE, TOUCH } from './hitbuttons.js';
     return audio.getPosition() * 1000;
   };
 
-  var checkClickdown = function checkClickdown(e) {
+  // A press, judged at one or more places (osu! pixels): the earliest
+  // object that can be hit now under any of them (touch play judges at
+  // every finger down, as osu!droid; the mouse and keys at the cursor).
+  // cursorAt: which place is the cursor, whose movement predicts a near
+  // miss (-1: none). Returns the place that hit, or -1.
+  var judgeAt = function (e, places, cursorAt) {
     // Ignore clicks while paused or after game end (pause-menu exploit),
     // and while audio is missing (broken load aborts before it exists).
-    if (!playback || !playback.osu || !playback.osu.audio) return;
-    if (playback.game.paused || playback.ended) return;
+    if (!playback || !playback.osu || !playback.osu.audio) return -1;
+    if (playback.game.paused || playback.ended) return -1;
     var upcoming = playback.upcomingHits;
-    var click = {
-      x: playback.game.mouseX,
-      y: playback.game.mouseY,
-      time: clickTimeOf(e),
-    };
-    var hit = upcoming.find(inUpcoming(click));
-    if (!hit && game.mouse) {
+    var time = clickTimeOf(e);
+    var tests = places.map(function (p) { return inUpcoming({ x: p.x, y: p.y, time: time }); });
+    var hit = null, by = -1;
+    for (var i = 0; i < upcoming.length && !hit; ++i) {
+      for (var j = 0; j < tests.length; ++j) {
+        if (tests[j](upcoming[i])) { hit = upcoming[i]; by = j; break; }
+      }
+    }
+    if (!hit && cursorAt >= 0 && game.mouse) {
       // if not hit with traditional (lagged) cursor position,
       // try predicted position with more tolerance
       let res = game.mouse(new Date().getTime());
-      res.time = click.time;
+      res.time = time;
       hit = upcoming.find(inUpcoming_grace(res));
+      if (hit) by = cursorAt;
     }
     if (hit) {
       if (hit.type == "circle" || hit.type == "slider") {
         let points = 50;
-        let diff = click.time - hit.time;
+        let diff = time - hit.time;
         if (Math.abs(diff) < playback.GoodTime) points = 100;
         if (Math.abs(diff) < playback.GreatTime) points = 300;
-        playback.hitSuccess(hit, points, click.time);
+        playback.hitSuccess(hit, points, time);
       }
     }
+    return by;
+  };
+  var checkClickdown = function checkClickdown(e) {
+    judgeAt(e, [{ x: playback.game.mouseX, y: playback.game.mouseY }], 0);
   };
 
   // The head judgement already resolved (a miss) while the input was
@@ -375,7 +387,7 @@ import { HitButtons, KEY, MOUSE, TOUCH } from './hitbuttons.js';
       e.preventDefault();
       e.stopPropagation();
     };
-    // Touch play (touchinput.js): aim in the playfield, tap beside it.
+    // Touch play (touchinput.js): every finger a cursor, as osu!droid.
     var touchCursor = function (x, y, jump) {
       var g = playback.game;
       g.mouseX = ((x - gfx.xoffset) / gfx.width) * 512;
@@ -389,8 +401,8 @@ import { HitButtons, KEY, MOUSE, TOUCH } from './hitbuttons.js';
       movehistory.unshift({ x: g.mouseX, y: g.mouseY, t: new Date().getTime() });
       if (movehistory.length > 10) movehistory.pop();
     };
-    // Feedback under the fingers (touchmarks.js): a fainter cursor under
-    // each finger but the one driving, and the cursor pops at each press.
+    // Feedback under the fingers (touchmarks.js): a cursor under each
+    // finger, popping where each press is judged.
     var markLayer = null, marks = null;
     if ("ontouchstart" in window) {
       markLayer = new PIXI.Container();
@@ -418,42 +430,58 @@ import { HitButtons, KEY, MOUSE, TOUCH } from './hitbuttons.js';
         0.3 * (playback.game.cursorSize || 0.6));
     };
     playback.touchKick = function (now) { return marks ? marks.cursorScale(now) : 1; };
+    var toField = function (p) {
+      return { id: p.id, x: ((p.x - gfx.xoffset) / gfx.width) * 512, y: ((p.y - gfx.yoffset) / gfx.height) * 384 };
+    };
     var touchInput = new TouchInput({
       held: function (b) { return buttons.held(b); },
-      // touchinput.js decides each press: every one hits
-      press: function (b, e) {
-        if (marks) marks.kick(performance.now());
-        countPress(b === "M1" ? 2 : 3);
-        buttons.press(b, TOUCH);
-        checkClickdown(e);
+      // touchinput.js decides each press: every one hits, at any finger
+      press: function (b, e, at) {
+        if (b) {
+          countPress(b === "M1" ? 2 : 3);
+          buttons.press(b, TOUCH);
+        }
+        var d = touchInput.driver();
+        var by;
+        if (touchInput.env.aims) {
+          var places = at.map(toField);
+          var cursorAt = -1;
+          for (var i = 0; i < at.length; ++i) if (d && at[i].id === d.id) cursorAt = i;
+          var k = judgeAt(e, places, cursorAt);
+          by = at[k >= 0 ? k : 0].id;
+        } else {
+          // Autopilot: at the cursor
+          checkClickdown(e);
+          by = d ? d.id : null;
+        }
+        // the cursor of the finger where it was judged pops
+        if (marks) marks.kick(performance.now(), d && by === d.id ? null : by);
       },
       // the mouse may hold it too: then it stays down
       release: function (b) { buttons.release(b, TOUCH); },
-      // a finger aiming holds sliders and spinners, button or not
+      // any finger down holds sliders and spinners, button or not
       hold: function (on) { buttons.setTouchHold(on); },
       moveCursor: touchCursor,
-      zone: function () {
-        var scale = gfx.width / 512;
-        return tapZone(playback.game.touchTapZone || "left", playback.game.window.innerWidth,
-          gfx.xoffset, gfx.width, playback.circleRadius * scale);
-      },
-      // about osu!lazer's 100 pixels on a 1080p screen
-      lockDistance: function () { return gfx.height * 0.12; },
-      // a circle or slider head there could be hit now
-      onObject: function (x, y) {
-        if (!playback.osu || !playback.osu.audio) return false;
-        var at = inUpcoming({
-          x: ((x - gfx.xoffset) / gfx.width) * 512,
-          y: ((y - gfx.yoffset) / gfx.height) * 384,
-          time: playback.osu.audio.getPosition() * 1000,
-        });
-        return playback.upcomingHits.some(function (hit) {
-          return (hit.type === "circle" || hit.type === "slider") && at(hit);
-        });
-      },
       aims: !playback.autopilot,
       hits: !playback.relax,
     });
+    // every finger, for sliders and spinners (playback.js), in osu!
+    // pixels; none under Autopilot, which aims
+    var touchPlaces = [];
+    playback.game.touchPoints = function () {
+      var n = 0;
+      if (touchInput.env.aims) {
+        for (var c of touchInput.contacts.values()) {
+          var s = touchPlaces[n] || (touchPlaces[n] = { id: 0, x: 0, y: 0 });
+          s.id = c.id;
+          s.x = ((c.x - gfx.xoffset) / gfx.width) * 512;
+          s.y = ((c.y - gfx.yoffset) / gfx.height) * 384;
+          n++;
+        }
+      }
+      touchPlaces.length = n;
+      return touchPlaces;
+    };
     // The touches of an event the game takes: not those on the Skip intro
     // button, which takes its own taps.
     var gameTouches = function (list) {
@@ -486,10 +514,9 @@ import { HitButtons, KEY, MOUSE, TOUCH } from './hitbuttons.js';
       if (touchInput.end(gameTouches(e.changedTouches)) && playing()) e.preventDefault();
     };
 
-    // Touch devices have no Esc: a pause button in the top corner on the
-    // side away from the tap zone, outside the playfield, below the score
-    // of a bundled osu! skin, which has it there (style/main.css places
-    // it). A tap pauses. Only touches that start on
+    // Touch devices have no Esc: a pause button in the top right corner,
+    // outside the playfield, below the score of a bundled osu! skin, which
+    // has it there (style/main.css places it). A tap pauses. Only touches that start on
     // it count, and one sliding off before it lifts does not; they stay
     // off the game's handlers on window. Back pauses too (launchgame.js).
     var PAUSE_SLIDE_PX = 24;
@@ -498,8 +525,7 @@ import { HitButtons, KEY, MOUSE, TOUCH } from './hitbuttons.js';
       try {
         pauseButton = document.createElement("div");
         pauseButton.className = "touch-pause";
-        if (playback.game.touchTapZone === "right") pauseButton.classList.add("at-left");
-        else if (window.SkinStable) pauseButton.classList.add("under-score");
+        if (window.SkinStable) pauseButton.classList.add("under-score");
         pauseButton.setAttribute("role", "button");
         pauseButton.setAttribute("aria-label", "Pause");
         var pressId = null;
@@ -638,6 +664,7 @@ import { HitButtons, KEY, MOUSE, TOUCH } from './hitbuttons.js';
       playback.game.window.removeEventListener("touchend", touchendCallback);
       playback.game.window.removeEventListener("touchcancel", touchendCallback);
       touchInput.reset();
+      if (playback.game.touchPoints) playback.game.touchPoints = null;
       if (marks) marks.clear();
       if (markLayer) {
         if (markLayer.parent) markLayer.parent.removeChild(markLayer);
