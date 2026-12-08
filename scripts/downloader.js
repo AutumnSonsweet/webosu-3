@@ -268,8 +268,16 @@ function fetchOsz(box, wantVideo, deliver) {
             // kept for next time (not a batch's Save .osz); box.cached
             // tells whether it was (scripts/batchdownload.js)
             const sd = box.setdata || {};
-            if (window.oszCache && !box.noCache) box.cached = window.oszCache.put(box.sid, blob, { video: wantVideo,
-                meta: { title: sd.title, artist: sd.artist, creator: sd.creator } });
+            if (window.oszCache && !box.noCache) {
+                box.cached = window.oszCache.put(box.sid, blob, { video: wantVideo,
+                    meta: { title: sd.title, artist: sd.artist, creator: sd.creator } });
+                // once kept, the card lets go of the download (held in
+                // memory for as long as the card exists): the next pick
+                // opens the kept copy, which the browser reads from disk
+                Promise.resolve(box.cached).then(function (kept) {
+                    if (kept && box.oszblob === blob) box.oszblob = null;
+                }, function () { /* keep it then */ });
+            }
             deliver(blob);
         })
         .catch(error => {

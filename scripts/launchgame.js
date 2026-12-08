@@ -15,6 +15,9 @@ function renderResolution() {
   return Math.max(0.5, r);
 }
 
+// PIXI.PrepareSystem registered (once: launch below)
+var prepareRegistered = false;
+
 // Low-latency rendering lets the display read the canvas while it is
 // being drawn: there is no compositor holding the finished frame. A frame
 // that starts with a clear then shows a bare background whenever the
@@ -432,6 +435,12 @@ async function launchOSU(osu, beatmapid, version, opts) {
   // launch PIXI app (v8: options move to async init; force WebGL since
   // custom shaders target it)
   let viewportHeight = window.visualViewport ? window.visualViewport.height : window.innerHeight;
+  // Pixi ships the prepare system (uploads textures ahead of their first
+  // draw: playback.js) but leaves it to be registered.
+  if (PIXI.PrepareSystem && !prepareRegistered) {
+    try { PIXI.extensions.add(PIXI.PrepareSystem); } catch (e) { /* drawn later then */ }
+    prepareRegistered = true;
+  }
   let app = (window.app = new PIXI.Application());
   // Low-latency rendering (Settings > Display, experimental): Pixi has no
   // option for the "desynchronized" context hint, so make the context
@@ -479,6 +488,11 @@ async function launchOSU(osu, beatmapid, version, opts) {
       antialias: false,
       // Prefer the discrete GPU on dual-GPU laptops.
       powerPreference: 'high-performance',
+      // No texture collection: by default Pixi unloads a texture not drawn
+      // for a minute and uploads it again at its next draw, a hitch in the
+      // middle of a map (the spinner, a miss). This renderer lives for one
+      // play and frees everything when it ends.
+      gcActive: false,
     });
     try { app.ticker.stop(); } catch (e) { /* ignore */ }
     if (ownContext.context) presentFrame = makeFramePresenter(app.renderer);
@@ -726,6 +740,9 @@ async function launchOSU(osu, beatmapid, version, opts) {
   // set quit callback
   window.quitGame = function () {
     if (!window.app) return; // already quit / never launched
+    // Quit from the pause menu destroys the play first; the error paths
+    // (a map that fails to load, osu.js) come straight here.
+    try { if (playback && !playback.destroyed) playback.destroy(); } catch (e) { console.error(e); }
     try {
       if (perfSession) perfSession.end(window.perfReport.endInfo(playback));
     } catch (e) { /* ignore */ }
