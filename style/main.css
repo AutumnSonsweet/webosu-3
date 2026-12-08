@@ -4286,17 +4286,25 @@ button.ov-desc:hover,
   }
 }
 
-/* ---- page scrollbar: room kept for it, so opening a difficulty list
-   that makes the page scroll does not push everything sideways; thin, on
-   the page's own background ---- */
-body {
-  scrollbar-gutter: stable;
+/* ---- page scrollbar: thin, on the page's own background. It is the
+   window's, so these go on <html> (on <body> they style nothing). Room is
+   kept for it, so a difficulty list that makes the page scroll does not
+   push everything sideways; not in game, where the game has the whole
+   window, so only where :has() can tell (it reserves the room even with
+   overflow hidden) ---- */
+html {
   scrollbar-width: thin;
   scrollbar-color: rgba(255, 255, 255, 0.22) transparent;
 }
 
-body.gaming {
-  scrollbar-gutter: auto;
+@supports selector(html:has(> body)) {
+  html {
+    scrollbar-gutter: stable;
+  }
+
+  html:has(> body.gaming) {
+    scrollbar-gutter: auto;
+  }
 }
 
 .difficulty-box {
@@ -4304,24 +4312,24 @@ body.gaming {
 }
 
 /* Safari and older Chrome draw the bars from these instead */
-body::-webkit-scrollbar,
+html::-webkit-scrollbar,
 .difficulty-box::-webkit-scrollbar {
   width: 8px;
 }
 
-body::-webkit-scrollbar-track,
+html::-webkit-scrollbar-track,
 .difficulty-box::-webkit-scrollbar-track {
   background: transparent;
 }
 
-body::-webkit-scrollbar-thumb,
+html::-webkit-scrollbar-thumb,
 .difficulty-box::-webkit-scrollbar-thumb {
   border: 2px solid transparent;
   border-radius: 4px;
   background: rgba(255, 255, 255, 0.24) padding-box;
 }
 
-body::-webkit-scrollbar-thumb:hover,
+html::-webkit-scrollbar-thumb:hover,
 .difficulty-box::-webkit-scrollbar-thumb:hover {
   background-color: rgba(255, 255, 255, 0.4);
 }

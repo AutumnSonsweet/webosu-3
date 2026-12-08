@@ -388,17 +388,41 @@ function createDifficultyList(boxclicked, event) {
     // over the cards after it (style/main.css: .beatmapbox.open), on screen
     // sideways: a card near the right edge opens it leftwards
     boxclicked.classList.add("open");
-    try {
-        const vw = document.documentElement.clientWidth;
-        const vh = window.innerHeight || document.documentElement.clientHeight;
-        const nav = document.getElementById("main-nav");
-        const top = nav ? Math.max(0, nav.getBoundingClientRect().bottom) : 0;
-        const below = vh - rect.bottom, above = rect.top - top;
-        if (difficultyBox.offsetHeight + 12 > below && above > below) difficultyBox.classList.add("up");
-        const room = vw - 8 - rect.left - difficultyBox.offsetWidth;
-        if (room < 0) difficultyBox.style.left = Math.max(8 - rect.left, room) + "px";
-    } catch (e) { /* ignore */ }
+    try { fitDifficultyList(difficultyBox, rect); } catch (e) { /* ignore */ }
     return true;
+}
+// The list in the window, so its own scrolling reaches its last row (the
+// page does not scroll on with it: overscroll-behavior contain). Below the
+// card, or above when only that has room, cut to the room there; when not
+// even a few rows fit either way (a phone held sideways), below, and the
+// page scrolls to show it once it has unfolded: until then its scaleY
+// leaves the page no room to scroll into.
+const LIST_MIN = 150; // px: two rows and a half
+function fitDifficultyList(list, rect) {
+    const vw = document.documentElement.clientWidth;
+    const vh = window.innerHeight || document.documentElement.clientHeight;
+    const nav = document.getElementById("main-nav");
+    const top = nav ? Math.max(0, nav.getBoundingClientRect().bottom) : 0;
+    const GAP = 6 + 8; // from the card (.difficulty-box top), to the edge
+    const below = vh - rect.bottom - GAP, above = rect.top - top - GAP;
+    const h = list.offsetHeight, least = Math.min(h, LIST_MIN);
+    const up = h > below && above > below && above >= least;
+    if (up) list.classList.add("up");
+    const room = up ? above : below;
+    if (h > room) {
+        list.style.maxHeight = Math.max(room, least) + "px";
+        if (room < least) {
+            const show = function () {
+                if (window.currentDifficultyList !== list) return;
+                const over = list.getBoundingClientRect().bottom + 8 - vh;
+                if (over > 0) window.scrollBy({ top: over, behavior: "smooth" });
+            };
+            if (getComputedStyle(list).animationName === "none") show();
+            else list.addEventListener("animationend", show, { once: true });
+        }
+    }
+    const right = vw - 8 - rect.left - list.offsetWidth;
+    if (right < 0) list.style.left = Math.max(8 - rect.left, right) + "px";
 }
 // A card's click: its difficulties and its preview (not again when the
 // click closes the list).
