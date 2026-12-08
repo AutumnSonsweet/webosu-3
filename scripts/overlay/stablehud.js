@@ -8,7 +8,11 @@
 * - score: top right, 8 digits, scale 0.96, 10 from the edges;
 * - accuracy: right-aligned under the score, scale 0.6 x 0.96, 17 from the
 *   right and 9 below the score. A skin can push it left with a wide
-*   (blank) percent sign;
+*   blank percent sign, placing it for a 16:9 screen (OWC: about the
+*   middle); on a screen of another shape it keeps that place, laid out
+*   in a 16:9 frame centred on the screen, where osu!stable lets it drift
+*   with the right edge (on a 3:2 screen, from the middle to over the HP
+*   bar);
 * - song progress: a pie just left of the accuracy, filling clockwise
 *   while the map plays, and emptying the other way (green) in the intro;
 * - combo: bottom left, scale 1.28. A raised combo first pops out big and
@@ -40,6 +44,7 @@ const POP_IN_DELAY = POP_OUT_MS - 140; // the number catches up after this
 const SMALL_POP_MS = 100;
 const ROLL_DOWN_MS = 20; // per step of a broken combo, at most 300 ms in all
 const PIE_SIZE = 33;
+const FRAME_WIDE = 768 * 16 / 9; // a 16:9 screen's width in units
 const PIE_INTRO = 0xc7ff2f; // (199, 255, 47)
 
 // Lays glyphs of a skin font out left to right. Digits take the width of
@@ -118,6 +123,8 @@ class StableHud extends PIXI.Container {
         this.scoreText.scale.set(SCORE_SCALE);
         this.accuracyText = new GlyphText(skin.scoreFont, skin.scoreOverlap);
         this.accuracyText.scale.set(ACCURACY_SCALE);
+        const percent = skin.scoreFont && skin.scoreFont['%'];
+        this.spacedAccuracy = !!(percent && percent.label === 'blank');
         this.addChild(this.scoreText, this.accuracyText);
 
         this.pie = new PIXI.Graphics();
@@ -238,9 +245,10 @@ class StableHud extends PIXI.Container {
             const scoreBottom = 10 + this.scoreText.lineHeight * SCORE_SCALE;
             const accW = this.accuracyText.textWidth * ACCURACY_SCALE;
             const accH = this.accuracyText.lineHeight * ACCURACY_SCALE;
-            this.accuracyText.position.set(this.wide - 17 - accW, scoreBottom + 9);
+            const right = this.spacedAccuracy ? (this.wide + FRAME_WIDE) / 2 : this.wide;
+            this.accuracyText.position.set(right - 17 - accW, scoreBottom + 9);
             // the pie's right edge 18 left of the accuracy's width
-            const cx = this.wide - accW - 18 - PIE_SIZE / 2;
+            const cx = right - accW - 18 - PIE_SIZE / 2;
             const cy = scoreBottom + 9 + accH / 2;
             this.pie.position.set(cx, cy);
             this.pieFrame.position.set(cx, cy);
