@@ -89,6 +89,11 @@ jobs:
       - name: Preload the game's modules
         run: node .github/scripts/modulepreload.mjs "${GITHUB_SHA::7}"
 
+      # The hash of every file as deployed, which sw.js keeps files by: so
+      # it comes after every step that changes them.
+      - name: Service worker manifest
+        run: node .github/scripts/swmanifest.mjs "${GITHUB_SHA::7}"
+
       # Publish the build to `gh-pages` as a single commit, replacing the
       # last one: the branch holds only the site as it is now, no history
       # (master has that).
