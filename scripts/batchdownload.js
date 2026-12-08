@@ -2,7 +2,8 @@
 // Save .osz, and the maps an import listed (Settings, Data). Two at a time.
 // "keep" puts each map in this browser, as playing it does (it shows in
 // Local); "save" saves each as an .osz file and keeps nothing (a copy
-// already here is saved as it is, without counting as played). The cards
+// already here is saved as it is, without counting as played, unless the
+// cache left files out of it: that one is downloaded whole). The cards
 // on show fill their progress strip; a line in the download box (bottom
 // left) counts them, with Stop; a notice says how it went.
 //
@@ -114,7 +115,9 @@
                 });
             });
         };
-        if (item.how === "save" && cache && cache.has(item.sid)) {
+        // a kept copy saves as it is, unless it was trimmed (scripts/oszstrip.js)
+        var kept = item.how === "save" && cache && cache.has(item.sid);
+        if (kept && !kept.stripped) {
             cache.get(item.sid, { keepTime: true }).then(function (blob) {
                 if (!blob) { fetchIt(); return; }
                 if (!counts.stopped) saveFile(item, blob);
