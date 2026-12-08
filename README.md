@@ -26,7 +26,7 @@ It is an unofficial implementation of [osu!](https://osu.ppy.sh). Only the stand
 ### Beatmaps
 
 - Search through SayoBot with advanced filters: status, genre and language, and ranges of stars, AR, OD, CS, HP, length and BPM.
-- Downloaded beatmaps are cached in the browser (256 MB by default) and open without downloading again.
+- Downloaded beatmaps are cached in the browser (256 MB by default).
 - Batch download, into the cache or as `.osz` files.
 - Play history with the grade, mods, pp and accuracy of every play. Filter it, sort it, or play a map again.
 
