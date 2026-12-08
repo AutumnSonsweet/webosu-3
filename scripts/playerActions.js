@@ -664,6 +664,11 @@ import { HitButtons, KEY, MOUSE, TOUCH } from './hitbuttons.js';
     // keeps the hit keys from everything past window, such as extension
     // shortcuts on document (Video Speed Controller binds Z and X); other
     // listeners on window still see them, so the perf report counts them.
+    // A fresh press (not an auto-repeat) of a key still held means its
+    // release never came: let go in another window, or taken by a listener
+    // before ours. It is a new press all the same, not one ignored as
+    // "held already", so the key keeps hitting.
+    var lostReleases = 0;
     var keydownCallback = function (e) {
       if (playback.game.paused || playback.ended) return;
       var k1 = e.keyCode == playback.game.K1keycode;
@@ -671,7 +676,12 @@ import { HitButtons, KEY, MOUSE, TOUCH } from './hitbuttons.js';
       // auto-repeat of a held key is the game's too
       e.preventDefault();
       e.stopPropagation();
-      if (!buttons.press(k1 ? "K1" : "K2", KEY)) return;
+      var button = k1 ? "K1" : "K2";
+      if (!e.repeat && buttons.heldBy(button, KEY)) {
+        buttons.release(button, KEY);
+        if (++lostReleases <= 3) note("key", button + " pressed again, its release never came");
+      }
+      if (!buttons.press(button, KEY)) return;
       countPress(k1 ? 0 : 1);
       checkClickdown(e);
     };
