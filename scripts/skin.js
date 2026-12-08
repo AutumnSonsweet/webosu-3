@@ -88,6 +88,7 @@ async function classicDiscTexture(unitsPerPixel) {
 // (score-percent spaces the accuracy).
 function blankTexture(width, height) {
     return new PIXI.Texture({
+        label: 'blank', // overlay/stablehud.js looks for it
         source: PIXI.Texture.EMPTY.source,
         frame: new PIXI.Rectangle(0, 0, 1, 1),
         orig: new PIXI.Rectangle(0, 0, Math.max(1, width), Math.max(1, height)),
