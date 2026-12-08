@@ -186,6 +186,14 @@ function main() {
         return job;
     }
 
+    // WebOsu's own hitsounds, loaded the first time something needs them:
+    // OWC Skin Remake (the default skin) brings all 16 of its own.
+    const loadedDefaults = new Set();
+    function loadDefaultSounds(names) {
+        const urls = names.filter((n) => !loadedDefaults.has(n)).map(defaultSampleUrl);
+        return loadSounds(urls).then(() => { names.forEach((n) => loadedDefaults.add(n)); });
+    }
+
     // A bundled osu! skin (scripts/skin.js) on top of WebOsu's own: its
     // textures in window.SkinStable (read when a map builds its sprites),
     // its hitsounds in game.sample, WebOsu's for whatever it lacks.
@@ -196,12 +204,16 @@ function main() {
         const base = SKINS[id];
         if (!base) {
             window.SkinStable = null;
-            if (game.sample[1].hitnormal) assignSamples(defaultSampleUrl);
-            return Promise.resolve();
+            return loadDefaultSounds(SAMPLE_NAMES).then(() => {
+                if (my === skinRequest) assignSamples(defaultSampleUrl);
+            });
         }
         if (!skinCache[id]) {
             skinCache[id] = loadSkin(base, { wav: useWav })
-                .then((skin) => loadSounds(Object.values(skin.sounds)).then(() => skin));
+                .then((skin) => Promise.all([
+                    loadSounds(Object.values(skin.sounds)),
+                    loadDefaultSounds(SAMPLE_NAMES.filter((n) => !skin.sounds[n])),
+                ]).then(() => skin));
             skinCache[id].catch(() => { delete skinCache[id]; }); // try again next time
         }
         return skinCache[id].then((skin) => {
@@ -211,24 +223,20 @@ function main() {
         });
     };
 
+    // The atlas and the chosen skin load side by side (the skin needs
+    // nothing from the atlas until a map starts); if the skin can't load,
+    // WebOsu's own is used.
     const atlas = loadAtlas(0);
-    const defaultSounds = loadSounds(SAMPLE_NAMES.map(defaultSampleUrl)).then(() => assignSamples(defaultSampleUrl));
     atlas.catch(() => markFailed("skin"));
-    defaultSounds.catch((e) => { console.error(e); markFailed("sound"); });
     const chosenSkin = SKINS[game.skin] ? game.skin : 'default';
-    if (chosenSkin === 'default') {
-        atlas.then(() => markReady("skin"), () => {});
-        defaultSounds.then(() => markReady("sound"), () => {});
-    } else {
-        // the chosen skin is part of the Skin and Hitsounds lines; if it
-        // can't load, WebOsu's own is used
-        Promise.all([atlas, defaultSounds]).then(() => window.applySkin(chosenSkin).catch((e) => {
-            console.error("skin " + chosenSkin + ":", e);
-        })).then(() => {
-            markReady("skin");
-            markReady("sound");
-        }, () => {});
-    }
+    const skinSounds = window.applySkin(chosenSkin).catch((e) => {
+        if (chosenSkin === 'default') throw e;
+        console.error("skin " + chosenSkin + ":", e);
+        return window.applySkin('default');
+    });
+    skinSounds.catch((e) => { console.error(e); markFailed("sound"); });
+    Promise.all([atlas, skinSounds]).then(() => markReady("skin"), () => {});
+    skinSounds.then(() => markReady("sound"), () => {});
 
 
     PIXI.Sprite.prototype.bringToFront = function() {

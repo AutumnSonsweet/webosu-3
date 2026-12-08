@@ -86,6 +86,9 @@ jobs:
           grep -rhoE "\./[^\"']*\.m?js['\"]" --include='*.js' --exclude='*.min.js' scripts 2>/dev/null | sort -u | head -n 8
           test "$(grep -rhoE "\./[^\"']*\.m?js['\"]" --include='*.js' --exclude='*.min.js' scripts 2>/dev/null | wc -l)" -eq 0
 
+      - name: Preload the game's modules
+        run: node .github/scripts/modulepreload.mjs "${GITHUB_SHA::7}"
+
       # Publish the build to `gh-pages` as a single commit, replacing the
       # last one: the branch holds only the site as it is now, no history
       # (master has that).
