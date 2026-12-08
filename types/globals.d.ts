@@ -23,6 +23,50 @@ interface SoundSample {
   play(): void;
 }
 
+/** lib/localforage.min.js: a store (IndexedDB), as oszcache.js uses it. */
+interface LocalForageStore {
+  getItem<T = unknown>(key: string): Promise<T | null>;
+  setItem<T>(key: string, value: T): Promise<T>;
+  removeItem(key: string): Promise<void>;
+  keys(): Promise<string[]>;
+  clear(): Promise<void>;
+}
+interface LocalForage extends LocalForageStore {
+  createInstance(opts: { name: string; storeName: string }): LocalForageStore;
+}
+
+/** oszcache.js: what a kept beatmap is listed with. */
+interface OszMeta { title?: string; artist?: string; creator?: string }
+interface OszEntry {
+  /** bytes */
+  size: number;
+  /** last played (ms since 1970) */
+  time: number;
+  /** first kept */
+  added: number;
+  /** downloaded with its video */
+  video: boolean;
+  /** without the files the game never opens (oszstrip.js) */
+  stripped?: boolean;
+  meta?: OszMeta;
+}
+/** oszcache.js: the beatmaps kept in this browser (see the file for each). */
+interface OszCache {
+  init(): Promise<boolean>;
+  has(sid: string | number): OszEntry | null;
+  get(sid: string | number, opts?: { needVideo?: boolean; keepTime?: boolean }): Promise<Blob | null>;
+  put(sid: string | number, blob: Blob, opts?: { video?: boolean; stripped?: boolean; meta?: unknown }): Promise<boolean>;
+  setMeta(sid: string | number, meta: unknown): Promise<boolean>;
+  remove(sid: string | number): Promise<void>;
+  clear(): Promise<void>;
+  usage(): { count: number; bytes: number };
+  limitBytes(): number;
+  enforceLimit(): Promise<void>;
+  isReady(): boolean;
+  entries(): Array<{ sid: string; size: number; time: number; added: number; video: boolean; stripped: boolean; meta: OszMeta | null }>;
+  onChange(fn: (sid: string | number | null) => void): () => void;
+}
+
 /** contextmenu.js: a menu item, or "-" between groups. */
 type MenuEntry = {
   label: string;
@@ -42,9 +86,9 @@ interface Window {
   /** perfreport.js */
   perfReport?: { bindButton?: () => void; note?: (kind: string, detail?: string) => void };
   /** lib/localforage.min.js (its presence means it has loaded). */
-  localforage?: unknown;
+  localforage?: LocalForage;
   /** oszcache.js: the beatmaps kept in this browser. */
-  oszCache?: unknown;
+  oszCache?: OszCache;
   /** userdata.js: Settings, Data (export and import). */
   webosuData?: unknown;
   /** settingspanel.js */
