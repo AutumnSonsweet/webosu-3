@@ -9,6 +9,7 @@ import Osu from './osu.js';
 import * as PIXI from './lib/pixi.mjs';
 import setPlayerActions from './playerActions.js';
 import SliderMesh from './SliderMesh.js';
+import { installBackground } from './playbackground.js';
 import { TimedSounds, lookaheadMs, fxTimeFor, startSampleAt } from './timedsounds.js';
 import ScoreOverlay from './overlay/score.js';
 import VolumeMenu from './overlay/volume.js';
@@ -20,7 +21,7 @@ import ErrorMeterOverlay from './overlay/hiterrormeter.js';
 import StatsOverlay, { LIVE_STATS } from './overlay/stats.js';
 import { LiveStats, objectResult } from './pp/live.js';
 import { resolveGameplayMods, resolveDifficulty, scoreMultiplier, cloneHitForMods } from './mods.js';
-import { numberAnchors, NUMBER_SCALE, DEFAULT_COMBO_COLOURS, WEBOSU_COMBO_COLOURS, DEFAULT_BACKGROUND } from './skin.js';
+import { numberAnchors, NUMBER_SCALE, DEFAULT_COMBO_COLOURS, WEBOSU_COMBO_COLOURS } from './skin.js';
 import StableHud from './overlay/stablehud.js';
 import {
     ComboJudge, newJudgementSprite, showJudgementSprite, updateJudgementSprite,
@@ -45,8 +46,8 @@ import {
             self.game = game;
             self.osu = osu;
             self.track = track;
-            self.background = null;
-            self.backgroundRT = null; // baked blurred background, if any
+            // the picture or video under the play (playbackground.js)
+            installBackground(self);
             self.started = false;
             // Esc held down since it paused: its release must not resume.
             self.pausing = false;
@@ -205,11 +206,7 @@ import {
                 if (self.statsOverlay) self.statsOverlay.resize({ width: window.innerWidth, height: window.innerHeight });
                 if (self.stableHud) self.stableHud.resize({ width: window.innerWidth, height: window.innerHeight });
 
-                if (self.background && self.background.texture) {
-                    self.background.x = window.innerWidth / 2;
-                    self.background.y = window.innerHeight / 2;
-                    self.background.scale.set(Math.max(window.innerWidth / self.background.texture.width, window.innerHeight / self.background.texture.height));
-                }
+                self.fitBackground();
 
                 if (self.sliderTransform) SliderMesh.prototype.resetTransform(self.sliderTransform(), self.sliderRadiusPx());
             }
@@ -667,294 +664,8 @@ import {
                 }
             }
 
-            // the map's background texture and its bitmap (loadOwnBackground)
-            this.ownBackground = null;
-            this.freeOwnBackground = function () {
-                const own = self.ownBackground;
-                self.ownBackground = null;
-                if (!own) return;
-                try { own.texture.destroy(true); } catch (e) { /* ignore */ }
-                try { own.bitmap.close(); } catch (e) { /* ignore */ }
-            };
-            this.createBackground = function () {
-
-                // Load background if possible (v8: one async path; the
-                // promise resolves once the texture is ready to build)
-                function loadBackground(uri) {
-                    PIXI.Assets.load(uri)
-                        .then(texture => buildBackground(texture))
-                        .catch(err => {
-                            console.error("Error loading background:", err);
-                            if (uri !== DEFAULT_BACKGROUND) {
-                                loadBackground(DEFAULT_BACKGROUND); // fallback
-                            }
-                        });
-                }
-
-                // Render the cover-scaled, blurred background once at the
-                // current viewport size (same geometry and filter as the
-                // live version, onto a transparent target so the result
-                // composites identically). Returns null if unavailable.
-                function bakeBlurredBackground(texture, strength) {
-                    let holder = null;
-                    try {
-                        const renderer = window.app && window.app.renderer;
-                        if (!renderer || typeof renderer.render !== "function") return null;
-                        const w = Math.max(1, Math.round(window.innerWidth));
-                        const h = Math.max(1, Math.round(window.innerHeight));
-                        const src = new PIXI.Sprite(texture);
-                        src.anchor.set(0.5);
-                        src.x = w / 2;
-                        src.y = h / 2;
-                        src.scale.set(Math.max(w / texture.width, h / texture.height));
-                        src.filters = [new PIXI.BlurFilter({ strength: strength })];
-                        holder = new PIXI.Container();
-                        holder.addChild(src);
-                        const rt = PIXI.RenderTexture.create({ width: w, height: h, resolution: renderer.resolution || 1 });
-                        renderer.render({ container: holder, target: rt, clear: true, clearColor: [0, 0, 0, 0] });
-                        return rt;
-                    } catch (e) {
-                        console.warn("background blur bake failed; using the live filter", e);
-                        return null;
-                    } finally {
-                        try { if (holder) holder.destroy({ children: true }); } catch (e) { /* ignore */ }
-                    }
-                }
-
-                function buildBackground(texture) {
-                    console.log("Texture:", texture.width, texture.height);
-                    if (!texture || !(texture.width > 0) || !(texture.height > 0)) {
-                        console.error("Error: Loaded texture is invalid", texture);
-                        return;
-                    }
-                    // A video layer may have become active while this
-                    // texture was loading: it owns the background then.
-                    if (self.bgVideo) return;
-                    // Create the background sprite directly from the texture.
-                    let sprite = new PIXI.Sprite(texture);
-                    // Optionally apply blur if enabled. The blurred image
-                    // never changes, so it is rendered once into a texture
-                    // instead of running the multi-pass full-screen blur
-                    // filter every frame (the live filter stays as the
-                    // fallback).
-                    if (self.game.backgroundBlurRate > 0.0001) {
-                        const strength = self.game.backgroundBlurRate * 100;
-                        const baked = bakeBlurredBackground(texture, strength);
-                        if (baked) {
-                            sprite.destroy();
-                            sprite = new PIXI.Sprite(baked);
-                            self.backgroundRT = baked;
-                            self.freeOwnBackground();
-                        } else {
-                            sprite.filters = [new PIXI.BlurFilter({ strength: strength })];
-                        }
-                    }
-                    self.background = sprite;
-                    self.background.anchor.set(0.5);
-                    self.background.x = window.innerWidth / 2;
-                    self.background.y = window.innerHeight / 2;
-                    // Scale the background to cover the viewport.
-                    self.background.scale.set(
-                        Math.max(window.innerWidth / texture.width, window.innerHeight / texture.height)
-                    );
-                    self.game.stage.addChildAt(self.background, 0);
-                }
-                // The map's own image, decoded off the main thread into a
-                // texture this play owns and frees (destroy). It went through
-                // a data URL into PIXI.Assets before, which cached each map's
-                // texture under its multi-hundred-KB URL until the page
-                // reloaded: one decoded background kept per map played.
-                function loadOwnBackground(blob) {
-                    if (typeof createImageBitmap !== "function") {
-                        const reader = new FileReader();
-                        reader.onload = function (e) { loadBackground(e.target.result); };
-                        reader.readAsDataURL(blob);
-                        return;
-                    }
-                    createImageBitmap(blob).then(function (bitmap) {
-                        if (self.destroyed) { bitmap.close(); return; }
-                        const texture = new PIXI.Texture({ source: new PIXI.ImageSource({ resource: bitmap }) });
-                        self.ownBackground = { texture: texture, bitmap: bitmap };
-                        buildBackground(texture);
-                    }, function (err) {
-                        console.error("Error decoding background:", err);
-                        if (!self.destroyed) loadBackground(DEFAULT_BACKGROUND);
-                    });
-                }
-                if (self.track.events.length != 0) {
-                    var file = self.track.events[0][2];
-                    if (track.events[0][0] === "Video") {
-                        file = self.track.events[1][2];
-                    }
-                    file = file.substr(1, file.length - 2);
-                    var entry = osu.zip.getChildByName(file);
-                    if (entry) {
-                        entry.getBlob("image/jpeg", loadOwnBackground);
-                    } else {
-                        loadBackground(DEFAULT_BACKGROUND);
-                    }
-                } else {
-                    loadBackground(DEFAULT_BACKGROUND);
-                }
-            };
+            // the background picture or video (playbackground.js)
             self.createBackground();
-
-            // Optional background video (off by default; needs a download
-            // that includes the video file). Synced to the audio clock.
-            // Containers browsers cannot play (most old maps ship .avi)
-            // are skipped with an explanation instead of a black box.
-            this.setupVideoBG = function () {
-                self.bgVideo = null;
-                self._videoTimer = null;
-                if (!self.game.backgroundVideo) return;
-                if (!self.track.video || !self.track.video.filename) return;
-                if (!self.osu || typeof self.osu.getVideoFile !== "function") return;
-                const ext = (function () {
-                    const n = String(self.track.video.filename).toLowerCase();
-                    const i = n.lastIndexOf(".");
-                    return i === -1 ? "" : n.substr(i);
-                })();
-                const PLAYABLE = [".mp4", ".m4v", ".mov", ".webm", ".ogv", ".ogg"];
-                if (PLAYABLE.indexOf(ext) === -1) {
-                    console.info("background video skipped: " + ext + " is not browser-playable");
-                    if (typeof showErrorToast === "function") {
-                        showErrorToast("This map's video (" + ext + ") can't play in browsers. Only mp4/webm/ogv/mov work.");
-                    }
-                    return;
-                }
-                const my = self;
-                try {
-                    self.osu.getVideoFile(self.track, function (blob) {
-                        if (!blob) {
-                            // enabled but the osz has no video: it was
-                            // downloaded stripped (default) or from a mirror
-                            // without video. Tell the user how to fix it.
-                            console.info("background video missing from download");
-                            if (typeof showErrorToast === "function") {
-                                showErrorToast("Background video is on, but this download has no video file. Re-pick the map with Background videos enabled (needs the Mino/NeriNyan mirror).");
-                            }
-                            return;
-                        }
-                        if (my.ended) return; // game already over/quitted
-                        // Render as a Pixi texture, not a DOM overlay: the
-                        // canvas clears opaque every frame, so a DOM video
-                        // underneath can never be seen reliably.
-                        try {
-                            const url = URL.createObjectURL(blob);
-                            const el = document.createElement("video");
-                            el.muted = true;
-                            el.playsInline = true;
-                            el.playbackRate = self.playbackRate;
-                            el.preload = "auto";
-                            el.src = url;
-                            const cleanup = function () {
-                                try { el.pause(); } catch (e) {}
-                                try { URL.revokeObjectURL(url); } catch (e) {}
-                            };
-                            el.addEventListener("error", function () {
-                                console.error("background video element error");
-                                if (typeof showErrorToast === "function") {
-                                    showErrorToast("Background video failed to play (unsupported codec?).");
-                                }
-                                cleanup();
-                            });
-                            const build = function () {
-                                if (my.ended) { cleanup(); return; }
-                                try {
-                                    const tex = PIXI.Texture.from(el);
-                                    const sprite = new PIXI.Sprite(tex);
-                                    sprite.anchor.set(0.5);
-                                    sprite.x = window.innerWidth / 2;
-                                    sprite.y = window.innerHeight / 2;
-                                    const sw = tex.width || window.innerWidth;
-                                    const sh = tex.height || window.innerHeight;
-                                    sprite.scale.set(Math.max(window.innerWidth / sw, window.innerHeight / sh));
-                                    // swap the cover for the video (whichever
-                                    // finished loading first wins; the other
-                                    // path sees bgVideo and stands down)
-                                    if (my.background) {
-                                        try { my.game.stage.removeChild(my.background); } catch (e) {}
-                                        try { my.background.destroy(); } catch (e) {}
-                                    }
-                                    my.background = sprite;
-                                    my.game.stage.addChildAt(my.background, 0);
-                                    my.bgVideo = {
-                                        el: el,
-                                        url: url,
-                                        // Audio position and video currentTime
-                                        // both use the unscaled song timeline.
-                                        offset: self.track.video.offset || 0,
-                                    };
-                                    my.syncVideoBG(true);
-                                } catch (e) {
-                                    console.error("video setup failed", e);
-                                    cleanup();
-                                }
-                            };
-                            try {
-                                const pr = el.play();
-                                if (pr && pr.catch) pr.catch(function () { /* autoplay policy */ });
-                            } catch (e) { /* ignore */ }
-                            if (el.readyState >= 2) {
-                                build();
-                            } else {
-                                el.addEventListener("canplay", function h() {
-                                    try { el.removeEventListener("canplay", h); } catch (e) {}
-                                    build();
-                                });
-                            }
-                        } catch (e) { console.error("video setup failed", e); }
-                    });
-                } catch (e) { console.error("video setup failed", e); }
-            };
-            // currentTime target (seconds) for the audio position, or null
-            // while the video section hasn't started yet.
-            this.videoTimeFor = function (audioMs) {
-                if (!self.bgVideo) return null;
-                const want = (audioMs - self.bgVideo.offset) / 1000;
-                return want < 0 ? null : want;
-            };
-            this.syncVideoBG = function (force) {
-                const v = self.bgVideo;
-                if (!v || !v.el) return;
-                if (!self.audioReady || self.game.paused || self.ended) return;
-                let want = null;
-                try { want = self.videoTimeFor(self.osu.audio.getPosition() * 1000); }
-                catch (e) { return; }
-                try {
-                    if (want === null) {
-                        if (!v.el.paused) v.el.pause();
-                        return;
-                    }
-                    if (v.el.paused || force) {
-                        try { v.el.currentTime = want; } catch (e) { /* ignore */ }
-                        const pr = v.el.play();
-                        if (pr && pr.catch) pr.catch(function () { /* autoplay policy */ });
-                    } else if (Math.abs(v.el.currentTime - want) > 0.08) {
-                        try { v.el.currentTime = want; } catch (e) { /* ignore */ }
-                    }
-                } catch (e) { /* ignore */ }
-            };
-            this.stopVideoBG = function () {
-                try { if (self._videoTimer) clearTimeout(self._videoTimer); } catch (e) {}
-                self._videoTimer = null;
-                const v = self.bgVideo;
-                if (!v || !v.el) return;
-                try { v.el.pause(); } catch (e) {}
-            };
-            this.destroyVideoBG = function () {
-                self.stopVideoBG();
-                const v = self.bgVideo;
-                self.bgVideo = null;
-                if (!v) return;
-                try { if (v.url) URL.revokeObjectURL(v.url); } catch (e) {}
-                try {
-                    if (v.el) {
-                        v.el.removeAttribute("src");
-                        if (v.el.parentNode) v.el.parentNode.removeChild(v.el);
-                    }
-                } catch (e) {}
-            };
             self.setupVideoBG();
 
             // load combo colors
@@ -2133,14 +1844,6 @@ import {
                 }
             }
 
-            this.updateBackground = function (time) {
-                if (!self.background) return;
-                let fade = self.game.backgroundDimRate;
-                if (time < -self.wait)
-                    fade *= Math.max(0, 1 - (-self.wait - time) / self.backgroundFadeTime);
-                self.background.tint = colorLerp(0xffffff, 0, fade);
-            }
-
             this.render = function (timestamp) {
                 this.realtime = new Date().getTime();
                 // the warm-up slider has been drawn by now: drop it
@@ -2215,7 +1918,7 @@ import {
                         if (this.stableHud) this.stableHud.visible = false;
                         this.scoreOverlay.showSummary(this.track.metadata, this.errorMeter.record, this.retry, this.quit, this.finalStats());
                     }
-                    self.background.tint = 0xffffff;
+                    self.undimBackground();
                 }
             }
 
@@ -2267,15 +1970,7 @@ import {
                 if (self.stableHud) self.stableHud.destroy(opt);
                 if (self.statsOverlay) self.statsOverlay.destroy(opt);
                 self.gamefield.destroy(opt);
-                try {
-                    if (self.background) self.background.destroy();
-                } catch (e) { /* background may never have loaded */ }
-                try {
-                    if (self.backgroundRT) self.backgroundRT.destroy(true);
-                } catch (e) { /* ignore */ }
-                self.backgroundRT = null;
-                self.freeOwnBackground();
-                self.destroyVideoBG();
+                self.destroyBackground();
                 // remove skip-intro button
                 try {
                     if (self.skipButton && self.skipButton.parentNode) {
@@ -2301,12 +1996,7 @@ import {
                 self.osu.audio.preservePitch = self.mods.preservePitch;
                 const leadin = self.backgroundFadeTime + self.wait;
                 self.osu.audio.play(leadin);
-                // start the video with the audio (per-frame sync corrects drift)
-                try { if (self._videoTimer) clearTimeout(self._videoTimer); } catch (e) {}
-                if (self.bgVideo || self.game.backgroundVideo) {
-                    self._videoTimer = setTimeout(function () { self.syncVideoBG(true); },
-                        Math.max(0, leadin / self.playbackRate));
-                }
+                self.startVideoAfter(leadin);
             };
 
             // A retry is a new Playback on the same map (its decoded audio
