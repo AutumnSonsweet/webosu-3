@@ -77,6 +77,7 @@ function main() {
 
         // skin: "default" or a bundled osu! skin (scripts/skin.js)
         skin: "default",
+        beatmapColours: false, // the map's combo colours, else the skin's
         hideNumbers: false,
         hideGreat: false,
         hideFollowPoints: false,

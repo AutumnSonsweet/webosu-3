@@ -208,6 +208,7 @@ var defaultsettings = {
     autopilot: false,
 
     skin: "default", // default | owc (scripts/skin.js)
+    beatmapColours: false, // the map's combo colours, else the skin's
     hideNumbers: false,
     hideGreat: false,
     hideFollowPoints: false,
@@ -339,6 +340,7 @@ function setOptionPanel() {
       };
 
       window.game.skin = this.skin;
+      window.game.beatmapColours = !!this.beatmapColours;
       window.game.hideNumbers = this.hideNumbers;
       window.game.hideGreat = this.hideGreat;
       window.game.hideFollowPoints = this.hideFollowPoints;
@@ -676,6 +678,7 @@ function setOptionPanel() {
       });
     }
   })();
+  bindcheck("beatmapcolours-check", "beatmapColours");
   bindcheck("hidenumbers-check", "hideNumbers");
   bindcheck("hidegreat-check", "hideGreat");
   bindcheck("hidefollowpoints-check", "hideFollowPoints");

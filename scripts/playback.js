@@ -20,7 +20,7 @@ import ErrorMeterOverlay from './overlay/hiterrormeter.js';
 import StatsOverlay, { LIVE_STATS } from './overlay/stats.js';
 import { LiveStats, objectResult } from './pp/live.js';
 import { resolveGameplayMods, resolveDifficulty, scoreMultiplier, cloneHitForMods } from './mods.js';
-import { numberAnchors, NUMBER_SCALE, DEFAULT_COMBO_COLOURS } from './skin.js';
+import { numberAnchors, NUMBER_SCALE, DEFAULT_COMBO_COLOURS, WEBOSU_COMBO_COLOURS } from './skin.js';
 import StableHud from './overlay/stablehud.js';
 import {
     ComboJudge, newJudgementSprite, showJudgementSprite, updateJudgementSprite,
@@ -964,16 +964,22 @@ import {
             const stableSkin = window.SkinStable || null;
             this.stableSkin = stableSkin;
             const tex = (name) => (stableSkin && stableSkin.textures[name]) || Skin[name];
+            // The skin's colours unless the player wants the map's (osu!lazer's
+            // "Beatmap colours"); a map without colours takes the skin's too.
+            // An osu! skin without colours has osu!'s default ones.
+            if (!self.game.beatmapColours) {
+                SliderBorder = SliderTrackOverride = undefined;
+            }
+            if (!self.game.beatmapColours || track.colorsDefaulted) {
+                combos = (stableSkin ? stableSkin.combos || DEFAULT_COMBO_COLOURS : WEBOSU_COMBO_COLOURS).slice();
+            }
             if (stableSkin) {
-                // a map without colours of its own takes the skin's, else
-                // osu!'s default skin colours
-                if (track.colorsDefaulted)
-                    combos = (stableSkin.combos || DEFAULT_COMBO_COLOURS).slice();
                 if (SliderBorder === undefined && stableSkin.sliderBorder !== null)
                     SliderBorder = stableSkin.sliderBorder;
                 if (SliderTrackOverride === undefined && stableSkin.sliderTrackOverride !== null)
                     SliderTrackOverride = stableSkin.sliderTrackOverride;
             }
+            this.comboColours = combos;
             // the skin's judgements, keyed '0', '50', '100', '100k', '300'...
             self.skinJudgements = stableSkin && stableSkin.judgements[300] && stableSkin.judgements[0] ? stableSkin.judgements : null;
             self.comboJudge = new ComboJudge();

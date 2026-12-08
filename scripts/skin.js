@@ -100,6 +100,8 @@ const SPINNER = {
 const SCORE_GLYPHS = { 0: '0', 1: '1', 2: '2', 3: '3', 4: '4', 5: '5', 6: '6', 7: '7', 8: '8', 9: '9', ',': 'comma', '.': 'dot', '%': 'percent', x: 'x' };
 // osu!'s default skin colours, for maps and skins without their own
 export const DEFAULT_COMBO_COLOURS = [0xffc000, 0x00ca00, 0x127cff, 0xf21839];
+// WebOsu's own skin (as scripts/osu.js fills in for a map without colours)
+export const WEBOSU_COMBO_COLOURS = [0x609f9f, 0xc0c0c0, 0x80ffff, 0x8bbfde];
 
 const rgb = (c) => (c[0] << 16) | (c[1] << 8) | c[2];
 

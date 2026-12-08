@@ -9,7 +9,7 @@ With a skin, gameplay follows osu!stable rather than WebOsu's own look (`scripts
 - The newer spinner (`spinner-top`, `-bottom`, `-middle`, `-middle2`), with `spinner-approachcircle`, `spinner-spin` and `spinner-clear`.
 - Follow points every 32 osu! pixels, animated when the skin has `followpoint-0`, `-1`...
 - The cursor trail: with a `cursormiddle`, one long line of `cursortrail` dots; without, a dot per frame.
-- A map without combo colours takes the skin's, or osu!'s default colours if the skin has none.
+- Combo colours are the skin's, or osu!'s default ones if the skin has none. With Settings > Skin > Beatmap colours on, a map that has its own colours uses them.
 
 ## What a skin folder holds
 

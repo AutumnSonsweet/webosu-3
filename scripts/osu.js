@@ -254,8 +254,9 @@ import CircumscribedCircle from './curves/CircumscribedCircle.js';
                 });
             }
 
-            // complete with default values
-            // (a skin may replace these: scripts/playback.js)
+            // complete with default values: WebOsu's skin colours
+            // (WEBOSU_COMBO_COLOURS in scripts/skin.js; a skin may replace
+            // these: scripts/playback.js)
             this.colorsDefaulted = this.colors.length === 0;
             if (this.colors.length === 0) {
                 this.colors = [

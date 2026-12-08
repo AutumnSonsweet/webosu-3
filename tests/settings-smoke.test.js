@@ -20,7 +20,7 @@ const IDS = [
   "audiooffset-range", "audiooffset-range-indicator", "audiooffset-range-value",
   "beatmap-hitsound-check",
   "apibrowsing-select", "apidownload-select", "backgroundvideo-check",
-  "skin-select", "hidenumbers-check", "hidegreat-check", "hidefollowpoints-check",
+  "skin-select", "beatmapcolours-check", "hidenumbers-check", "hidegreat-check", "hidefollowpoints-check",
   "restoredefault-btn",
 ];
 
@@ -322,6 +322,14 @@ test("settings: the skin choice is checked and reaches the game", () => {
   H.eq(window.game.skin, "owc", "reaches the game");
   sel.value = "default";
   sel.onchange();
+  H.eq(gamesettings.beatmapColours, false, "the skin's colours by default");
+  H.eq(window.game.beatmapColours, false, "in the game too");
+  const box = document.getElementById("beatmapcolours-check");
+  box.checked = true;
+  box.onclick();
+  H.eq(window.game.beatmapColours, true, "Beatmap colours reaches the game");
+  box.checked = false;
+  box.onclick();
 });
 
 test("settings: a History play's mods become the Mods-screen settings (Play again, same mods)", () => {

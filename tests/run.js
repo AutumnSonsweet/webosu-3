@@ -1,4 +1,4 @@
-// Minimal zero-dependency test runner for WebOsu 3.
+// Minimal zero-dependency test runner for WebOsu-3.
 // Usage: node tests/run.js [substring-filter]
 // Each tests/*.test.js file runs in its OWN node process (see run-file.js)
 // so files are fully isolated: no shared globals, module state or timers.

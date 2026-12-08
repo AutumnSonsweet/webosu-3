@@ -2,22 +2,22 @@
 
 <img src="icons/logo.png" width="96" alt="">
 
-# WebOsu 3
+# WebOsu-3
 
-网页版 osu!（标准模式）
+随时随地来一局 osu!，手机、电脑打开网页就能玩
 
 [在线游玩](https://autumnsonsweet.github.io/webosu-3/) | [English](README.md)
 
 [![CI](https://github.com/AutumnSonsweet/webosu-3/actions/workflows/js-syntax.yml/badge.svg)](https://github.com/AutumnSonsweet/webosu-3/actions/workflows/js-syntax.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-<img src="screenshots/gameplay.gif" width="640" alt="WebOsu 3 自动演示 Harumachi Clover (Swing Arrangement) [Extra]，使用 OWC 皮肤">
+<img src="screenshots/gameplay.gif" width="640" alt="WebOsu-3 自动演示 Harumachi Clover (Swing Arrangement) [Extra]，使用 OWC 皮肤">
 
 </div>
 
 ## 简介
 
-WebOsu 3 在 [WebOsu-2](https://github.com/WebOsu-2/webosu-2.github.io) 的基础上继续开发，WebOsu-2 则源自 111116 的 [WebOsu](https://github.com/111116/webosu)。WebOsu-2 已于 2026 年 10 月停止维护，原维护者转向了 [wosu!](https://github.com/Mostlime12195/wosu)。
+WebOsu-3 在 [WebOsu-2](https://github.com/WebOsu-2/webosu-2.github.io) 的基础上继续开发，WebOsu-2 则源自 111116 的 [WebOsu](https://github.com/111116/webosu)。WebOsu-2 已于 2026 年 10 月停止维护，原维护者转向了 [wosu!](https://github.com/Mostlime12195/wosu)。
 
 本项目是 [osu!](https://osu.ppy.sh) 的非官方实现，目前只有标准模式，计分和判定与官方客户端会有差异。
 
@@ -25,7 +25,7 @@ WebOsu 3 在 [WebOsu-2](https://github.com/WebOsu-2/webosu-2.github.io) 的基�
 
 ### 谱面
 
-- 通过 SayoBot 搜索谱面，支持高级筛选，可以按状态、曲风、语言以及星级、AR、OD、CS、HP、时长、BPM 的范围查找。搜索条件保存在网址里，可以直接收藏
+- 通过 SayoBot 搜索谱面，支持高级筛选，可以按状态、曲风、语言以及星级、AR、OD、CS、HP、时长、BPM 的范围查找
 - 下载过的谱面缓存在浏览器中（默认上限 256 MB），再次打开不用重新下载
 - 批量下载，可以存入缓存，也可以导出为 `.osz` 文件
 - 游玩历史记录每一局的评级、Mod、pp 和准确率，支持筛选、排序和一键重玩
@@ -36,13 +36,13 @@ WebOsu 3 在 [WebOsu-2](https://github.com/WebOsu-2/webosu-2.github.io) 的基�
 - Mod 界面（F1）除了常规 Mod，还可以像 McOsu 一样细调速度和 CS、AR、OD、HP
 - 游玩时显示实时 pp、星级、UR 等数据，以及按键计数和打击误差条
 - 内置 WebOsu 默认皮肤和 [OWC Skin Remake](https://skins.osuck.net/skins/3301)
-- 针对性能做了优化：物件按需创建、用完即回收；点击按事件发生的时间判定，滑条音效跟着音乐时钟走，掉帧时也不会错位
+- 针对性能做了优化
 
 <p align="center"><img src="screenshots/mods-zh.png" width="720" alt="Mod 界面，选中了 DoubleTime 和 Hidden"></p>
 
 ### 手机
 
-- 触屏玩法参照 osu!droid，每根手指都是独立的光标，可以一只手按住物件、另一只手在任意位置点击
+- 多指触屏玩法参照 osu!droid
 - 游玩时屏蔽浏览器的滚动、缩放、长按菜单等手势，避免误触
 
 ### 其他
