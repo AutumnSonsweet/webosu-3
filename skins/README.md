@@ -24,9 +24,9 @@ python -I skins/bundle_skin.py <extracted .osk folder> skins/<id>
 - HUD: `score-0` to `score-9`, `score-comma`, `score-dot`, `score-percent`, `score-x` (from `ScorePrefix`; `combo-*` too when `ComboPrefix` differs), `scorebar-bg`, `scorebar-colour`, `inputoverlay-background`, `inputoverlay-key`.
 - Spinner: the newer style's images when the skin has no `spinner-background`, plus `spinner-spin` and `spinner-clear`.
 - Cursor: `cursor` with `cursormiddle` drawn over it, centred, as one image; `cursortrail`.
-- Hitsounds: `normal-`, `soft-` and `drum-` with `hitnormal`, `hitwhistle`, `hitfinish`, `hitclap` and `slidertick`, plus `combobreak`. Each is stored as `.ogg` and as `.wav` (Safari plays the WAV copies).
+- Hitsounds: `normal-`, `soft-` and `drum-` with `hitnormal`, `hitwhistle`, `hitfinish`, `hitclap` and `slidertick`, plus `combobreak`. Each is stored as `.ogg` and as 16-bit `.wav` (Safari plays the WAV copies).
 
-The `@2x` version of an image is used when the skin has one. A fully transparent image is not copied; skin.json records its size instead.
+Images are stored as lossless WebP: the same pixels as the skin's PNGs at about a third of the size. The `@2x` version of an image is used when the skin has one. A fully transparent image is not copied; skin.json records its size instead.
 
 ## skin.json
 
@@ -35,9 +35,9 @@ The `@2x` version of an image is used when the skin has one. A fully transparent
   "name": "owc Skin Remake",
   "author": "R1gel",
   "images": {
-    "hitcircleoverlay": { "file": "hitcircleoverlay@2x.png", "scale": 2 },
+    "hitcircleoverlay": { "file": "hitcircleoverlay@2x.webp", "scale": 2 },
     "score-percent": { "blank": true, "scale": 2, "width": 2200, "height": 100 },
-    "hit300": { "frames": [{ "file": "hit300-0.png", "scale": 1 }] }
+    "hit300": { "frames": [{ "file": "hit300-0.webp", "scale": 1 }] }
   },
   "sounds": ["normal-hitnormal", "combobreak"],
   "hitCircleOverlap": 170,
@@ -62,4 +62,4 @@ The `@2x` version of an image is used when the skin has one. A fully transparent
 
 ## owc/
 
-[OWC Skin Remake](https://skins.osuck.net/skins/3301) by R1gel, a remake of the osu! World Cup tournament skin. The skin has no `hitcircle` image, so circles keep WebOsu's tinted disc under the skin's overlay, as osu! itself falls back to its default. Its `scorebar-ki` and `sliderscorepoint` are missing too; osu! would draw its default ones, WebOsu draws no HP marker and keeps its own tick.
+[OWC Skin Remake](https://skins.osuck.net/skins/3301) by R1gel, a remake of the osu! World Cup tournament skin. The skin has no `hitcircle` image, so circles get a plain white disc tinted with the combo colour under the skin's overlay, standing in for the default `hitcircle` osu! falls back to. Its `scorebar-ki` and `sliderscorepoint` are missing too; osu! would draw its default ones, WebOsu draws no HP marker and keeps its own tick.

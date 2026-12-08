@@ -20,7 +20,7 @@ import ErrorMeterOverlay from './overlay/hiterrormeter.js';
 import StatsOverlay, { LIVE_STATS } from './overlay/stats.js';
 import { LiveStats, objectResult } from './pp/live.js';
 import { resolveGameplayMods, resolveDifficulty, scoreMultiplier, cloneHitForMods } from './mods.js';
-import { numberAnchors, NUMBER_SCALE, DEFAULT_COMBO_COLOURS, WEBOSU_COMBO_COLOURS } from './skin.js';
+import { numberAnchors, NUMBER_SCALE, DEFAULT_COMBO_COLOURS, WEBOSU_COMBO_COLOURS, DEFAULT_BACKGROUND } from './skin.js';
 import StableHud from './overlay/stablehud.js';
 import {
     ComboJudge, newJudgementSprite, showJudgementSprite, updateJudgementSprite,
@@ -681,8 +681,8 @@ import {
                         .then(texture => buildBackground(texture))
                         .catch(err => {
                             console.error("Error loading background:", err);
-                            if (uri !== "skin/defaultbg.jpg") {
-                                loadBackground("skin/defaultbg.jpg"); // fallback
+                            if (uri !== DEFAULT_BACKGROUND) {
+                                loadBackground(DEFAULT_BACKGROUND); // fallback
                             }
                         });
                 }
@@ -774,7 +774,7 @@ import {
                         buildBackground(texture);
                     }, function (err) {
                         console.error("Error decoding background:", err);
-                        if (!self.destroyed) loadBackground("skin/defaultbg.jpg");
+                        if (!self.destroyed) loadBackground(DEFAULT_BACKGROUND);
                     });
                 }
                 if (self.track.events.length != 0) {
@@ -787,10 +787,10 @@ import {
                     if (entry) {
                         entry.getBlob("image/jpeg", loadOwnBackground);
                     } else {
-                        loadBackground("skin/defaultbg.jpg");
+                        loadBackground(DEFAULT_BACKGROUND);
                     }
                 } else {
-                    loadBackground("skin/defaultbg.jpg");
+                    loadBackground(DEFAULT_BACKGROUND);
                 }
             };
             self.createBackground();

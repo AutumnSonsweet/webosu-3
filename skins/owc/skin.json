@@ -3,63 +3,63 @@
   "author": "R1gel",
   "images": {
     "hitcircleoverlay": {
-      "file": "hitcircleoverlay@2x.png",
+      "file": "hitcircleoverlay@2x.webp",
       "scale": 2
     },
     "approachcircle": {
-      "file": "approachcircle@2x.png",
+      "file": "approachcircle@2x.webp",
       "scale": 2
     },
     "sliderb0": {
-      "file": "sliderb0@2x.png",
+      "file": "sliderb0@2x.webp",
       "scale": 2
     },
     "sliderfollowcircle": {
-      "file": "sliderfollowcircle@2x.png",
+      "file": "sliderfollowcircle@2x.webp",
       "scale": 2
     },
     "reversearrow": {
-      "file": "reversearrow@2x.png",
+      "file": "reversearrow@2x.webp",
       "scale": 2
     },
     "default-0": {
-      "file": "default-0@2x.png",
+      "file": "default-0@2x.webp",
       "scale": 2
     },
     "default-1": {
-      "file": "default-1@2x.png",
+      "file": "default-1@2x.webp",
       "scale": 2
     },
     "default-2": {
-      "file": "default-2@2x.png",
+      "file": "default-2@2x.webp",
       "scale": 2
     },
     "default-3": {
-      "file": "default-3@2x.png",
+      "file": "default-3@2x.webp",
       "scale": 2
     },
     "default-4": {
-      "file": "default-4@2x.png",
+      "file": "default-4@2x.webp",
       "scale": 2
     },
     "default-5": {
-      "file": "default-5@2x.png",
+      "file": "default-5@2x.webp",
       "scale": 2
     },
     "default-6": {
-      "file": "default-6@2x.png",
+      "file": "default-6@2x.webp",
       "scale": 2
     },
     "default-7": {
-      "file": "default-7@2x.png",
+      "file": "default-7@2x.webp",
       "scale": 2
     },
     "default-8": {
-      "file": "default-8@2x.png",
+      "file": "default-8@2x.webp",
       "scale": 2
     },
     "default-9": {
-      "file": "default-9@2x.png",
+      "file": "default-9@2x.webp",
       "scale": 2
     },
     "followpoint": {
@@ -83,23 +83,23 @@
           "height": 1
         },
         {
-          "file": "followpoint-3@2x.png",
+          "file": "followpoint-3@2x.webp",
           "scale": 2
         },
         {
-          "file": "followpoint-4@2x.png",
+          "file": "followpoint-4@2x.webp",
           "scale": 2
         },
         {
-          "file": "followpoint-5@2x.png",
+          "file": "followpoint-5@2x.webp",
           "scale": 2
         },
         {
-          "file": "followpoint-6@2x.png",
+          "file": "followpoint-6@2x.webp",
           "scale": 2
         },
         {
-          "file": "followpoint-7@2x.png",
+          "file": "followpoint-7@2x.webp",
           "scale": 2
         }
       ]
@@ -107,7 +107,7 @@
     "hit0": {
       "frames": [
         {
-          "file": "hit0-0.png",
+          "file": "hit0-0.webp",
           "scale": 1
         }
       ]
@@ -115,7 +115,7 @@
     "hit50": {
       "frames": [
         {
-          "file": "hit50-0.png",
+          "file": "hit50-0.webp",
           "scale": 1
         }
       ]
@@ -123,7 +123,7 @@
     "hit100": {
       "frames": [
         {
-          "file": "hit100-0.png",
+          "file": "hit100-0.webp",
           "scale": 1
         }
       ]
@@ -131,7 +131,7 @@
     "hit100k": {
       "frames": [
         {
-          "file": "hit100k-0.png",
+          "file": "hit100k-0.webp",
           "scale": 1
         }
       ]
@@ -139,7 +139,7 @@
     "hit300": {
       "frames": [
         {
-          "file": "hit300-0.png",
+          "file": "hit300-0.webp",
           "scale": 1
         }
       ]
@@ -147,7 +147,7 @@
     "hit300g": {
       "frames": [
         {
-          "file": "hit300g-0.png",
+          "file": "hit300g-0.webp",
           "scale": 1
         }
       ]
@@ -155,57 +155,57 @@
     "hit300k": {
       "frames": [
         {
-          "file": "hit300k-0.png",
+          "file": "hit300k-0.webp",
           "scale": 1
         }
       ]
     },
     "score-0": {
-      "file": "score-0@2x.png",
+      "file": "score-0@2x.webp",
       "scale": 2
     },
     "score-1": {
-      "file": "score-1@2x.png",
+      "file": "score-1@2x.webp",
       "scale": 2
     },
     "score-2": {
-      "file": "score-2@2x.png",
+      "file": "score-2@2x.webp",
       "scale": 2
     },
     "score-3": {
-      "file": "score-3@2x.png",
+      "file": "score-3@2x.webp",
       "scale": 2
     },
     "score-4": {
-      "file": "score-4@2x.png",
+      "file": "score-4@2x.webp",
       "scale": 2
     },
     "score-5": {
-      "file": "score-5@2x.png",
+      "file": "score-5@2x.webp",
       "scale": 2
     },
     "score-6": {
-      "file": "score-6@2x.png",
+      "file": "score-6@2x.webp",
       "scale": 2
     },
     "score-7": {
-      "file": "score-7@2x.png",
+      "file": "score-7@2x.webp",
       "scale": 2
     },
     "score-8": {
-      "file": "score-8@2x.png",
+      "file": "score-8@2x.webp",
       "scale": 2
     },
     "score-9": {
-      "file": "score-9@2x.png",
+      "file": "score-9@2x.webp",
       "scale": 2
     },
     "score-comma": {
-      "file": "score-comma@2x.png",
+      "file": "score-comma@2x.webp",
       "scale": 2
     },
     "score-dot": {
-      "file": "score-dot@2x.png",
+      "file": "score-dot@2x.webp",
       "scale": 2
     },
     "score-percent": {
@@ -215,7 +215,7 @@
       "height": 100
     },
     "score-x": {
-      "file": "score-x@2x.png",
+      "file": "score-x@2x.webp",
       "scale": 2
     },
     "scorebar-bg": {
@@ -225,19 +225,19 @@
       "height": 1
     },
     "scorebar-colour": {
-      "file": "scorebar-colour.png",
+      "file": "scorebar-colour.webp",
       "scale": 1
     },
     "inputoverlay-background": {
-      "file": "inputoverlay-background@2x.png",
+      "file": "inputoverlay-background@2x.webp",
       "scale": 2
     },
     "inputoverlay-key": {
-      "file": "inputoverlay-key@2x.png",
+      "file": "inputoverlay-key@2x.webp",
       "scale": 2
     },
     "spinner-approachcircle": {
-      "file": "spinner-approachcircle@2x.png",
+      "file": "spinner-approachcircle@2x.webp",
       "scale": 2
     },
     "spinner-glow": {
@@ -259,27 +259,27 @@
       "height": 667
     },
     "spinner-middle": {
-      "file": "spinner-middle@2x.png",
+      "file": "spinner-middle@2x.webp",
       "scale": 2
     },
     "spinner-middle2": {
-      "file": "spinner-middle2@2x.png",
+      "file": "spinner-middle2@2x.webp",
       "scale": 2
     },
     "spinner-spin": {
-      "file": "spinner-spin@2x.png",
+      "file": "spinner-spin@2x.webp",
       "scale": 2
     },
     "spinner-clear": {
-      "file": "spinner-clear@2x.png",
+      "file": "spinner-clear@2x.webp",
       "scale": 2
     },
     "cursor": {
-      "file": "cursor@2x.png",
+      "file": "cursor@2x.webp",
       "scale": 2
     },
     "cursortrail": {
-      "file": "cursortrail.png",
+      "file": "cursortrail.webp",
       "scale": 1
     }
   },
