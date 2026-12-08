@@ -30,7 +30,7 @@ function normalizeLikedList(val) {
                 for (var j = 0; j < keys.length; ++j) vals.push(val[keys[j]]);
                 return normalizeLikedList(vals);
             }
-        } catch (e) { /* ignore */ }
+        } catch (e) { console.debug("liked list not read from its object form:", e); }
         return [];
     }
     return [];
@@ -111,15 +111,15 @@ function recordKnownVideo(sid) {
         window.video_sid_set.push(typeof sid === "number" ? sid : (Number(sid) || sid));
         try {
             const store = window.localforage || ((typeof localforage !== "undefined") ? localforage : null);
-            if (store) store.setItem("videosidset", window.video_sid_set, function () {});
-        } catch (e) { /* ignore */ }
+            if (store) store.setItem("videosidset", window.video_sid_set, function (err) { if (err) console.debug("video set list not saved:", err); });
+        } catch (e) { console.debug("video set list not saved:", e); }
     }
 }
 function boxHasVideoBadge(box, map) {
     if (!box || !map) return;
     // Badges stay hidden while background videos are disabled.
     let videoOn = false;
-    try { videoOn = !!(window.gamesettings && window.gamesettings.backgroundVideo); } catch (e) {}
+    try { videoOn = !!(window.gamesettings && window.gamesettings.backgroundVideo); } catch (e) { console.debug("background video setting not read:", e); }
     if (!videoOn) return;
     function add() {
         if (box.querySelector && box.querySelector(".beatmapvideo")) return;
@@ -234,7 +234,7 @@ function closeDifficultyList() {
         if (owner.classList && !owner.querySelector(".difficulty-box")) owner.classList.remove("open");
     };
     let still = false;
-    try { still = window.matchMedia("(prefers-reduced-motion: reduce)").matches; } catch (e) { /* ignore */ }
+    try { still = window.matchMedia("(prefers-reduced-motion: reduce)").matches; } catch (e) { console.debug("reduced motion preference not read:", e); }
     if (still || !list.classList || !list.addEventListener) {
         finish();
         return owner;
@@ -350,7 +350,7 @@ function createDifficultyList(boxclicked, event) {
             if (!box.oszblob) {
                 var self = this;
                 if (!box.downloading) {
-                    try { self.classList.add("downloading"); } catch (e) {}
+                    try { self.classList.add("downloading"); } catch (e) { console.debug("download mark not shown:", e); }
                 }
                 // phones: fullscreen and sideways while this tap allows it
                 // (scripts/launchgame.js; waitForGame asked at the tap),
@@ -358,12 +358,12 @@ function createDifficultyList(boxclicked, event) {
                 if (window.webosuSideways) {
                     if (!fromWait) window.webosuSideways.begin();
                     box.onDownloadFailed = function () {
-                        try { self.classList.remove("downloading"); } catch (e) {}
+                        try { self.classList.remove("downloading"); } catch (e) { console.debug("download mark not cleared:", e); }
                         window.webosuSideways.cancel();
                     };
                 }
                 startdownload(box, function () {
-                    try { self.classList.remove("downloading"); } catch (e) {}
+                    try { self.classList.remove("downloading"); } catch (e) { console.debug("download mark not cleared:", e); }
                     self.activate();
                 });
                 return;
@@ -388,7 +388,7 @@ function createDifficultyList(boxclicked, event) {
     // over the cards after it (style/main.css: .beatmapbox.open), on screen
     // sideways: a card near the right edge opens it leftwards
     boxclicked.classList.add("open");
-    try { fitDifficultyList(difficultyBox, rect); } catch (e) { /* ignore */ }
+    try { fitDifficultyList(difficultyBox, rect); } catch (e) { console.debug("difficulty list not fitted to the window:", e); }
     return true;
 }
 // The list in the window, so its own scrolling reaches its last row (the
@@ -508,7 +508,7 @@ function copySetId(sid) {
         document.body.appendChild(ta);
         ta.select();
         var ok = false;
-        try { ok = document.execCommand("copy"); } catch (e) { /* ignore */ }
+        try { ok = document.execCommand("copy"); } catch (e) { console.debug("copy command failed:", e); }
         ta.remove();
         say(ok ? "Copied set ID " + text + "." : "Could not copy.");
     };
@@ -803,7 +803,7 @@ async function addBeatmapList(listurl, list, filter, maxsize, isCancelled, listO
     const limit = opts.limit || maxsize || 20;
     try {
         console.info("[beatmaps]", browse.id, opts.kind || "custom", "offset", opts.offset || 0);
-    } catch (e) { /* ignore */ }
+    } catch (e) { console.debug("beatmap list request not logged:", e); }
 
     // request beatmap pack list
     let res;

@@ -496,13 +496,13 @@
         try {
             var s = JSON.parse(window.localStorage.getItem("osugamesettings") || "null");
             if (s && typeof s.language === "string") return s.language;
-        } catch (e) { /* blocked storage: auto */ }
+        } catch (e) { console.debug("language setting not read (blocked storage), automatic then:", e); }
         return "auto";
     }
     function resolve(pref) {
         if (pref === "en" || pref === "zh") return pref;
         var nav = "";
-        try { nav = (navigator.languages && navigator.languages[0]) || navigator.language || ""; } catch (e) { /* ignore */ }
+        try { nav = (navigator.languages && navigator.languages[0]) || navigator.language || ""; } catch (e) { console.debug("browser language not read:", e); }
         return /^zh\b/i.test(nav) ? "zh" : "en";
     }
 
@@ -602,7 +602,7 @@
         observer = null;
     }
     function markDocument() {
-        try { document.documentElement.lang = lang === "zh" ? "zh-CN" : "en"; } catch (e) { /* ignore */ }
+        try { document.documentElement.lang = lang === "zh" ? "zh-CN" : "en"; } catch (e) { console.debug("page language not set:", e); }
     }
 
     function setLanguage(pref) {

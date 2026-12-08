@@ -623,7 +623,7 @@ import CircumscribedCircle from './curves/CircumscribedCircle.js';
                 }
                 // abort cleanly instead of a frozen black game view with
                 // cascading input errors (osu.audio stays undefined there)
-                try { if (window.quitGame) window.quitGame(); } catch (e) { /* ignore */ }
+                try { if (window.quitGame) window.quitGame(); } catch (e) { console.debug("quitting after the audio failure failed:", e); }
             };
             const mp3_raw = self.findAudioEntry(track);
             if (!mp3_raw) {

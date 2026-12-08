@@ -270,6 +270,6 @@ function showErrorToast(msg, ms) {
             try { t.remove(); } catch (e) { if (t.parentNode) t.parentNode.removeChild(t); }
         }, ms || 4500);
     } catch (e) {
-        try { console.error(msg); } catch (err) {}
+        try { console.error(msg); } catch (err) { /* no console either: nothing left to tell */ }
     }
 }

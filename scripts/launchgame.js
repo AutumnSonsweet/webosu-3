@@ -58,7 +58,7 @@ function makeFramePresenter(renderer) {
 function clearGameStage(stage) {
   if (!stage) return;
   for (const child of stage.removeChildren()) {
-    try { child.destroy({ children: true, texture: false }); } catch (e) { /* ignore */ }
+    try { child.destroy({ children: true, texture: false }); } catch (e) { console.debug("stage child not destroyed:", e); }
   }
 }
 
@@ -152,8 +152,8 @@ function leaveFullscreen() {
   try {
     const p = document.exitFullscreen ? document.exitFullscreen()
       : document.webkitExitFullscreen ? document.webkitExitFullscreen() : null;
-    if (p && typeof p.catch === "function") p.catch(function () { /* ignore */ });
-  } catch (e) { /* ignore */ }
+    if (p && typeof p.catch === "function") p.catch(function (e) { console.debug("fullscreen not left:", e); });
+  } catch (e) { console.debug("fullscreen not left:", e); }
 }
 function canLockSideways() {
   return !!(screen.orientation && typeof screen.orientation.lock === "function");
@@ -273,7 +273,7 @@ document.addEventListener("visibilitychange", function () {
 });
 let backArmed = false, backDropping = false;
 function armBack() {
-  try { history.pushState({ webosuGame: true }, ""); backArmed = true; } catch (e) { /* ignore */ }
+  try { history.pushState({ webosuGame: true }, ""); backArmed = true; } catch (e) { console.debug("back button not armed:", e); }
 }
 window.addEventListener("popstate", function () {
   if (backDropping) { backDropping = false; return; }
@@ -336,7 +336,7 @@ function noMapAfterAll() {
   if (!handheld.early || handheld.open) return;
   handheld.early = false;
   if (handheld.locked) {
-    try { screen.orientation.unlock(); } catch (e) { /* ignore */ }
+    try { screen.orientation.unlock(); } catch (e) { console.debug("orientation not unlocked:", e); }
     handheld.locked = false;
   }
   if (handheld.fullscreen && fullscreenNow()) {
@@ -364,7 +364,7 @@ function closeHandheld() {
   handheld.open = false;
   paintUpright();
   if (handheld.locked) {
-    try { screen.orientation.unlock(); } catch (e) { /* ignore */ }
+    try { screen.orientation.unlock(); } catch (e) { console.debug("orientation not unlocked:", e); }
     handheld.locked = false;
   }
   if (handheld.fullscreen && fullscreenNow()) {
@@ -413,7 +413,7 @@ async function launchOSU(osu, beatmapid, version, opts) {
         }
       }
     }
-  } catch (e) { /* ignore */ }
+  } catch (e) { console.debug("video badge not recorded:", e); }
   // update game settings (before init: they pick the canvas resolution)
   if (window.gamesettings) {
     const gs = window.gamesettings;
@@ -430,7 +430,7 @@ async function launchOSU(osu, beatmapid, version, opts) {
   // Pixi ships the prepare system (uploads textures ahead of their first
   // draw: playback.js) but leaves it to be registered.
   if (PIXI.PrepareSystem && !prepareRegistered) {
-    try { PIXI.extensions.add(PIXI.PrepareSystem); } catch (e) { /* drawn later then */ }
+    try { PIXI.extensions.add(PIXI.PrepareSystem); } catch (e) { console.debug("PIXI PrepareSystem not added (textures upload when first drawn then):", e); }
     prepareRegistered = true;
   }
   let app = (window.app = new PIXI.Application());
@@ -486,7 +486,7 @@ async function launchOSU(osu, beatmapid, version, opts) {
       // play and frees everything when it ends.
       gcActive: false,
     });
-    try { app.ticker.stop(); } catch (e) { /* ignore */ }
+    try { app.ticker.stop(); } catch (e) { console.debug("ticker not stopped:", e); }
     if (ownContext.context) presentFrame = makeFramePresenter(app.renderer);
   } catch (e) {
     console.error("WebGL init failed:", e);
@@ -494,7 +494,7 @@ async function launchOSU(osu, beatmapid, version, opts) {
     try {
       if (typeof showErrorToast === "function") showErrorToast("Could not start WebGL: gameplay is disabled on this device/browser.");
       else alert("Could not start WebGL on this device.");
-    } catch (err) { /* ignore */ }
+    } catch (err) { console.debug("WebGL failure not shown:", err); }
     return;
   }
 
@@ -647,7 +647,7 @@ async function launchOSU(osu, beatmapid, version, opts) {
 
   // switch page to game view
   if (game.autofullscreen && !fullscreenNow() && fullscreenApi()) {
-    enterFullscreen().catch(function () { /* no tap to allow it */ });
+    enterFullscreen().catch(function (e) { console.debug("fullscreen not entered (no tap to allow it):", e); });
   }
   openHandheld();
   // A text box that kept focus (e.g. search) would keep receiving the
@@ -656,7 +656,7 @@ async function launchOSU(osu, beatmapid, version, opts) {
   try {
     const ae = document.activeElement;
     if (ae && ae !== document.body && typeof ae.blur === "function") ae.blur();
-  } catch (e) { /* ignore */ }
+  } catch (e) { console.debug("focus not cleared:", e); }
   let pGameArea = document.getElementById("game-area");
   var pMainPage = document.getElementById("main-page");
   var pNav = document.getElementById("main-nav");
@@ -737,9 +737,9 @@ async function launchOSU(osu, beatmapid, version, opts) {
     try { if (playback && !playback.destroyed) playback.destroy(); } catch (e) { console.error(e); }
     try {
       if (perfSession) perfSession.end(window.perfReport.endInfo(playback));
-    } catch (e) { /* ignore */ }
+    } catch (e) { console.debug("performance session not ended:", e); }
     perfSession = null;
-    try { pGameArea.style.cursor = ""; } catch (e) { /* ignore */ }
+    try { pGameArea.style.cursor = ""; } catch (e) { console.debug("cursor not reset:", e); }
     // Hard-stop any gameplay audio and preview <audio> elements so
     // quitting without reload never leaves sound playing/desynced.
     try {
@@ -749,7 +749,7 @@ async function launchOSU(osu, beatmapid, version, opts) {
         else if (typeof a.stop === "function") a.stop();
         else if (typeof a.pause === "function") a.pause();
       }
-    } catch (e) { /* ignore */ }
+    } catch (e) { console.debug("song not stopped:", e); }
     try {
       let audios = document.getElementsByTagName("audio");
       // live collection: copy first
@@ -757,13 +757,13 @@ async function launchOSU(osu, beatmapid, version, opts) {
       for (let i = 0; i < list.length; ++i) {
         try {
           if (list[i].softstop) list[i].softstop();
-          else { try { list[i].pause(); } catch (e) {} try { list[i].remove(); } catch (e) {} }
-        } catch (e) { /* ignore */ }
+          else { try { list[i].pause(); } catch (e) { console.debug("media element not paused:", e); } try { list[i].remove(); } catch (e) { console.debug("media element not removed:", e); } }
+        } catch (e) { console.debug("media element not stopped:", e); }
       }
-    } catch (e) { /* ignore */ }
+    } catch (e) { console.debug("media elements not stopped:", e); }
     try {
       if (contextmenuHandler) GESTURES.forEach(function (type) { document.removeEventListener(type, contextmenuHandler, { passive: false }); });
-    } catch (e) { /* ignore */ }
+    } catch (e) { console.debug("gesture handlers not removed:", e); }
     // this shouldn't be called before playback is cleaned up
     // restore webpage state
     pGameArea.setAttribute("hidden", "");
@@ -783,16 +783,16 @@ async function launchOSU(osu, beatmapid, version, opts) {
     clearGameStage(game.stage); // the trail layer and anything else left
     // then the trail's own texture (a skin's is kept for the next play)
     if (game.trailTex && !game.skinTrail) {
-      try { game.trailTex.destroy(true); } catch (e) { /* ignore */ }
+      try { game.trailTex.destroy(true); } catch (e) { console.debug("cursor trail texture not destroyed:", e); }
     }
     game.trail = [];
     game.trailTex = null;
     game.skinTrail = null;
     game.trailLayer = null;
-    try { resizeTarget.removeEventListener("resize", resizeHandler); } catch (e) { /* ignore */ }
-    try { if (fpsHud && fpsHud.parentNode) fpsHud.parentNode.removeChild(fpsHud); } catch (e) { /* ignore */ }
+    try { resizeTarget.removeEventListener("resize", resizeHandler); } catch (e) { console.debug("resize handler not removed:", e); }
+    try { if (fpsHud && fpsHud.parentNode) fpsHud.parentNode.removeChild(fpsHud); } catch (e) { console.debug("FPS display not removed:", e); }
     fpsHud = null;
-    try { if (typeof window.flushSliderTexturePool === "function") window.flushSliderTexturePool(); } catch (e) { /* ignore */ }
+    try { if (typeof window.flushSliderTexturePool === "function") window.flushSliderTexturePool(); } catch (e) { console.debug("slider texture pool not flushed:", e); }
     if (presentFrame) { presentFrame.destroy(); presentFrame = null; }
     window.app.destroy(true, { children: true, texture: false });
     window.app = null;
@@ -810,8 +810,8 @@ async function launchOSU(osu, beatmapid, version, opts) {
     try {
       if (typeof showErrorToast === "function") showErrorToast("Could not start this difficulty (" + (e && e.message ? e.message : "empty track") + ").");
       else alert("Could not start this difficulty.");
-    } catch (err) {}
-    try { if (window.quitGame) window.quitGame(); } catch (err) {}
+    } catch (err) { console.debug("start failure not shown:", err); }
+    try { if (window.quitGame) window.quitGame(); } catch (err) { console.debug("quitting after the failed start failed:", err); }
     return;
   }
   game.scene = playback;

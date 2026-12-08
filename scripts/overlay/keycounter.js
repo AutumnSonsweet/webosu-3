@@ -132,7 +132,7 @@ class KeyCounterOverlay extends PIXI.Container {
             k.label.scale.set(1);
             const w = k.label.width;
             if (w > k.maxWidth) k.label.scale.set(k.maxWidth / w);
-        } catch (e) { /* no font to measure with: leave it */ }
+        } catch (e) { if (!k.unmeasured) { k.unmeasured = true; console.debug("key label not measured (no font yet), left as it is:", e); } }
     }
 
     // A press of button 0..3 (K1, K2, M1, M2), counted at the input event.

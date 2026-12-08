@@ -552,7 +552,7 @@ let rtPoolRenderer = null;
 function flushRtPool() {
     while (rtPool.length) {
         const t = rtPool.pop();
-        try { t.destroy(true); } catch (e) { /* ignore */ }
+        try { t.destroy(true); } catch (e) { console.debug("slider texture not destroyed:", e); }
     }
 }
 function fitsRt(t, w, h) {
@@ -584,7 +584,7 @@ function releaseRt(t) {
     if (!t || t.destroyed) return;
     if (getRenderer() === rtPoolRenderer && rtPool.length < RT_POOL_MAX) rtPool.push(t);
     else {
-        try { t.destroy(true); } catch (e) { /* ignore */ }
+        try { t.destroy(true); } catch (e) { console.debug("slider texture not destroyed:", e); }
     }
 }
 
@@ -797,10 +797,10 @@ export default class SliderMesh extends PIXI.Container {
     buildComposite() {
         const P = SliderMesh.prototype;
         const drop = (mesh, shader, geom) => {
-            try { if (mesh) this.removeChild(mesh); } catch (e) { /* ignore */ }
-            try { if (mesh) mesh.destroy(); } catch (e) { /* ignore */ }
-            try { if (shader) shader.destroy(); } catch (e) { /* ignore */ }
-            try { if (geom) geom.destroy(); } catch (e) { /* ignore */ }
+            try { if (mesh) this.removeChild(mesh); } catch (e) { console.debug("slider mesh not removed:", e); }
+            try { if (mesh) mesh.destroy(); } catch (e) { console.debug("slider mesh not destroyed:", e); }
+            try { if (shader) shader.destroy(); } catch (e) { console.debug("slider shader not destroyed:", e); }
+            try { if (geom) geom.destroy(); } catch (e) { console.debug("slider geometry not destroyed:", e); }
         };
         drop(this.mesh, this.meshShader, this.meshGeom);
         this.mesh = null;
@@ -825,7 +825,7 @@ export default class SliderMesh extends PIXI.Container {
     // not be shown again (it would be re-acquired by a later sync()).
     releaseTexture() {
         if (!this.rt) return;
-        const drop = (fn) => { try { fn(); } catch (e) { /* ignore */ } };
+        const drop = (fn) => { try { fn(); } catch (e) { console.debug("slider texture release: a step failed:", e); } };
         drop(() => { if (this.mesh) this.removeChild(this.mesh); });
         drop(() => { if (this.mesh) this.mesh.destroy(); });
         this.mesh = null;
@@ -841,7 +841,7 @@ export default class SliderMesh extends PIXI.Container {
     }
 
     destroy(options) {
-        const drop = (fn) => { try { fn(); } catch (e) { /* ignore */ } };
+        const drop = (fn) => { try { fn(); } catch (e) { console.debug("slider destroy: a step failed:", e); } };
         drop(() => { if (this.mesh) this.removeChild(this.mesh); });
         drop(() => { if (this.mesh) this.mesh.destroy(); });
         this.mesh = null;

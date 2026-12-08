@@ -148,8 +148,8 @@ export function startSampleAt(ctx, sample, when, rate) {
     cancel() {
       // once it has begun, let it ring out (a cut-off sounds worse)
       if (!(ctx.currentTime < when)) return;
-      try { src.stop(); } catch (e) { /* ignore */ }
-      try { src.disconnect(); gain.disconnect(); } catch (e) { /* ignore */ }
+      try { src.stop(); } catch (e) { console.debug("scheduled sound not stopped:", e); }
+      try { src.disconnect(); gain.disconnect(); } catch (e) { console.debug("scheduled sound not disconnected:", e); }
     },
   };
 }

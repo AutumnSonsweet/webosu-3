@@ -51,7 +51,7 @@
     if (!noteTimer) {
       noteTimer = setTimeout(function () {
         noteTimer = 0;
-        try { window.localStorage.setItem(NOTE_KEY, JSON.stringify(notes)); } catch (e) { /* full or off */ }
+        try { window.localStorage.setItem(NOTE_KEY, JSON.stringify(notes)); } catch (e) { console.debug("performance notes not saved (storage full or off):", e); }
       }, 1000);
     }
   }
@@ -82,7 +82,7 @@
         o.desynchronized = !!a.desynchronized;
       }
       o.maxTexture = gl.getParameter(gl.MAX_TEXTURE_SIZE);
-    } catch (e) { /* ignore */ }
+    } catch (e) { console.debug("GPU details not read:", e); }
     return o;
   }
 
@@ -160,14 +160,14 @@
           p.lastT = ts;
           if (p.delay.length < 4000) p.delay.push(t - ts);
         }
-      } catch (err) { /* ignore */ }
+      } catch (err) { if (!self.pressFailed) { self.pressFailed = true; console.debug("input timing not counted:", err); } }
     };
     try {
       var popt = { capture: true, passive: true };
       window.addEventListener("mousedown", this.onPress, popt);
       window.addEventListener("keydown", this.onPress, popt);
       window.addEventListener("touchstart", this.onPress, popt);
-    } catch (e) { /* ignore */ }
+    } catch (e) { console.debug("input timing listeners not added:", e); }
     function observe(type, fn, extra) {
       try {
         if (typeof PerformanceObserver === "undefined") return;
@@ -182,7 +182,7 @@
         if (extra) for (var k in extra) o[k] = extra[k];
         ob.observe(o);
         self.observers.push(ob);
-      } catch (e) { /* ignore */ }
+      } catch (e) { console.debug("performance observer not started:", e); }
     }
     observe("longtask", function (e) { self.longTasks++; self.longTaskMs += e.duration; });
     // press -> next paint: [total, queued, handler, until shown]
@@ -206,7 +206,7 @@
             dur: Math.round(s.duration), layout: Math.round(s.forcedStyleAndLayoutDuration || 0),
           });
         }
-      } catch (err) { /* ignore */ }
+      } catch (err) { if (!self.scriptsFailed) { self.scriptsFailed = true; console.debug("long frame scripts not read:", err); } }
       var render = e.renderStart ? Math.max(0, e.startTime + e.duration - e.renderStart) : 0;
       self.loaf.push({
         at: Math.round((e.startTime - self.t0) / 100) / 10, dur: Math.round(e.duration),
@@ -218,8 +218,8 @@
         self.loaf.length = LOAF_KEEP;
       }
     });
-    this.onHide = function () { try { self.save(); } catch (e) { /* ignore */ } };
-    try { window.addEventListener("pagehide", this.onHide); } catch (e) { /* ignore */ }
+    this.onHide = function () { try { self.save(); } catch (e) { console.debug("performance report not saved on page hide:", e); } };
+    try { window.addEventListener("pagehide", this.onHide); } catch (e) { console.debug("page hide listener not added:", e); }
   }
   var NEAR_PRESS_MS = 120;
 
@@ -329,20 +329,20 @@
     var s = this.summary();
     if (extra) for (var k in extra) s.info[k] = extra[k];
     if (s.frames < 30) return s; // nothing played (e.g. quit while loading)
-    try { window.localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) { /* ignore */ }
+    try { window.localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) { console.debug("performance report not saved:", e); }
     return s;
   };
 
   Session.prototype.end = function (extra) {
-    for (var i = 0; i < this.observers.length; ++i) { try { this.observers[i].disconnect(); } catch (e) { /* ignore */ } }
+    for (var i = 0; i < this.observers.length; ++i) { try { this.observers[i].disconnect(); } catch (e) { console.debug("performance observer not disconnected:", e); } }
     this.observers = [];
-    try { window.removeEventListener("pagehide", this.onHide); } catch (e) { /* ignore */ }
+    try { window.removeEventListener("pagehide", this.onHide); } catch (e) { console.debug("page hide listener not removed:", e); }
     try {
       var popt = { capture: true, passive: true };
       window.removeEventListener("mousedown", this.onPress, popt);
       window.removeEventListener("keydown", this.onPress, popt);
       window.removeEventListener("touchstart", this.onPress, popt);
-    } catch (e) { /* ignore */ }
+    } catch (e) { console.debug("input timing listeners not removed:", e); }
     this.active = false;
     return this.save(extra);
   };
@@ -406,7 +406,7 @@
         if (fx.outputLatency !== undefined) o.fxOutputLatencyMs = r1(fx.outputLatency * 1000);
         o.fxState = fx.state;
       }
-    } catch (e) { /* ignore */ }
+    } catch (e) { console.debug("audio details not read:", e); }
     return o;
   }
 
@@ -465,7 +465,7 @@
       env.dpr = window.devicePixelRatio;
       env.window = window.innerWidth + "x" + window.innerHeight;
       env.lang = n.language;
-    } catch (e) { /* ignore */ }
+    } catch (e) { console.debug("browser details not read:", e); }
     env.gpu = probeGpu();
     var pending = 3;
     function done() { if (--pending === 0) cb(env); }
@@ -545,7 +545,7 @@
     // phones: fullscreen and sideways at the tap that opens a map
     // (launchgame.js), and how the last try went
     if (window.webosuSideways && typeof window.webosuSideways.report === "function") {
-      try { L.push("phone: " + window.webosuSideways.report()); } catch (e) { /* ignore */ }
+      try { L.push("phone: " + window.webosuSideways.report()); } catch (e) { console.debug("phone report not read:", e); }
     }
     if (notes.length) {
       L.push("events (last " + notes.length + "):");
@@ -671,7 +671,7 @@
           resetTimer = setTimeout(function () { btn.value = "Copy report"; }, 4000);
         }
         function manual() {
-          try { box.focus(); box.select(); } catch (e) { /* ignore */ }
+          try { box.focus(); box.select(); } catch (e) { console.debug("report not selected for copying:", e); }
           finish("Select the text below and copy it");
         }
         try {

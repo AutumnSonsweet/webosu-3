@@ -159,7 +159,7 @@ import {
                 if (!(target > 0 && self.osu && self.osu.audio && typeof self.osu.audio.skipTo === "function")) return false;
                 self.osu.audio.skipTo(target);
                 if (self.timedSounds) self.timedSounds.cancelAll(); // the music's timeline moved
-                try { if (self.skipButton) self.skipButton.setAttribute("hidden", ""); } catch (err) {}
+                try { if (self.skipButton) self.skipButton.setAttribute("hidden", ""); } catch (err) { console.debug("skip button not hidden:", err); }
                 self.skipShown = false;
                 return true;
             };
@@ -173,7 +173,7 @@ import {
                 skipBtn.setAttribute("aria-label", "Skip intro");
                 skipBtn.style.cssText = "position:fixed;right:24px;bottom:72px;z-index:50;padding:10px 18px;background:rgba(20,20,30,.82);color:#fff;border:2px solid #fff;border-radius:12px;font-size:18px;cursor:pointer;user-select:none;";
                 skipBtn.onclick = function (e) {
-                    try { if (e) e.stopPropagation(); } catch (err) {}
+                    try { if (e) e.stopPropagation(); } catch (err) { console.debug("skip click not stopped:", err); }
                     self.skipIntro();
                 };
                 skipBtn.onkeydown = function (e) {
@@ -184,7 +184,7 @@ import {
                 };
                 document.body.appendChild(skipBtn);
                 self.skipButton = skipBtn;
-            } catch (e) { /* DOM unavailable? ignore */ }
+            } catch (e) { console.debug("skip button not created:", e); }
 
             // what happened in play, for the performance report
             var playNote = function (kind, detail) {
@@ -417,17 +417,17 @@ import {
                     // chooses it too (style/main.css draws the chosen one)
                     var buttons = [btn_continue, btn_retry, btn_quit];
                     buttons.forEach(function (b) {
-                        b.onmouseenter = function () { try { b.focus({ preventScroll: true }); } catch (e) { /* ignore */ } };
+                        b.onmouseenter = function () { try { b.focus({ preventScroll: true }); } catch (e) { console.debug("pause menu button not focused:", e); } };
                     });
                     menu.onkeydown = function (e) {
                         if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
                         e.preventDefault();
                         var at = buttons.indexOf(document.activeElement);
                         var next = at === -1 ? 0 : (at + (e.key === "ArrowDown" ? 1 : buttons.length - 1)) % buttons.length;
-                        try { buttons[next].focus(); } catch (err) { /* ignore */ }
+                        try { buttons[next].focus(); } catch (err) { console.debug("pause menu button not focused:", err); }
                     };
                     self.showPauseInfo();
-                    try { btn_continue.focus(); } catch (e) { /* ignore */ }
+                    try { btn_continue.focus(); } catch (e) { console.debug("pause menu button not focused:", e); }
                 }
             };
             // under the pause menu's buttons: retries of this map, how far
@@ -471,7 +471,7 @@ import {
                             h.fingerAngles = null;
                         }
                     }
-                } catch (e) { /* ignore */ }
+                } catch (e) { console.debug("spinners not let go:", e); }
                 this.osu.audio.play();
                 this.game.paused = false;
                 // resumed by a key or click: the press lets the lock back
@@ -1083,13 +1083,13 @@ import {
                         add(stableSkin.cursorTrail);
                     }
                     add(Skin["disc.png"]);
-                    r.prepare.upload([...sources]).catch(function () { /* drawn later then */ });
+                    r.prepare.upload([...sources]).catch(function (e) { console.debug("textures not uploaded ahead (drawn when first shown then):", e); });
                 }
             } catch (e) { console.warn("texture upload skipped", e); }
             this.dropWarmup = function () {
                 if (!self.warmup) return;
-                try { self.gamefield.removeChild(self.warmup); } catch (e) { /* ignore */ }
-                try { self.warmup.destroy(); } catch (e) { /* ignore */ }
+                try { self.gamefield.removeChild(self.warmup); } catch (e) { console.debug("warm-up sprite not removed:", e); }
+                try { self.warmup.destroy(); } catch (e) { console.debug("warm-up sprite not destroyed:", e); }
                 self.warmup = null;
             };
 
@@ -1898,7 +1898,7 @@ import {
                                 else self.skipButton.setAttribute("hidden", "");
                             }
                         }
-                    } catch (e) { /* ignore */ }
+                    } catch (e) { if (!self.skipFailed) { self.skipFailed = true; console.debug("skip button not updated:", e); } }
                 }
                 else {
                     this.updateBackground(-100000);
@@ -1913,7 +1913,7 @@ import {
                         this.pause = function () { };
                         if (self.touchPauseButton) self.touchPauseButton.setAttribute("hidden", "");
                         if (self.mouseLock) self.mouseLock.wanted = false; // results take real clicks
-                        try { if (self.osu.audio && self.osu.audio.finish) self.osu.audio.finish(); } catch (e) { /* ignore */ }
+                        try { if (self.osu.audio && self.osu.audio.finish) self.osu.audio.finish(); } catch (e) { console.debug("song not finished:", e); }
                         this.scoreOverlay.visible = false;
                         if (this.stableHud) this.stableHud.visible = false;
                         this.scoreOverlay.showSummary(this.track.metadata, this.errorMeter.record, this.retry, this.quit, this.finalStats());
@@ -1940,7 +1940,7 @@ import {
                 // clean up
                 if (self.destroyed) return; // quitGame makes sure of it too
                 self.destroyed = true; // for loads still on their way
-                try { self.timedSounds.cancelAll(); } catch (e) { /* ignore */ }
+                try { self.timedSounds.cancelAll(); } catch (e) { console.debug("scheduled sounds not cancelled:", e); }
                 // Fully stop gameplay audio so a retry/quit without reload
                 // can't leave a leaked source playing (the old "open a new
                 // tab to fix desync/echo" workaround).
@@ -1949,7 +1949,7 @@ import {
                         if (typeof self.osu.audio.stop === "function") self.osu.audio.stop();
                         else if (typeof self.osu.audio.pause === "function") self.osu.audio.pause();
                     }
-                } catch (e) { /* ignore */ }
+                } catch (e) { console.debug("song not stopped:", e); }
                 self.dropWarmup();
                 _.each(self.hits, function (hit) {
                     if (!hit.destroyed && hit.objects) { // unspawned hits own no Pixi objects
@@ -1976,7 +1976,7 @@ import {
                         self.skipButton.parentNode.removeChild(self.skipButton);
                     }
                     self.skipButton = null;
-                } catch (e) { /* ignore */ }
+                } catch (e) { console.debug("skip button not removed:", e); }
                 // clean up event listeners
                 window.onresize = null;
                 window.removeEventListener("blur", blurCallback);
@@ -2025,7 +2025,7 @@ import {
                     self.game.paused = true;
                 }
                 self.destroy();
-                try { if (self.osu.audio && self.osu.audio.dispose) self.osu.audio.dispose(); } catch (e) {}
+                try { if (self.osu.audio && self.osu.audio.dispose) self.osu.audio.dispose(); } catch (e) { console.debug("song not disposed:", e); }
                 if (window.quitGame)
                     window.quitGame();
             }

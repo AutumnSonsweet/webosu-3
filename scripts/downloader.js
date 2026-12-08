@@ -17,7 +17,7 @@ function startpreview(box) {
     }
     function removeAudio(audio) {
         clearAudioTimers(audio);
-        try { audio.pause(); } catch (e) {}
+        try { audio.pause(); } catch (e) { console.debug("preview not paused:", e); }
         try { audio.remove(); } catch (e) {
             if (audio.parentNode) audio.parentNode.removeChild(audio);
         }
@@ -30,7 +30,7 @@ function startpreview(box) {
     for (let i = 0; i < olds.length; ++i) {
         let old = olds[i];
         if (old.softstop) {
-            try { old.softstop(); } catch (e) {}
+            try { old.softstop(); } catch (e) { console.debug("previous preview not stopped:", e); }
         } else {
             removeAudio(old);
         }
@@ -82,7 +82,7 @@ function startpreview(box) {
                 audio._fadeOut = null;
                 removeAudio(audio);
             }
-        } catch (e) { /* ignore */ }
+        } catch (e) { if (!audio._fadeFailed) { audio._fadeFailed = true; console.debug("preview fade failed:", e); } }
     }, 30);
     audio._fadeOut = fadeOut;
 
@@ -139,7 +139,7 @@ function setCardProgress(box, fraction) {
             box.classList.remove("progress-unknown");
             box.style.setProperty("--dl", String(Math.max(0, Math.min(1, fraction))));
         }
-    } catch (e) { /* ignore */ }
+    } catch (e) { if (!box._progressFailed) { box._progressFailed = true; console.debug("download progress not shown:", e); } }
 }
 
 function startdownload(box, onDone) {
@@ -193,7 +193,7 @@ function fetchOsz(box, wantVideo, deliver) {
     try {
         const prov = currentProviders();
         console.info("[download]", prov.downloadId, wantVideo ? "full" : "stripped", box.sid);
-    } catch (e) { /* ignore */ }
+    } catch (e) { console.debug("download not logged:", e); }
     box.classList.add("downloading");
     setCardProgress(box, 0);
 
@@ -302,6 +302,6 @@ function fetchOsz(box, wantVideo, deliver) {
                 // a batch says it once, at the end
                 if (!box.quiet && typeof showErrorToast === "function")
                     showErrorToast("Beatmap download failed. Please retry later.");
-            } catch (e) { /* ignore */ }
+            } catch (e) { console.debug("download failure not shown:", e); }
         });
 }

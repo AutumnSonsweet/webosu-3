@@ -31,7 +31,7 @@ function withTimeout(promise, timeoutMs, label, onLateResolve) {
   const observed = Promise.resolve(promise);
   observed.then(value => {
     if (timedOut && typeof onLateResolve === 'function') {
-      try { onLateResolve(value); } catch (e) { /* ignore late cleanup failure */ }
+      try { onLateResolve(value); } catch (e) { console.debug("late cleanup failed:", e); }
     }
   }, () => { /* the raced path reports the original rejection */ });
   return new Promise((resolve, reject) => {
@@ -53,8 +53,8 @@ function withTimeout(promise, timeoutMs, label, onLateResolve) {
 
 function releaseStretchNode(node) {
   if (!node) return;
-  try { node.disconnect(); } catch (e) {}
-  try { node.port.close(); } catch (e) {}
+  try { node.disconnect(); } catch (e) { console.debug("time stretch node not disconnected:", e); }
+  try { node.port.close(); } catch (e) { console.debug("time stretch node port not closed:", e); }
 }
 
 function reportPitchFallback(reason) {
@@ -158,10 +158,10 @@ function syncStream(node) {
   try {
     document.addEventListener("visibilitychange", function () {
       if (!document.hidden && audioContext.state === "suspended") {
-        try { audioContext.resume(); } catch (e) {}
+        try { audioContext.resume(); } catch (e) { console.debug("audio context not resumed:", e); }
       }
     });
-  } catch (e) { /* ignore */ }
+  } catch (e) { console.debug("audio context resume on return not set up:", e); }
 
   function OsuAudio(filename, buffer, callback) {
     var self = this;
@@ -278,15 +278,15 @@ function syncStream(node) {
     };
     this._stopSource = function () {
       if (self._stretchStopTimer) {
-        try { clearTimeout(self._stretchStopTimer); } catch (e) {}
+        try { clearTimeout(self._stretchStopTimer); } catch (e) { console.debug("time stretch stop timer not cleared:", e); }
         self._stretchStopTimer = null;
       }
       ++self._sourceGeneration;
       if (!self.source) return;
-      try { self.source.onended = null; } catch (e) {}
-      try { self.source.stop(); } catch (e) {}
+      try { self.source.onended = null; } catch (e) { console.debug("song source handler not cleared:", e); }
+      try { self.source.stop(); } catch (e) { console.debug("song source not stopped:", e); }
       if (self.source !== self.stretch) {
-        try { self.source.disconnect(); } catch (e) {}
+        try { self.source.disconnect(); } catch (e) { console.debug("song source not disconnected:", e); }
       }
     };
     this.posoffset = 0;
@@ -445,7 +445,7 @@ function syncStream(node) {
     this.play = function play(wait = 0) {
       if (self.audio.state === "suspended") {
         console.warn("Audio suspended. Waiting for touchstart.");
-        try { self.audio.resume(); } catch (e) { /* ignore */ }
+        try { self.audio.resume(); } catch (e) { console.debug("audio context not resumed:", e); }
       }
       // If resuming from a pause during lead-in (position < 0),
       // convert the negative position back into a scheduled wait so
@@ -472,7 +472,7 @@ function syncStream(node) {
     };
 
     this.stop = function stop() {
-      try { self._stopSource(); } catch (e) { /* ignore */ }
+      try { self._stopSource(); } catch (e) { console.debug("song source not stopped:", e); }
       self.source = null;
       self.playing = false;
       self._resetClock();
@@ -484,7 +484,7 @@ function syncStream(node) {
       var sec = Math.max(0, ms / 1000);
       if (Number.isFinite(self.duration) && sec >= self.duration) return false;
       var wasPlaying = self.playing;
-      try { self._stopSource(); } catch (e) { /* ignore */ }
+      try { self._stopSource(); } catch (e) { console.debug("song source not stopped:", e); }
       self.source = null;
       self.position = sec;
       self._resetClock();
@@ -504,7 +504,7 @@ function syncStream(node) {
     this.finish = function finish() {
       this.stop();
       if (this.stretch) {
-        try { this.stretch.disconnect(); } catch (e) {}
+        try { this.stretch.disconnect(); } catch (e) { console.debug("time stretch not disconnected:", e); }
       }
       this._stretchConnected = false;
     };
@@ -512,13 +512,13 @@ function syncStream(node) {
     this.dispose = function dispose() {
       this.finish();
       if (this.stretch) {
-        try { this.stretch.port.close(); } catch (e) {}
+        try { this.stretch.port.close(); } catch (e) { console.debug("time stretch port not closed:", e); }
         this.stretch = null;
       }
       this.usesTimeStretch = false;
       this.decoded = null;
       this.duration = null;
-      try { this.gain.disconnect(); } catch (e) {}
+      try { this.gain.disconnect(); } catch (e) { console.debug("song gain not disconnected:", e); }
     };
 
     // return value true: success
@@ -527,7 +527,7 @@ function syncStream(node) {
       try {
         self.position = self._getPosition();
       } catch (e) { self.position = self.position || 0; }
-      try { self._stopSource(); } catch (e) { /* ignore */ }
+      try { self._stopSource(); } catch (e) { console.debug("song source not stopped:", e); }
       self.source = null;
       self.playing = false;
       self._resetClock();

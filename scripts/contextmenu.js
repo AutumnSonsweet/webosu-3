@@ -172,7 +172,7 @@
     var back = returnFocus;
     returnFocus = null;
     if (opts && opts.restoreFocus && hadFocus && back && back.isConnected) {
-      try { back.focus({ preventScroll: true }); } catch (e) { /* ignore */ }
+      try { back.focus({ preventScroll: true }); } catch (e) { console.debug("focus not restored:", e); }
     }
   }
 

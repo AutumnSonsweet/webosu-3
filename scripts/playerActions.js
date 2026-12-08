@@ -422,7 +422,7 @@ import { ReleaseGuess } from './releaseguess.js';
     var markLayer = null, marks = null;
     var touchDevice = "ontouchstart" in window;
     var handheld = false;
-    try { handheld = touchDevice && window.matchMedia("(hover: none) and (pointer: coarse)").matches; } catch (e) { /* no */ }
+    try { handheld = touchDevice && window.matchMedia("(hover: none) and (pointer: coarse)").matches; } catch (e) { console.debug("pointer type not read:", e); }
     playback.touchCursors = handheld && !playback.autoplay && !playback.autopilot;
     var makeMarks = function () {
       var g = playback.game;
