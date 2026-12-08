@@ -2,19 +2,19 @@
   font-family: 'Exo 2';
   font-style: italic;
   font-weight: 600;
-  src: local('Exo 2 SemiBold Italic'), local('Exo2-SemiBoldItalic'), url(600i.ttf) format('truetype');
+  src: local('Exo 2 SemiBold Italic'), local('Exo2-SemiBoldItalic'), url(600i.woff2) format('woff2');
 }
 @font-face {
   font-family: 'Exo 2';
   font-style: normal;
   font-weight: 400;
-  src: local('Exo 2 Regular'), local('Exo2-Regular'), url(400.ttf) format('truetype');
+  src: local('Exo 2 Regular'), local('Exo2-Regular'), url(400.woff2) format('woff2');
 }
 @font-face {
   font-family: 'fontello';
   font-style: normal;
   font-weight: normal;
-  src: url('fontello.ttf') format('truetype');
+  src: url('fontello.woff2') format('woff2');
   /*Font Awesome Copyright (C) 2016 by Dave Gandy*/
 }
 

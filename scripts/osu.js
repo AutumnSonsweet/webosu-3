@@ -398,7 +398,7 @@ import CircumscribedCircle from './curves/CircumscribedCircle.js';
                     img.src = URL.createObjectURL(blob);
                 });
             } else {
-                img.src = "skin/defaultbg.jpg";
+                img.src = "skin/defaultbg.webp";
             }
         };
 

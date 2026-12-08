@@ -1,6 +1,6 @@
 # Bundles an extracted osu! skin for WebOsu: copies the elements WebOsu draws
-# into skins/<id>/ of the site, composes the cursor, converts hitsounds to
-# WAV for Safari, and writes skin.json (format: skins/README.md).
+# into skins/<id>/ of the site as lossless WebP, composes the cursor, converts
+# hitsounds to WAV for Safari, and writes skin.json (format: skins/README.md).
 #
 # usage: python -I bundle_skin.py <extracted skin dir> <site skins/<id> dir>
 # needs Pillow and ffmpeg.
@@ -20,6 +20,12 @@ def pick(name):
     return None, 0
 
 
+def save_webp(im, path):
+    """Lossless WebP: the PNG's pixels at about a third of the size (only the
+    colour of fully transparent pixels may change, which nothing draws)."""
+    im.convert("RGBA").save(path, "WEBP", lossless=True, quality=100, method=6)
+
+
 def blank(path):
     """Fully transparent (skins blank an element out this way)."""
     im = Image.open(path).convert("RGBA")
@@ -35,8 +41,8 @@ def entry(name, out_name=None):
         # its size still counts where images are laid out side by side
         w, h = Image.open(os.path.join(src, n)).size
         return {"blank": True, "scale": scale, "width": w, "height": h}
-    out = (out_name or name) + ("@2x.png" if scale == 2 else ".png")
-    shutil.copyfile(os.path.join(src, n), os.path.join(dst, out))
+    out = (out_name or name) + ("@2x.webp" if scale == 2 else ".webp")
+    save_webp(Image.open(os.path.join(src, n)), os.path.join(dst, out))
     return {"file": out, "scale": scale}
 
 
@@ -145,8 +151,8 @@ if cn:
         canvas.alpha_composite(cur, ((size[0] - cur.width) // 2, (size[1] - cur.height) // 2))
         canvas.alpha_composite(mid, ((size[0] - mid.width) // 2, (size[1] - mid.height) // 2))
         cur = canvas
-    out = "cursor@2x.png" if cs == 2 else "cursor.png"
-    cur.save(os.path.join(dst, out), optimize=True)
+    out = "cursor@2x.webp" if cs == 2 else "cursor.webp"
+    save_webp(cur, os.path.join(dst, out))
     images["cursor"] = {"file": out, "scale": cs}
 add("cursortrail")
 
