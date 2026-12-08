@@ -67,6 +67,22 @@ test("osu-parse: circle/slider/spinner decode with timing", () => {
   }
 });
 
+test("osu-parse: an object of an unknown type is dropped, so the map still has an end", () => {
+  // type 4 is the new-combo flag alone: no circle, slider or spinner bit
+  // (lazer skips such a line too). Kept, it reached the game without an
+  // end time, and as the last object it left the game without an end.
+  const odd = MAP_BASIC + "300,300,4000,4,0,0:0:0:0:\n";
+  const warn = console.warn;
+  const warned = [];
+  console.warn = (...a) => warned.push(a.join(" "));
+  let t;
+  try { t = decode(odd); } finally { console.warn = warn; }
+  H.eq(t.hitObjects.length, 3, "the three known objects only");
+  H.eq(t.hitObjects[2].type, "spinner", "the spinner stays last");
+  H.assert(Number.isFinite(t.length), "a finite length, got " + t.length);
+  H.assert(warned.some((w) => /unknown type 4/.test(w)), "the drop is reported: " + warned.join(" | "));
+});
+
 test("osu-parse: missing StackLeniency defaults to 0.7", () => {
   const t = decode(MAP_BASIC.replace("StackLeniency: 0.7\n", ""));
   H.eq(t.general.StackLeniency, 0.7, "default leniency");

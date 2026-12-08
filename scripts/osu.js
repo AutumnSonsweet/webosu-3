@@ -190,7 +190,11 @@ import CircumscribedCircle from './curves/CircumscribedCircle.js';
                                 filename: hitSample[4]
                             };
                         } else {
-                            console.log("Attempted to decode unknown hit object type " + hit.type + ": " + line);
+                            // Not a circle, slider or spinner: lazer skips the
+                            // line too. Kept, it had no end time, and as the
+                            // last object it left the game without an end.
+                            console.warn("[preproc]", "dropping hit object of unknown type " + hit.type + ":", line);
+                            break;
                         }
                         // fallback to default set if sampleset is illegal
                         if (hit.hitSample && hit.hitSample.normalSet > 3)
