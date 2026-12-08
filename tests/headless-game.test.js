@@ -498,3 +498,32 @@ test("headless: judgements show in WebOsu's letters, fade, and a missed one coun
   H.eq(great.tint, 0x66ccff, "(but keep their colour)");
   pb.destroy();
 });
+
+test("headless: hitsounds pick the object's sounds and sample sets, at the timing point's volume and the play's rate", async () => {
+  const { game, track, pb } = await bootTrack("Normal");
+  const played = [];
+  for (const set of [1, 2, 3]) {
+    for (const name of Object.keys(game.sample[set])) {
+      const s = game.sample[set][name];
+      s.play = function () { played.push(set + ":" + name + "@" + Math.round(this.volume * 1000) / 1000 + "x" + this.playbackRate); };
+    }
+  }
+  const tp = track.timingPoints[0];
+  const vol = (v) => Math.round(game.masterVolume * game.effectVolume * v / 100 * 1000) / 1000;
+  const set = tp.sampleSet || game.sampleSet;
+  const circle = { type: "circle", hitSound: 2 | 8, hitSample: { normalSet: 0, additionSet: 3, volume: 0 } };
+  pb.playHitsound(circle, 0, tp.offset);
+  H.deepEq(played, [set + ":hitnormal@" + vol(tp.volume) + "x1", "3:hitwhistle@" + vol(tp.volume) + "x1", "3:hitclap@" + vol(tp.volume) + "x1"],
+    "normal in the point's set, whistle and clap in the object's addition set");
+
+  played.length = 0;
+  const slider = { type: "slider", hitSample: { volume: 40 }, edgeHitsounds: [0, 4], edgeSets: [{ normalSet: 0, additionSet: 0 }, { normalSet: 2, additionSet: 0 }] };
+  pb.playHitsound(slider, 1, tp.offset);
+  H.deepEq(played, ["2:hitnormal@" + vol(40) + "x1", "2:hitfinish@" + vol(40) + "x1"], "a slider end's own sounds and set, the object's volume");
+
+  played.length = 0;
+  pb.playbackRate = 1.5;
+  pb.playTicksound({ hitSample: { volume: 0 } }, tp.offset);
+  H.deepEq(played, [set + ":slidertick@" + vol(tp.volume) + "x1.5"], "a tick, at the play's rate");
+  pb.destroy();
+});
