@@ -35,6 +35,12 @@ jobs:
       - name: Type-check the scripts marked // @ts-check (tsconfig.json)
         run: npx --yes -p typescript@5.9.3 tsc -p .
 
+      # The real page in headless Chrome (preinstalled on the runner): it
+      # gets ready, a map downloads and plays, and opens from the cache
+      # after a reload. The beatmap sites are made up in the test.
+      - name: Browser tests (headless Chrome)
+        run: node tests/browser/run.mjs
+
       - name: Minify smoke (public globals survive minification)
         # Regression guard: terser --module tree-shakes classic scripts'
         # cross-file globals (once shipped empty launchgame.js). Mirrors

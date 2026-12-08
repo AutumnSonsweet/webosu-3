@@ -14,7 +14,7 @@ Questions are welcome too: ask them in the [issue tracker](https://github.com/Au
 There are certain responsibilities for contributers:
 - Make sure you keep your code compatible for all devices (touchscreen, IOS, PC, etc.) The community can help test certain platforms.
 - Format your code neatly and consistently.
-- Run the tests (`node tests/run.js`, no install needed) and the type check (`npx -p typescript@5.9.3 tsc -p .`) before you send changes; CI runs both. The type check covers the scripts that start with `// @ts-check`: add that line to new scripts, and declare in `types/globals.d.ts` what they use from other scripts through `window`.
+- Run the tests (`node tests/run.js`, no install needed) and the type check (`npx -p typescript@5.9.3 tsc -p .`) before you send changes, and for changes to loading, downloading or starting a map, the browser tests (`node tests/browser/run.mjs`: headless Chrome against your checkout, with the beatmap sites made up, so nothing reaches a real service); CI runs all three. The type check covers the scripts that start with `// @ts-check`: add that line to new scripts, and declare in `types/globals.d.ts` what they use from other scripts through `window`.
 - Please give variables clear and understandable names while also using proper naming conventions. See https://curc.readthedocs.io/en/latest/programming/coding-best-practices.html.
 - Please remain kind and respectful.
 - Keep an open mind and use others' ideas and opinions to improve on your own code.
