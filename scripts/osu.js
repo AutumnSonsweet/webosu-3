@@ -465,7 +465,6 @@ import CircumscribedCircle from './curves/CircumscribedCircle.js';
                 self.onerror("No .osu files found!");
             } else {
                 _.each(self.raw_tracks, function (t) {
-                    console.log("attemping loading track:", t.name)
                     t.getText(function (text) {
                         // NOTE: use self.zip, not this.zip: zip-fs invokes
                         // this callback unbound, and under ES-module strict
@@ -643,7 +642,6 @@ import CircumscribedCircle from './curves/CircumscribedCircle.js';
                         audioFailed("empty audio data");
                         return;
                     }
-                    console.log("Loaded blob");
                     self.audio = new OsuAudio(mp3_raw.name.toLowerCase(), buffer, function() {
                         if (self.onready) {
                             self.onready();

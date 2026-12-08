@@ -1939,7 +1939,6 @@ import {
             this.destroy = function () {
                 // clean up
                 if (self.destroyed) return; // quitGame makes sure of it too
-                console.log("playback:destroy");
                 self.destroyed = true; // for loads still on their way
                 try { self.timedSounds.cancelAll(); } catch (e) { /* ignore */ }
                 // Fully stop gameplay audio so a retry/quit without reload
@@ -1989,7 +1988,6 @@ import {
             };
 
             this.start = function () {
-                console.log("start playback")
                 self.started = true;
                 self.osu.audio.gain.gain.value = self.game.musicVolume * self.game.masterVolume;
                 self.osu.audio.playbackRate = self.playbackRate;
@@ -2008,7 +2006,6 @@ import {
                     self.osu.audio.pause();
                     self.game.paused = true;
                 }
-                console.log("playback: retrying");
                 self.osu.retryCount = (self.osu.retryCount || 0) + 1;
                 self.destroy();
                 var next = new Playback(self.game, self.osu, self.track);
@@ -2027,7 +2024,6 @@ import {
                     self.osu.audio.pause();
                     self.game.paused = true;
                 }
-                console.log("playback: quiting");
                 self.destroy();
                 try { if (self.osu.audio && self.osu.audio.dispose) self.osu.audio.dispose(); } catch (e) {}
                 if (window.quitGame)

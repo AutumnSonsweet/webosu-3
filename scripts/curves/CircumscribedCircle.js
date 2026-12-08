@@ -47,7 +47,6 @@ export default function CircumscribedCircle(hit) {
         var arcAng = Math.abs(startAng - endAng);
         let expectAng = hit.pixelLength / radius;
         if (arcAng > expectAng * 0.97) {
-            // console.log("truncating arc to ", expectAng / arcAng);
             arcAng = expectAng; // truncate to given len
         }
         else {

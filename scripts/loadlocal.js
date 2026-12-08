@@ -3,7 +3,6 @@
     localforage.getItem("beatmapfilelist", function(err, names){
         if (!err && names && typeof names.length !== undefined) {
             names = names.filter(function(t){return t;});
-            console.log("local beatmap list:", names);
             document.getElementById('bm-total-counter').innerText = names.length;
             var tempbox = [];
             for (let i=0; i<names.length; ++i) {
@@ -40,9 +39,8 @@
                 });
             }
         } else {
-            if (!names)
-                console.log("no local beatmap list found.");
-            else
+            // no list and no error: nothing kept yet
+            if (err || names)
                 console.error("error while loading beatmap list:", err, names);
         }
     });
@@ -54,7 +52,6 @@
         var map = new BeatmapController();
         map.osu = new Osu(osz.root);
         map.filename = osz.filename;
-        console.log("adding beatmap filename:", osz.filename)
 
         // ask sayobot of star ratings of beatmaps immediately when decoded
         map.osu.ondecoded = function() {
@@ -72,12 +69,9 @@
             // save the beatmap locally TODO
             if (!beatmapFileList.includes(map.filename)) {
                 beatmapFileList.push(map.filename);
-                localforage.setItem("beatmapfilelist", beatmapFileList, function(err, val){
-                    if (!err) {
-                        console.log("local beatmap list set to", val);
-                    }
-                    else {
-                        console.error("Error while saving beatmap list");
+                localforage.setItem("beatmapfilelist", beatmapFileList, function(err){
+                    if (err) {
+                        console.error("Error while saving beatmap list", err);
                     }
                 });
             }
@@ -135,7 +129,6 @@
 
         // click Beatmap box to show difficulty selection menu
         pBeatmapBox.onclick = function(e) {
-            console.log("clcked");
             createDifficultyList(pBeatmapBox, e);
         }
         return pBeatmapBox;
