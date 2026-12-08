@@ -1,8 +1,6 @@
 import CurveType from './CurveType.js';
 
 // Adapted from Bezier2.java from github://itdelatrisu/opsu
-// NOTE: `_` (underscore) is a global from scripts/lib/underscore.js,
-// loaded as a classic script before the game entry module.
 function Bezier2(points) {
     CurveType.call(this);
 
@@ -16,7 +14,7 @@ function Bezier2(points) {
     }
     this.init(approxLength);
 }
-_.extend(Bezier2.prototype, CurveType.prototype);
+Object.assign(Bezier2.prototype, CurveType.prototype);
 // Instance methods
 Bezier2.prototype.pointAt = function(t) {
     var c = { x: 0, y: 0 };

@@ -10,7 +10,6 @@ test("esm: entry import boots window.Osu/Playback/game", async () => {
   // files overwrite globals, and modules evaluate on first require — which
   // happens below — so setup must immediately precede the import.
   global.window = global;
-  global._ = H.ensureUnderscore();
   if (!global.__audioCtxStub) global.__audioCtxStub = H.makeAudioContextStub({ currentTime: 0 });
   global.AudioContext = function () { return global.__audioCtxStub; };
   // Asset loads fail headlessly (relative URLs); swallow only those so a

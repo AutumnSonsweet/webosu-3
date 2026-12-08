@@ -99,7 +99,6 @@ test("nan: hit objects with non-finite time/coords are dropped", () => {
   global.game = { globalOffset: 0 };
   if (!global.__audioCtxStub) global.__audioCtxStub = H.makeAudioContextStub({ currentTime: 0 });
   global.AudioContext = function () { return global.__audioCtxStub; };
-  global._ = global._ || H.ensureUnderscore();
   const Track = H.loadModule("scripts/osu.js").Track;
   const MAP = `osu file format v14
 [General]

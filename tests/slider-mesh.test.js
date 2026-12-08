@@ -8,7 +8,6 @@
 const H = require("./helpers");
 
 global.document = { createElement: () => ({ getContext: () => null }) };
-global._ = global._ || H.ensureUnderscore();
 const SliderMesh = H.loadModule("scripts/SliderMesh.js").default;
 const LinearBezier = H.loadModule("scripts/curves/LinearBezier.js").default;
 

@@ -26,7 +26,6 @@ global.document = dom.document;
 // the scripts read these as globals (the browser's window properties)
 Object.defineProperty(global, "gfx", { get: () => global.window.gfx, configurable: true });
 Object.defineProperty(global, "playback", { get: () => global.window.playback, configurable: true });
-global._ = H.ensureUnderscore();
 const PIXI = H.loadModule("scripts/lib/pixi.mjs");
 global.mp3Parser = { readTags: () => [] };
 if (!global.__audioCtxStub) global.__audioCtxStub = H.makeAudioContextStub({ currentTime: 1000 });

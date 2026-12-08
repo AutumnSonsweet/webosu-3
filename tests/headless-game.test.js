@@ -21,7 +21,6 @@ global.window = {
   dom.byId.set("pause-menu", H.makeElement("div"));
   global.document = dom.document;
 }
-global._ = H.ensureUnderscore();
 const PIXI = H.loadModule("scripts/lib/pixi.mjs");
 // header parsing is covered elsewhere; empty tags => default offset
 global.mp3Parser = { readTags: () => [] };

@@ -34,7 +34,6 @@ global.window = {
   dom.byId.set("pause-menu", H.makeElement("div"));
   global.document = dom.document;
 }
-global._ = H.ensureUnderscore();
 const PIXI = H.loadModule("scripts/lib/pixi.mjs");
 global.mp3Parser = { readTags: () => [] };
 if (!global.__audioCtxStub) global.__audioCtxStub = H.makeAudioContextStub({ currentTime: 1000 });
