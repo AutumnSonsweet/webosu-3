@@ -146,6 +146,8 @@
         "Delete": "删除",
         "Details unavailable": "无法获取详情",
         "Exit fullscreen": "退出全屏",
+        "Press F11 to leave fullscreen": "按 F11 退出全屏",
+        "This is the browser's fullscreen: press F11 to leave it.": "这是浏览器自己的全屏，请按 F11 退出。",
         "The system took the three fingers for its own gesture (a three-finger screenshot or swipe), so the game lost them. Turn that gesture off in the system settings (search them for three finger).":
             "系统把这三根手指拿去做自己的手势了（三指截屏或三指滑动），游戏收不到这些触摸。请在系统设置里关闭这个手势（可在设置中搜索“三指”）。",
         "Back leaves the browser's fullscreen before the game can see it. Install WebOsu as an app (browser menu: Install app, or Add to Home screen) and Back pauses instead.":
