@@ -16,7 +16,7 @@ function storageSet(key, val) {
   try {
     const s = window.localStorage;
     if (s) s.setItem(key, val);
-  } catch (e) { /* session-only settings */ }
+  } catch (e) { console.debug("setting not saved (settings last for this visit then):", e); }
 }
 // Coerce stored settings: a single corrupt/legacy value (e.g. a null or
 // non-numeric audio offset) used to poison the audio clock with NaN and
@@ -707,7 +707,7 @@ function setOptionPanel() {
       if (!f || !window.webosuData) return;
       say("Importing…");
       f.text().then(window.webosuData.importText).then(function (parts) {
-        try { sessionStorage.setItem("webosuImported", JSON.stringify(parts)); } catch (e) { /* ignore */ }
+        try { sessionStorage.setItem("webosuImported", JSON.stringify(parts)); } catch (e) { console.debug("import note not kept for the reload:", e); }
         // maps to download again: Local, where they wait
         var toLocal = parts.some(function (t) { return /^Local: /.test(t); });
         if (onIndex) {
@@ -727,7 +727,7 @@ function setOptionPanel() {
         try {
           var t = window.i18n ? window.i18n.t : function (x) { return x; };
           say(JSON.parse(done).map(t).join(window.i18n && window.i18n.lang === "zh" ? "" : " "));
-        } catch (e) { /* ignore */ }
+        } catch (e) { console.debug("import result not shown:", e); }
       }
     }
   })();

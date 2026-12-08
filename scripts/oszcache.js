@@ -134,7 +134,7 @@
         if (!index || !index[sid]) return Promise.resolve();
         delete index[sid];
         var s = /** @type {LocalForageStore} */ (store());
-        return Promise.all([s.removeItem(key(sid)).catch(function () {}), saveIndex()])
+        return Promise.all([s.removeItem(key(sid)).catch(function (e) { console.debug("cached beatmap not removed:", e); }), saveIndex()])
             .then(function () { notify(sid); });
     }
 

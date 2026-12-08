@@ -519,7 +519,7 @@
     document.documentElement.classList.add("mods-open");
     refresh();
     fit();
-    try { overlay.firstChild.focus({ preventScroll: true }); } catch (e) { /* ignore */ }
+    try { overlay.firstChild.focus({ preventScroll: true }); } catch (e) { console.debug("focus not moved into the mods panel:", e); }
   }
 
   function close() {
@@ -529,7 +529,7 @@
     document.documentElement.classList.remove("mods-open");
     for (var i = 0; i < inerted.length; ++i) inerted[i].inert = false;
     inerted = [];
-    try { if (lastFocus && lastFocus.focus) lastFocus.focus({ preventScroll: true }); } catch (e) { /* ignore */ }
+    try { if (lastFocus && lastFocus.focus) lastFocus.focus({ preventScroll: true }); } catch (e) { console.debug("focus not restored:", e); }
     lastFocus = null;
   }
 

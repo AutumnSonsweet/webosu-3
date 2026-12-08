@@ -182,7 +182,7 @@ function main() {
             sounds.onFailed = (source, error) => reject(new Error("hitsound " + source + ": " + (error && error.message || error)));
             sounds.load(urls);
         }));
-        soundQueue = job.catch(() => {});
+        soundQueue = job.catch(() => { /* the caller gets the failure (job): the queue goes on */ });
         return job;
     }
 

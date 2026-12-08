@@ -38,7 +38,7 @@
         try { return window.localStorage.getItem(key); } catch (e) { return null; }
     }
     function setLocal(key, value) {
-        try { window.localStorage.setItem(key, value); } catch (e) { /* blocked storage */ }
+        try { window.localStorage.setItem(key, value); } catch (e) { console.debug("data not saved in this browser (blocked storage):", e); }
     }
     function isSid(x) { return (typeof x === "number" && isFinite(x) && x >= 0) || (typeof x === "string" && /^\d+$/.test(x)); }
     function plainObject(x) { return !!x && typeof x === "object" && !Array.isArray(x); }

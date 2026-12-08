@@ -120,7 +120,7 @@
       el.hidden = false;
       el.scrollTop = 0;
       document.documentElement.classList.add("settings-open");
-      try { /** @type {HTMLElement} */ (el.firstChild).focus({ preventScroll: true }); } catch (e) { /* ignore */ }
+      try { /** @type {HTMLElement} */ (el.firstChild).focus({ preventScroll: true }); } catch (e) { console.debug("focus not moved into the settings panel:", e); }
     }, function (err) {
       console.warn("in-page settings unavailable, opening the page instead:", err);
       window.location.href = "settings.html";
@@ -133,7 +133,7 @@
     document.documentElement.classList.remove("settings-open");
     for (var i = 0; i < inerted.length; ++i) inerted[i].inert = false;
     inerted = [];
-    try { if (lastFocus instanceof HTMLElement) lastFocus.focus({ preventScroll: true }); } catch (e) { /* ignore */ }
+    try { if (lastFocus instanceof HTMLElement) lastFocus.focus({ preventScroll: true }); } catch (e) { console.debug("focus not restored:", e); }
     lastFocus = null;
     // The lists on this page came from the mirror chosen before.
     if (window.gamesettings && window.gamesettings.apiBrowsing !== browseAtOpen) {

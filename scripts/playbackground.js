@@ -29,8 +29,8 @@ export function installBackground(self) {
         const own = self.ownBackground;
         self.ownBackground = null;
         if (!own) return;
-        try { own.texture.destroy(true); } catch (e) { /* ignore */ }
-        try { own.bitmap.close(); } catch (e) { /* ignore */ }
+        try { own.texture.destroy(true); } catch (e) { console.debug("background texture not destroyed:", e); }
+        try { own.bitmap.close(); } catch (e) { console.debug("background bitmap not closed:", e); }
     };
     self.createBackground = function () {
 
@@ -73,7 +73,7 @@ export function installBackground(self) {
                 console.warn("background blur bake failed; using the live filter", e);
                 return null;
             } finally {
-                try { if (holder) holder.destroy({ children: true }); } catch (e) { /* ignore */ }
+                try { if (holder) holder.destroy({ children: true }); } catch (e) { console.debug("background holder not destroyed:", e); }
             }
         }
 
@@ -202,8 +202,8 @@ export function installBackground(self) {
                     el.preload = "auto";
                     el.src = url;
                     const cleanup = function () {
-                        try { el.pause(); } catch (e) {}
-                        try { URL.revokeObjectURL(url); } catch (e) {}
+                        try { el.pause(); } catch (e) { console.debug("video not paused:", e); }
+                        try { URL.revokeObjectURL(url); } catch (e) { console.debug("video URL not revoked:", e); }
                     };
                     el.addEventListener("error", function () {
                         console.error("background video element error");
@@ -227,8 +227,8 @@ export function installBackground(self) {
                             // finished loading first wins; the other
                             // path sees bgVideo and stands down)
                             if (my.background) {
-                                try { my.game.stage.removeChild(my.background); } catch (e) {}
-                                try { my.background.destroy(); } catch (e) {}
+                                try { my.game.stage.removeChild(my.background); } catch (e) { console.debug("background not removed:", e); }
+                                try { my.background.destroy(); } catch (e) { console.debug("background not destroyed:", e); }
                             }
                             my.background = sprite;
                             my.game.stage.addChildAt(my.background, 0);
@@ -247,13 +247,13 @@ export function installBackground(self) {
                     };
                     try {
                         const pr = el.play();
-                        if (pr && pr.catch) pr.catch(function () { /* autoplay policy */ });
-                    } catch (e) { /* ignore */ }
+                        if (pr && pr.catch) pr.catch(function (e) { console.debug("video not started (autoplay policy?):", e); });
+                    } catch (e) { console.debug("video not started:", e); }
                     if (el.readyState >= 2) {
                         build();
                     } else {
                         el.addEventListener("canplay", function h() {
-                            try { el.removeEventListener("canplay", h); } catch (e) {}
+                            try { el.removeEventListener("canplay", h); } catch (e) { console.debug("video canplay listener not removed:", e); }
                             build();
                         });
                     }
@@ -281,33 +281,37 @@ export function installBackground(self) {
                 return;
             }
             if (v.el.paused || force) {
-                try { v.el.currentTime = want; } catch (e) { /* ignore */ }
+                try { v.el.currentTime = want; }
+                catch (e) { if (!v.seekFailed) { v.seekFailed = true; console.debug("video not moved to the song's time:", e); } }
                 const pr = v.el.play();
-                if (pr && pr.catch) pr.catch(function () { /* autoplay policy */ });
+                if (pr && pr.catch) pr.catch(function (e) {
+                    if (!v.playFailed) { v.playFailed = true; console.debug("video not playing (autoplay policy?):", e); }
+                });
             } else if (Math.abs(v.el.currentTime - want) > 0.08) {
-                try { v.el.currentTime = want; } catch (e) { /* ignore */ }
+                try { v.el.currentTime = want; }
+                catch (e) { if (!v.seekFailed) { v.seekFailed = true; console.debug("video not moved to the song's time:", e); } }
             }
-        } catch (e) { /* ignore */ }
+        } catch (e) { if (!v.syncFailed) { v.syncFailed = true; console.debug("video not kept in time with the song:", e); } }
     };
     self.stopVideoBG = function () {
-        try { if (self._videoTimer) clearTimeout(self._videoTimer); } catch (e) {}
+        try { if (self._videoTimer) clearTimeout(self._videoTimer); } catch (e) { console.debug("video timer not cleared:", e); }
         self._videoTimer = null;
         const v = self.bgVideo;
         if (!v || !v.el) return;
-        try { v.el.pause(); } catch (e) {}
+        try { v.el.pause(); } catch (e) { console.debug("video not paused:", e); }
     };
     self.destroyVideoBG = function () {
         self.stopVideoBG();
         const v = self.bgVideo;
         self.bgVideo = null;
         if (!v) return;
-        try { if (v.url) URL.revokeObjectURL(v.url); } catch (e) {}
+        try { if (v.url) URL.revokeObjectURL(v.url); } catch (e) { console.debug("video URL not revoked:", e); }
         try {
             if (v.el) {
                 v.el.removeAttribute("src");
                 if (v.el.parentNode) v.el.parentNode.removeChild(v.el);
             }
-        } catch (e) {}
+        } catch (e) { console.debug("video element not removed:", e); }
     };
 
     // dimmed while the play runs; fading in from full brightness during
@@ -333,7 +337,7 @@ export function installBackground(self) {
     // the video starts with the song, after the lead-in (ms of song time);
     // the per-frame sync corrects drift
     self.startVideoAfter = function (leadin) {
-        try { if (self._videoTimer) clearTimeout(self._videoTimer); } catch (e) {}
+        try { if (self._videoTimer) clearTimeout(self._videoTimer); } catch (e) { console.debug("video timer not cleared:", e); }
         if (self.bgVideo || self.game.backgroundVideo) {
             self._videoTimer = setTimeout(function () { self.syncVideoBG(true); },
                 Math.max(0, leadin / self.playbackRate));
@@ -342,10 +346,10 @@ export function installBackground(self) {
     self.destroyBackground = function () {
         try {
             if (self.background) self.background.destroy();
-        } catch (e) { /* background may never have loaded */ }
+        } catch (e) { console.debug("background not destroyed (it may never have loaded):", e); }
         try {
             if (self.backgroundRT) self.backgroundRT.destroy(true);
-        } catch (e) { /* ignore */ }
+        } catch (e) { console.debug("background render texture not destroyed:", e); }
         self.backgroundRT = null;
         self.freeOwnBackground();
         self.destroyVideoBG();

@@ -98,9 +98,9 @@ function loadUserLists() {
 			// persist migrated form so old corrupt values don't linger
 			try {
 				if (item && !(Array.isArray(item))) {
-					localforage.setItem("likedsidset", window.liked_sid_set, function () {});
+					localforage.setItem("likedsidset", window.liked_sid_set, function (err) { if (err) console.debug("migrated liked list not saved:", err); });
 				}
-			} catch (e) { /* ignore */ }
+			} catch (e) { console.debug("migrated liked list not saved:", e); }
 		} else {
 			console.error("failed loading liked list");
 			window.liked_sid_set = [];

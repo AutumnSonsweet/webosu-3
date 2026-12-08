@@ -514,8 +514,8 @@
     function setToFetch(list) {
         toFetch = Promise.resolve(list);
         if (!window.localforage) return;
-        if (list.length) window.localforage.setItem(TO_FETCH_KEY, list, function () {});
-        else window.localforage.removeItem(TO_FETCH_KEY, function () {});
+        if (list.length) window.localforage.setItem(TO_FETCH_KEY, list, function (err) { if (err) console.debug("list of maps to fetch not saved:", err); });
+        else window.localforage.removeItem(TO_FETCH_KEY, function (err) { if (err) console.debug("list of maps to fetch not cleared:", err); });
     }
     if (window.batchDownload) window.batchDownload.onDone(function (sid, how) {
         if (how !== "keep") return;
@@ -587,7 +587,7 @@
             sortSel.appendChild(o);
         });
         var sortKey = "played";
-        try { var saved = localStorage.getItem("webosuLocalSort"); if (LOCAL_SORTS.some(function (s) { return s.id === saved; })) sortKey = saved; } catch (e) { /* ignore */ }
+        try { var saved = localStorage.getItem("webosuLocalSort"); if (LOCAL_SORTS.some(function (s) { return s.id === saved; })) sortKey = saved; } catch (e) { console.debug("local list order not read:", e); }
         sortSel.value = sortKey;
 
         var entries = [];       // cache.entries(), less what was deleted
@@ -851,7 +851,7 @@
         filterIn.oninput = layoutSoon;
         sortSel.onchange = function () {
             sortKey = sortSel.value;
-            try { localStorage.setItem("webosuLocalSort", sortKey); } catch (e) { /* ignore */ }
+            try { localStorage.setItem("webosuLocalSort", sortKey); } catch (e) { console.debug("local list order not saved:", e); }
             layout();
         };
         cache.init().then(function () {
@@ -982,7 +982,7 @@
         sortSel.value = HISTORY_SORTS.some(function (s) { return s.id === pref.sort; }) ? pref.sort : "newest";
         bestBox.checked = !!pref.best;
         function savePref() {
-            try { localStorage.setItem("webosuHistoryView", JSON.stringify({ sort: sortSel.value, best: bestBox.checked })); } catch (e) { /* ignore */ }
+            try { localStorage.setItem("webosuHistoryView", JSON.stringify({ sort: sortSel.value, best: bestBox.checked })); } catch (e) { console.debug("history view not saved:", e); }
         }
 
         function num(x) { var n = Number(x); return isFinite(n) && x !== null && x !== undefined && x !== "" ? n : null; }
@@ -1443,7 +1443,7 @@
                 c.sliders[i].value = v;
                 slide(i);
                 c.sliders[i].focus();
-                try { c.dual.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+                try { c.dual.setPointerCapture(e.pointerId); } catch (err) { console.debug("pointer not captured:", err); }
                 function move(ev) { c.sliders[i].value = valueAt(ev.clientX); slide(i); }
                 function up() {
                     c.dual.removeEventListener("pointermove", move);
@@ -1770,7 +1770,7 @@
             try {
                 var t = window.i18n ? window.i18n.t : function (x) { return x; };
                 window.webosuMenu.notify(JSON.parse(done).map(t).join(window.i18n && window.i18n.lang === "zh" ? "" : " "), { ms: 9000 });
-            } catch (e) { /* ignore */ }
+            } catch (e) { console.debug("import result not shown:", e); }
         };
         if (document.readyState === "complete") setTimeout(tell, 300);
         else window.addEventListener("load", function () { setTimeout(tell, 300); });
