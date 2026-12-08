@@ -312,8 +312,8 @@ test("touch play: a spinner turns with the finger turning most", async () => {
 });
 
 // a key event on the game window (no keygate.js here: the game listens there)
-function key(type, keyCode, repeat) {
-  const e = { type, keyCode, repeat: !!repeat, preventDefault() {}, stopPropagation() {} };
+function key(type, keyCode, repeat, code) {
+  const e = { type, keyCode, code: code || "", repeat: !!repeat, preventDefault() {}, stopPropagation() {} };
   (listeners[type] || []).slice().forEach((fn) => fn(e));
 }
 
@@ -336,5 +336,18 @@ test("keys: a fresh press of a key whose release never came hits again; losing f
   H.assert(!game.paused, "not paused");
   H.eq(game.K1down, false, "Z let go all the same: its release would go to another window");
   pb.keyCounter = counter;
+  pb.destroy();
+});
+
+test("keys: a release that comes as another keyCode (an input method's 229) still lets go", async () => {
+  const { game, pb } = await boot();
+  key("keydown", 88, false, "KeyX");
+  H.eq(game.K2down, true);
+  key("keyup", 229, false, "KeyX");
+  H.eq(game.K2down, false, "the same physical key let go");
+  key("keydown", 90, false, "KeyZ");
+  key("keyup", 229, false, "KeyQ");
+  H.eq(game.K1down, true, "another key's release does not");
+  key("keyup", 90, false, "KeyZ");
   pb.destroy();
 });

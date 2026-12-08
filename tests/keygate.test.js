@@ -35,6 +35,17 @@ test("keygate: relays to the handler only while one is set", () => {
   H.eq(seen.join(","), "keydown,keyup", "events while the handler was set");
 });
 
+test("keygate: keeps the last eight key events, for the performance report", () => {
+  const { window, added } = loadGate();
+  const fire = (type, code, keyCode, repeat) => added.filter((a) => a.type === type).forEach((a) => a.fn({ type, code, keyCode, repeat }));
+  fire("keydown", "KeyX", 88, false);
+  fire("keydown", "KeyX", 88, true);
+  fire("keyup", "KeyX", 229, false);
+  H.eq(window.hitKeyGate.recent.join(", "), "d KeyX 88, d KeyX 88 r, u KeyX 229");
+  for (let i = 0; i < 10; i++) fire("keydown", "KeyZ", 90, false);
+  H.eq(window.hitKeyGate.recent.length, 8, "no more than eight");
+});
+
 test("keygate: every page that can start a map loads it first in <head>", () => {
   const pages = fs.readdirSync(global.ROOT).filter((f) => f.endsWith(".html"));
   let checked = 0;

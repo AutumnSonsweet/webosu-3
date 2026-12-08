@@ -667,8 +667,12 @@ import { HitButtons, KEY, MOUSE, TOUCH } from './hitbuttons.js';
     // A fresh press (not an auto-repeat) of a key still held means its
     // release never came: let go in another window, or taken by a listener
     // before ours. It is a new press all the same, not one ignored as
-    // "held already", so the key keeps hitting.
+    // "held already", so the key keeps hitting. The note says which key
+    // events did come (keygate.js keeps the last few).
     var lostReleases = 0;
+    // the physical key (e.code) that pressed each: its release lets go even
+    // when it comes with another keyCode (229 from an input method)
+    var pressedBy = { K1: "", K2: "" };
     var keydownCallback = function (e) {
       if (playback.game.paused || playback.ended) return;
       var k1 = e.keyCode == playback.game.K1keycode;
@@ -679,15 +683,20 @@ import { HitButtons, KEY, MOUSE, TOUCH } from './hitbuttons.js';
       var button = k1 ? "K1" : "K2";
       if (!e.repeat && buttons.heldBy(button, KEY)) {
         buttons.release(button, KEY);
-        if (++lostReleases <= 3) note("key", button + " pressed again, its release never came");
+        if (++lostReleases <= 3) {
+          var seen = keyGate && keyGate.recent ? keyGate.recent.slice(0, -1).join(", ") : "";
+          note("key", button + " pressed again, its release never came" + (seen ? " (before: " + seen + ")" : ""));
+        }
       }
+      pressedBy[button] = e.code || "";
       if (!buttons.press(button, KEY)) return;
       countPress(k1 ? 0 : 1);
       checkClickdown(e);
     };
     var keyupCallback = function (e) {
-      if (e.keyCode == playback.game.K1keycode) buttons.release("K1", KEY);
-      else if (e.keyCode == playback.game.K2keycode) buttons.release("K2", KEY);
+      var code = e.code || "";
+      if (e.keyCode == playback.game.K1keycode || (code && code === pressedBy.K1)) buttons.release("K1", KEY);
+      else if (e.keyCode == playback.game.K2keycode || (code && code === pressedBy.K2)) buttons.release("K2", KEY);
       else return;
       e.preventDefault();
       e.stopPropagation();

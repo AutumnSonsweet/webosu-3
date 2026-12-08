@@ -5,6 +5,8 @@
 /** keygate.js: the hit-key listeners registered while the page loads. */
 interface HitKeyGate {
   handler: ((e: KeyboardEvent) => void) | null;
+  /** the last key events seen, oldest first ("u KeyX 88", "d KeyZ 90 r") */
+  recent: string[];
 }
 
 /** settings.js: the saved settings (only the fields checked files read). */
