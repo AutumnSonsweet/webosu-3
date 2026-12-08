@@ -403,6 +403,8 @@
         "Autoplay": "自动游玩",
         "Watch a (probably) perfect automated play.": "观看一局（大概）完美的自动游玩。",
         "OWC Skin Remake by": "OWC Skin Remake 作者 ",
+        "Beatmap colours": "谱面配色",
+        "Circles and sliders in the map's colours. Off: the skin's.": "打击圈和滑条使用谱面的颜色。关闭时使用皮肤的颜色。",
         "Hide circle numbers": "隐藏打击圈数字",
         "Hide \"Great\" (300s)": "隐藏「Great」（300）判定",
         "Hide connecting lines": "隐藏连接线",

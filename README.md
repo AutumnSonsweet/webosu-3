@@ -2,22 +2,22 @@
 
 <img src="icons/logo.png" width="96" alt="">
 
-# WebOsu 3
+# WebOsu-3
 
-osu! in the browser (osu!standard)
+Play osu! anywhere, on your phone or computer, right in the browser
 
 [Play now](https://autumnsonsweet.github.io/webosu-3/) | [简体中文](README.zh-CN.md)
 
 [![CI](https://github.com/AutumnSonsweet/webosu-3/actions/workflows/js-syntax.yml/badge.svg)](https://github.com/AutumnSonsweet/webosu-3/actions/workflows/js-syntax.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-<img src="screenshots/gameplay.gif" width="640" alt="WebOsu 3 playing Harumachi Clover (Swing Arrangement) [Extra] on autoplay, with the OWC skin">
+<img src="screenshots/gameplay.gif" width="640" alt="WebOsu-3 playing Harumachi Clover (Swing Arrangement) [Extra] on autoplay, with the OWC skin">
 
 </div>
 
 ## About
 
-WebOsu 3 carries on from [WebOsu-2](https://github.com/WebOsu-2/webosu-2.github.io), which grew out of [WebOsu](https://github.com/111116/webosu) by 111116. WebOsu-2 was discontinued in October 2026, when its maintainers moved on to [wosu!](https://github.com/Mostlime12195/wosu).
+WebOsu-3 carries on from [WebOsu-2](https://github.com/WebOsu-2/webosu-2.github.io), which grew out of [WebOsu](https://github.com/111116/webosu) by 111116. WebOsu-2 was discontinued in October 2026, when its maintainers moved on to [wosu!](https://github.com/Mostlime12195/wosu).
 
 It is an unofficial implementation of [osu!](https://osu.ppy.sh). Only the standard mode is supported, and scoring and judgement differ from the official client.
 
@@ -25,7 +25,7 @@ It is an unofficial implementation of [osu!](https://osu.ppy.sh). Only the stand
 
 ### Beatmaps
 
-- Search through SayoBot with advanced filters: status, genre and language, and ranges of stars, AR, OD, CS, HP, length and BPM. The search is kept in the URL, so you can bookmark it.
+- Search through SayoBot with advanced filters: status, genre and language, and ranges of stars, AR, OD, CS, HP, length and BPM.
 - Downloaded beatmaps are cached in the browser (256 MB by default) and open without downloading again.
 - Batch download, into the cache or as `.osz` files.
 - Play history with the grade, mods, pp and accuracy of every play. Filter it, sort it, or play a map again.
@@ -36,13 +36,13 @@ It is an unofficial implementation of [osu!](https://osu.ppy.sh). Only the stand
 - A mods screen (F1) with the usual mods and McOsu-style fine control over speed, CS, AR, OD and HP.
 - Live pp, star rating, unstable rate and more while you play, plus a key counter and a hit error meter.
 - Two built-in skins: WebOsu's default and [OWC Skin Remake](https://skins.osuck.net/skins/3301).
-- Tuned for performance: objects are created as they come and released once done; clicks are judged by when they happened, and slider sounds follow the music clock, so neither drifts when frames drop.
+- Tuned for performance.
 
 <p align="center"><img src="screenshots/mods-en.png" width="720" alt="The mods screen with DoubleTime and Hidden selected"></p>
 
 ### Phones
 
-- Touch play as in osu!droid: every finger is a cursor of its own, so one hand can hold the objects while the other taps anywhere.
+- Multi-finger touch play modelled on osu!droid.
 - Scrolling, zooming, long-press menus and other browser gestures are off during play.
 
 ### Other

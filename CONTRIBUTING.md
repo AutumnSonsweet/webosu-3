@@ -1,4 +1,4 @@
-# Contributing to WebOsu 3
+# Contributing to WebOsu-3
 ## Intro
 First off, thank you for considering contributing to WebOsu. It's people like you that makes WebOsu such a great product.
 

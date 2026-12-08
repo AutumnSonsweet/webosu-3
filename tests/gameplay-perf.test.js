@@ -642,6 +642,44 @@ test("gameplay-perf: a bundled osu! skin judges whole objects and shows its HUD 
   }
 });
 
+test("gameplay-perf: the skin's combo colours unless Beatmap colours is on", async () => {
+  const MAP = [0xff4d4d, 0xff8040, 0x0000a2]; // the fixture's [Colours]
+  const hex = (a) => a.map((c) => c.toString(16)).join(",");
+  const tintOfFirst = (pb) => {
+    runMap(pb, () => {});
+    const h = pb.hits.find((x) => x.base);
+    return h.base.tint === pb.comboColours[h.combo % pb.comboColours.length];
+  };
+  let r = await boot({ autoplay: true, beatmapColours: true });
+  H.eq(hex(r.pb.comboColours), hex(MAP), "the map's colours when asked for");
+  H.assert(tintOfFirst(r.pb), "circles take them");
+  r.pb.destroy();
+  r = await boot({ autoplay: true });
+  H.eq(hex(r.pb.comboColours), "609f9f,c0c0c0,80ffff,8bbfde", "WebOsu's skin colours by default");
+  r.pb.destroy();
+  const T = () => new PIXI.Texture({ source: new PIXI.TextureSource({ width: 4, height: 4 }) });
+  global.window.SkinStable = {
+    textures: {}, followpointFrames: null, numbers: null, judgements: {}, particles: new Set(),
+    scoreFont: null, comboFont: null, scoreOverlap: 0, comboOverlap: 0,
+    scorebar: { bg: T(), colour: T() }, spinner: null, inputOverlay: null,
+    combos: null, sliderBorder: null, sliderTrackOverride: null, cursorTrail: null,
+  };
+  try {
+    r = await boot({ autoplay: true });
+    H.eq(hex(r.pb.comboColours), "ffc000,ca00,127cff,f21839", "an osu! skin without colours: osu!'s default ones");
+    r.pb.destroy();
+    global.window.SkinStable.combos = [0x123456, 0x654321];
+    r = await boot({ autoplay: true });
+    H.eq(hex(r.pb.comboColours), "123456,654321", "the skin's own");
+    r.pb.destroy();
+    r = await boot({ autoplay: true, beatmapColours: true });
+    H.eq(hex(r.pb.comboColours), hex(MAP), "or the map's");
+    r.pb.destroy();
+  } finally {
+    global.window.SkinStable = null;
+  }
+});
+
 test("gameplay-perf: high precision mouse aims by raw movement and lets go to pause", async () => {
   // a canvas that can be locked, on a 200% display
   const docListeners = {};
