@@ -214,8 +214,12 @@ import {
                 if (self.sliderTransform) SliderMesh.prototype.resetTransform(self.sliderTransform(), self.sliderRadiusPx());
             }
 
+            // Keys and buttons let go in another window send no release
+            // here: everything lets go now, paused or not (a map already
+            // paused, or one whose music is not playing, does not pause).
             var blurCallback = function (e) {
                 playNote("blur", "the window lost focus");
+                releaseHeldInputs();
                 if (self.audioReady)
                     self.pause("blur");
             };

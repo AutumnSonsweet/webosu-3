@@ -1,5 +1,6 @@
 // Touch play wired into a REAL Playback (playerActions.js + touchinput.js):
-// a phone held sideways, touch events dispatched on the game window. The
+// a phone held sideways, touch events dispatched on the game window (and
+// the hit keys, at the end). The
 // state machine itself is covered in touchinput.test.js. The beatmap
 // fixture: see headless-game.test.js.
 "use strict";
@@ -307,5 +308,33 @@ test("touch play: a spinner turns with the finger turning most", async () => {
   H.near(hit.rotation, Math.PI / 6 - 31 * Math.PI / 180, 1e-9, "a finger lifting: the other turns it back");
   pb.spinWithFingers(hit, [at(2, 150, 200), at(3, 90, 50)]);
   H.near(hit.rotationProgress, Math.PI / 6 + 31 * Math.PI / 180, 1e-9, "a finger landing adds nothing");
+  pb.destroy();
+});
+
+// a key event on the game window (no keygate.js here: the game listens there)
+function key(type, keyCode, repeat) {
+  const e = { type, keyCode, repeat: !!repeat, preventDefault() {}, stopPropagation() {} };
+  (listeners[type] || []).slice().forEach((fn) => fn(e));
+}
+
+test("keys: a fresh press of a key whose release never came hits again; losing focus lets go", async () => {
+  const { game, pb } = await boot();
+  const presses = [];
+  const counter = pb.keyCounter;
+  pb.keyCounter = { press: (i) => presses.push(i) };
+  key("keydown", 88);
+  key("keydown", 88, true);
+  H.eq(presses.join(","), "1", "an auto-repeat is the same press");
+  key("keydown", 88); // the release before it was lost
+  H.eq(presses.join(","), "1,1", "a new press, not one ignored as held already");
+  key("keyup", 88);
+  H.eq(game.K2down, false, "and its release lets go");
+  key("keydown", 90);
+  H.eq(game.K1down, true);
+  pb.osu.audio.pause(); // the music stopped: the window losing focus cannot pause
+  (listeners.blur || []).slice().forEach((fn) => fn({ type: "blur" }));
+  H.assert(!game.paused, "not paused");
+  H.eq(game.K1down, false, "Z let go all the same: its release would go to another window");
+  pb.keyCounter = counter;
   pb.destroy();
 });
