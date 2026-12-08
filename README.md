@@ -4,7 +4,7 @@
 
 # WebOsu-3
 
-Play osu! anywhere, on your phone or computer, right in the browser
+Play a round of osu! anytime, anywhere, on your phone or computer
 
 [Play now](https://autumnsonsweet.github.io/webosu-3/) | [简体中文](README.zh-CN.md)
 

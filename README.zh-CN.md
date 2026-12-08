@@ -4,7 +4,7 @@
 
 # WebOsu-3
 
-随时随地来一局 osu!，手机、电脑打开网页就能玩
+随时随地，用手机或电脑来一局 osu!
 
 [在线游玩](https://autumnsonsweet.github.io/webosu-3/) | [English](README.md)
 
