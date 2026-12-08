@@ -5,19 +5,22 @@
 // Classic script. window.oszCache:
 //   init()            starts once localforage is there (jsloader.js calls
 //                     it after loading it; safe to call more than once)
-//   has(sid)          the entry {size, time, added, video, meta} or null
-//                     (null until the index has loaded)
+//   has(sid)          the entry {size, time, added, video, stripped, meta}
+//                     or null (null until the index has loaded)
 //   get(sid, {needVideo, keepTime}) -> Promise<Blob | null>: null when
 //                     absent, or when a copy with video is wanted and the
 //                     one kept was downloaded without. It counts as played
 //                     (last to go), unless keepTime (saving it as a file)
-//   put(sid, blob, {video, meta}) -> Promise<boolean>: keeps it, first
-//                     letting go of the least recently played maps to stay
-//                     under the size limit; false when it does not fit or
-//                     the cache is off. meta: {title, artist, creator}, so
-//                     the Local view can sort and filter without the network
+//   put(sid, blob, {video, stripped, meta}) -> Promise<boolean>: keeps
+//                     it, first letting go of the least recently played maps
+//                     to stay under the size limit; false when it does not
+//                     fit or the cache is off. stripped: the files the game
+//                     never opens were left out (scripts/oszstrip.js), so
+//                     it is no copy to save as an .osz. meta: {title, artist,
+//                     creator}, so the Local view can sort and filter
+//                     without the network
 //   setMeta(sid, meta) the same for a map kept before meta was saved
-//   entries()         [{sid, size, time, added, video, meta}], last played
+//   entries()         [{sid, size, time, added, video, stripped, meta}], last played
 //                     first (time: last played; added: first kept)
 //   remove(sid), clear(), usage() -> {count, bytes}, limitBytes(),
 //   enforceLimit()    after the limit setting changes
@@ -167,6 +170,7 @@
             }).then(function () {
                 var now = Date.now();
                 var entry = { size: blob.size, time: now, added: (old && old.added) || now, video: !!(opts && opts.video) };
+                if (opts && opts.stripped) entry.stripped = true;
                 var meta = cleanMeta(opts && opts.meta) || (old && old.meta);
                 if (meta) entry.meta = meta;
                 index[sid] = entry;
@@ -226,12 +230,12 @@
         limitBytes: limitBytes,
         enforceLimit: enforceLimit,
         isReady: function () { return !!index; },
-        // [{sid, size, time, added, video, meta}], the most recently played first
+        // [{sid, size, time, added, video, stripped, meta}], the most recently played first
         entries: function () {
             if (!index) return [];
             return Object.keys(index).map(function (sid) {
                 var e = index[sid];
-                return { sid: sid, size: e.size || 0, time: e.time || 0, added: e.added || e.time || 0, video: !!e.video,
+                return { sid: sid, size: e.size || 0, time: e.time || 0, added: e.added || e.time || 0, video: !!e.video, stripped: !!e.stripped,
                     meta: e.meta ? { title: e.meta.title, artist: e.meta.artist, creator: e.meta.creator } : null };
             }).sort(function (a, b) { return b.time - a.time; });
         },

@@ -106,6 +106,18 @@ test("batch: Save .osz saves files, keeps nothing, and a kept copy is not counte
   H.deepEq(notices, ["Saved 2 .osz."]);
 });
 
+test("batch: Save .osz downloads a trimmed kept copy again, whole", async () => {
+  reset();
+  kept["33"] = { size: 1, stripped: true };
+  B.add([{ sid: 33, setdata: { artist: "C", title: "V" } }], "save");
+  await tick();
+  H.deepEq(gets, [], "the kept copy is not read");
+  H.eq(calls.length, 1, "fetched");
+  H.assert(calls[0].b.noCache, "and not kept");
+  await answer(0);
+  H.deepEq(saves, ["33 C - V.osz"]);
+});
+
 test("batch: with the cache off, nothing goes into Local", () => {
   reset();
   limit = 0;

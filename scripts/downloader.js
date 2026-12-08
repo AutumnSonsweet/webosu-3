@@ -265,12 +265,17 @@ function fetchOsz(box, wantVideo, deliver) {
             bar.className = "finished";
             retireDownloadLine(container, 2500);
             setCardProgress(box, 1);
-            // kept for next time (not a batch's Save .osz); box.cached
-            // tells whether it was (scripts/batchdownload.js)
+            // kept for next time (not a batch's Save .osz) without the files
+            // the game never opens (scripts/oszstrip.js); box.cached tells
+            // whether it was (scripts/batchdownload.js)
             const sd = box.setdata || {};
             if (window.oszCache && !box.noCache) {
-                box.cached = window.oszCache.put(box.sid, blob, { video: wantVideo,
-                    meta: { title: sd.title, artist: sd.artist, creator: sd.creator } });
+                const trim = typeof window.stripOsz === "function"
+                    ? window.stripOsz(blob, { video: wantVideo }) : Promise.resolve(null);
+                box.cached = trim.then(function (small) {
+                    return window.oszCache.put(box.sid, small || blob, { video: wantVideo, stripped: !!small,
+                        meta: { title: sd.title, artist: sd.artist, creator: sd.creator } });
+                });
                 // once kept, the card lets go of the download (held in
                 // memory for as long as the card exists): the next pick
                 // opens the kept copy, which the browser reads from disk
