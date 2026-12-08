@@ -1,0 +1,132 @@
+// What is drawn over a play: the score line, the hit error meter, the
+// progress, the key counter, the statistics with live pp, the break
+// countdown, the volume and loading menus, and an osu! skin's own HUD.
+// Part of Playback, set up on it: installHud(playback, ...) makes the
+// overlays and adds the methods below; the overlays stay on the playback
+// (scoreOverlay, errorMeter, progressOverlay, keyCounter, liveStats,
+// statsOverlay, breakOverlay, volumeMenu, loadingMenu, stableHud), where
+// the play, the input and the tests use them. Their per-frame updates stay
+// in Playback.render, in its order: the score line drains HP as it
+// updates, so its place against the judging matters.
+// Reads playback.hits, .wait, .difficulty, .playbackRate, .relax,
+// .autopilot, .autoplay, .HP, .CS, .GreatTime, .GoodTime, .MehTime, .game.
+import ScoreOverlay from './overlay/score.js';
+import VolumeMenu from './overlay/volume.js';
+import LoadingMenu from './overlay/loading.js';
+import BreakOverlay from './overlay/break.js';
+import ProgressOverlay from './overlay/progress.js';
+import KeyCounterOverlay from './overlay/keycounter.js';
+import ErrorMeterOverlay from './overlay/hiterrormeter.js';
+import StatsOverlay, { LIVE_STATS } from './overlay/stats.js';
+import { LiveStats } from './pp/live.js';
+import StableHud from './overlay/stablehud.js';
+
+/**
+ * Makes the overlays, once the difficulty and the timing windows are known.
+ * scoreModMultiplier: the mods' score multiplier (mods.js scoreMultiplier).
+ */
+export function installHud(self, game, track, scoreModMultiplier) {
+    const size = () => ({ width: game.window.innerWidth, height: game.window.innerHeight });
+    self.loadingMenu = new LoadingMenu(size(), track);
+    self.volumeMenu = new VolumeMenu(size());
+    self.breakOverlay = new BreakOverlay(size());
+    self.progressOverlay = new ProgressOverlay(size(), self.hits[0].time - 1500, self.hits[self.hits.length - 1].endTime);
+    self.keyCounter = game.showKeyCounter === false ? null
+        : new KeyCounterOverlay(size(), window.SkinStable || null);
+    self.scoreOverlay = new ScoreOverlay(size(), self.HP, scoreModMultiplier);
+    self.errorMeter = new ErrorMeterOverlay(size(), self.GreatTime, self.GoodTime, self.MehTime);
+    // McOsu's statistics at the left edge, with live pp
+    // (overlay/stats.js, pp/live.js); the difficulty after each
+    // object is worked out here, once, while the song loads
+    self.liveStats = null;
+    self.statsOverlay = null;
+    // also at the end of a play without the pp lines, for History
+    self.liveStatsOpts = {
+        hits: self.hits, difficulty: self.difficulty, rate: self.playbackRate,
+        sliderTickRate: track.difficulty.SliderTickRate || 1,
+        hidden: !!game.hidden, relax: self.relax, autopilot: self.autopilot,
+    };
+    const statItems = Array.isArray(game.hudStats) ? game.hudStats : [];
+    if (statItems.length) {
+        if (statItems.some((id) => LIVE_STATS.indexOf(id) !== -1)) {
+            try {
+                self.liveStats = new LiveStats(self.liveStatsOpts);
+            } catch (e) { console.warn("live pp unavailable:", e); }
+        }
+        self.statsOverlay = new StatsOverlay(size(), {
+            items: statItems,
+            live: self.liveStats,
+            ar: self.difficulty.effectiveAR, od: self.difficulty.effectiveOD,
+            cs: self.CS, hp: self.HP,
+            window300: self.GreatTime / self.playbackRate,
+            timing: track.timingPoints.map((t) => ({ time: t.offset, bpm: 60000 / t.trueMillisecondsPerBeat })),
+            rate: self.playbackRate,
+        });
+    }
+    self.stableHud = null;
+
+    // onto the stage, over the game field (added just before); an osu!
+    // skin with a score font shows its HUD in place of WebOsu's score line
+    // and timer
+    self.addHud = function () {
+        const stage = self.game.stage;
+        stage.addChild(self.scoreOverlay);
+        stage.addChild(self.errorMeter);
+        stage.addChild(self.progressOverlay);
+        if (self.keyCounter) stage.addChild(self.keyCounter);
+        if (self.statsOverlay) stage.addChild(self.statsOverlay);
+        stage.addChild(self.breakOverlay);
+        stage.addChild(self.volumeMenu);
+        stage.addChild(self.loadingMenu);
+        const stableSkin = window.SkinStable || null;
+        if (stableSkin && stableSkin.scoreFont && stableSkin.scoreFont['0']) {
+            self.stableHud = new StableHud(size(), stableSkin, self.scoreOverlay, {
+                start: -self.wait, first: self.hits[0].time, end: self.hits[self.hits.length - 1].endTime,
+            });
+            self.scoreOverlay.renderable = false;
+            self.progressOverlay.renderable = false;
+            stage.addChildAt(self.stableHud, stage.getChildIndex(self.scoreOverlay) + 1);
+        }
+    };
+
+    self.resizeHud = function (windowfield) {
+        self.scoreOverlay.resize(windowfield);
+        self.errorMeter.resize(windowfield);
+        self.loadingMenu.resize(windowfield);
+        self.volumeMenu.resize(windowfield);
+        self.breakOverlay.resize(windowfield);
+        self.progressOverlay.resize(windowfield);
+        if (self.keyCounter) self.keyCounter.resize(windowfield);
+        if (self.statsOverlay) self.statsOverlay.resize(windowfield);
+        if (self.stableHud) self.stableHud.resize(windowfield);
+    };
+
+    // each frame of play: the keys held, for the key counter
+    self.updateKeyCounter = function () {
+        const kc = self.keyCounter;
+        if (!kc) return;
+        const g = self.game;
+        // Autoplay presses through game.down alone
+        const held = kc.held || (kc.held = [false, false, false, false]);
+        if (self.autoplay) {
+            held[0] = g.down && kc.autoAction === 0;
+            held[1] = g.down && kc.autoAction === 1;
+            held[2] = held[3] = false;
+        } else {
+            held[0] = g.K1down; held[1] = g.K2down; held[2] = g.M1down; held[3] = g.M2down;
+        }
+        kc.update(held);
+    };
+
+    self.destroyHud = function (opt) {
+        self.scoreOverlay.destroy(opt);
+        self.errorMeter.destroy(opt);
+        self.loadingMenu.destroy(opt);
+        self.volumeMenu.destroy(opt);
+        self.breakOverlay.destroy(opt);
+        self.progressOverlay.destroy(opt);
+        if (self.keyCounter) self.keyCounter.destroy(opt);
+        if (self.stableHud) self.stableHud.destroy(opt);
+        if (self.statsOverlay) self.statsOverlay.destroy(opt);
+    };
+}

@@ -433,3 +433,32 @@ test("headless: Hard Rock reflects the real map across the X-axis", async () => 
   H.eq(pb.HP, Math.min(track.difficulty.HPDrainRate * 1.4, 10), "HR HP");
   pb.destroy();
 });
+
+test("headless: the HUD sits over the game field in its order, follows a resize, and goes with the play", async () => {
+  const { game, pb } = await bootTrack("Normal");
+  const at = (o) => game.stage.children.indexOf(o);
+  const order = [pb.gamefield, pb.scoreOverlay, pb.errorMeter, pb.progressOverlay, pb.keyCounter,
+    pb.breakOverlay, pb.volumeMenu, pb.loadingMenu];
+  for (let i = 0; i < order.length; ++i) H.assert(at(order[i]) !== -1, "on the stage: #" + i);
+  for (let i = 1; i < order.length; ++i) H.assert(at(order[i - 1]) < at(order[i]), "under the next one: #" + i);
+  H.eq(pb.stableHud, null, "no osu! skin: WebOsu's own score line");
+  H.eq(pb.scoreOverlay.renderable, true, "and it is drawn");
+
+  // the keys held, for the key counter: the player's, or autoplay's one
+  game.K1down = false; game.K2down = true; game.M1down = false; game.M2down = true;
+  pb.updateKeyCounter();
+  H.deepEq(pb.keyCounter.held, [false, true, false, true], "the player's keys");
+  pb.autoplay = true;
+  game.down = true;
+  pb.keyCounter.autoAction = 0;
+  pb.updateKeyCounter();
+  H.deepEq(pb.keyCounter.held, [true, false, false, false], "autoplay presses its key alone");
+  pb.autoplay = false;
+
+  pb.resizeHud({ width: 800, height: 600 });
+  H.eq(pb.scoreOverlay.field.width, 800, "the score line laid out for the new size");
+
+  const overlays = order.slice(1);
+  pb.destroy();
+  for (let i = 0; i < overlays.length; ++i) H.assert(overlays[i].destroyed, "destroyed with the play: #" + i);
+});

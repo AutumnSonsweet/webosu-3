@@ -10,19 +10,11 @@ import * as PIXI from './lib/pixi.mjs';
 import setPlayerActions from './playerActions.js';
 import SliderMesh from './SliderMesh.js';
 import { installBackground } from './playbackground.js';
+import { installHud } from './playhud.js';
 import { TimedSounds, lookaheadMs, fxTimeFor, startSampleAt } from './timedsounds.js';
-import ScoreOverlay from './overlay/score.js';
-import VolumeMenu from './overlay/volume.js';
-import LoadingMenu from './overlay/loading.js';
-import BreakOverlay from './overlay/break.js';
-import ProgressOverlay from './overlay/progress.js';
-import KeyCounterOverlay from './overlay/keycounter.js';
-import ErrorMeterOverlay from './overlay/hiterrormeter.js';
-import StatsOverlay, { LIVE_STATS } from './overlay/stats.js';
 import { LiveStats, objectResult } from './pp/live.js';
 import { resolveGameplayMods, resolveDifficulty, scoreMultiplier, cloneHitForMods } from './mods.js';
 import { numberAnchors, NUMBER_SCALE, DEFAULT_COMBO_COLOURS, WEBOSU_COMBO_COLOURS } from './skin.js';
-import StableHud from './overlay/stablehud.js';
 import {
     ComboJudge, newJudgementSprite, showJudgementSprite, updateJudgementSprite,
     StableSpinner, followPointDistances, followPointPreempt, FOLLOW_FRAME_MS,
@@ -140,12 +132,6 @@ import {
             game.mouseX = 512 / 2;
             game.mouseY = 384 / 2;
             game.trailSnap = true; // a jump, not a movement: no trail across it
-            self.loadingMenu = new LoadingMenu({ width: game.window.innerWidth, height: game.window.innerHeight }, track);
-            self.volumeMenu = new VolumeMenu({ width: game.window.innerWidth, height: game.window.innerHeight });
-            self.breakOverlay = new BreakOverlay({ width: game.window.innerWidth, height: game.window.innerHeight });
-            self.progressOverlay = new ProgressOverlay({ width: game.window.innerWidth, height: game.window.innerHeight }, this.hits[0].time - 1500, this.hits[this.hits.length - 1].endTime);
-            self.keyCounter = game.showKeyCounter === false ? null
-                : new KeyCounterOverlay({ width: game.window.innerWidth, height: game.window.innerHeight }, window.SkinStable || null);
 
             // Skip-intro button for maps with a long lead-in.
             // (Feature request: "skip at start".)
@@ -196,15 +182,7 @@ import {
                 window.app.renderer.resize(window.innerWidth, window.innerHeight);
                 if (self.audioReady) self.pause("resize");
                 self.calcSize();
-                self.scoreOverlay.resize({ width: window.innerWidth, height: window.innerHeight });
-                self.errorMeter.resize({ width: window.innerWidth, height: window.innerHeight });
-                self.loadingMenu.resize({ width: window.innerWidth, height: window.innerHeight });
-                self.volumeMenu.resize({ width: window.innerWidth, height: window.innerHeight });
-                self.breakOverlay.resize({ width: window.innerWidth, height: window.innerHeight });
-                self.progressOverlay.resize({ width: window.innerWidth, height: window.innerHeight });
-                if (self.keyCounter) self.keyCounter.resize({ width: window.innerWidth, height: window.innerHeight });
-                if (self.statsOverlay) self.statsOverlay.resize({ width: window.innerWidth, height: window.innerHeight });
-                if (self.stableHud) self.stableHud.resize({ width: window.innerWidth, height: window.innerHeight });
+                self.resizeHud({ width: window.innerWidth, height: window.innerHeight });
 
                 self.fitBackground();
 
@@ -235,41 +213,14 @@ import {
 
             const scoreModMultiplier = scoreMultiplier(self.mods, game.hidden);
 
-            self.scoreOverlay = new ScoreOverlay({ width: game.window.innerWidth, height: game.window.innerHeight }, this.HP, scoreModMultiplier);
             self.circleRadius = (109 - 9 * this.CS) / 2; // unit: osu! pixel
             self.hitSpriteScale = self.circleRadius / 60;
             self.MehTime = self.difficulty.windows.meh;
             self.GoodTime = self.difficulty.windows.good;
             self.GreatTime = self.difficulty.windows.great;
-            self.errorMeter = new ErrorMeterOverlay({ width: game.window.innerWidth, height: game.window.innerHeight }, this.GreatTime, this.GoodTime, this.MehTime);
-            // McOsu's statistics at the left edge, with live pp
-            // (overlay/stats.js, pp/live.js); the difficulty after each
-            // object is worked out here, once, while the song loads
-            self.liveStats = null;
-            self.statsOverlay = null;
-            // also at the end of a play without the pp lines, for History
-            self.liveStatsOpts = {
-                hits: self.hits, difficulty: self.difficulty, rate: self.playbackRate,
-                sliderTickRate: track.difficulty.SliderTickRate || 1,
-                hidden: !!game.hidden, relax: self.relax, autopilot: self.autopilot,
-            };
-            const statItems = Array.isArray(game.hudStats) ? game.hudStats : [];
-            if (statItems.length) {
-                if (statItems.some((id) => LIVE_STATS.indexOf(id) !== -1)) {
-                    try {
-                        self.liveStats = new LiveStats(self.liveStatsOpts);
-                    } catch (e) { console.warn("live pp unavailable:", e); }
-                }
-                self.statsOverlay = new StatsOverlay({ width: game.window.innerWidth, height: game.window.innerHeight }, {
-                    items: statItems,
-                    live: self.liveStats,
-                    ar: self.difficulty.effectiveAR, od: self.difficulty.effectiveOD,
-                    cs: this.CS, hp: this.HP,
-                    window300: this.GreatTime / self.playbackRate,
-                    timing: track.timingPoints.map((t) => ({ time: t.offset, bpm: 60000 / t.trueMillisecondsPerBeat })),
-                    rate: self.playbackRate,
-                });
-            }
+            // the score line, the error meter, the statistics, the menus
+            // over the play (playhud.js)
+            installHud(self, game, track, scoreModMultiplier);
             self.approachTime = self.difficulty.approachTime; // time of sliders/hitcircles and approach circles approaching
             self.approachFadeInTime = Math.min(800, self.approachTime); // duration of approach circles fading in, at beginning of approaching
             for (let i = 0; i < self.hits.length; ++i) {
@@ -685,14 +636,7 @@ import {
                 SliderBorder = convertcolor(track.colors.SliderBorder);
 
             self.game.stage.addChild(this.gamefield);
-            self.game.stage.addChild(this.scoreOverlay);
-            self.game.stage.addChild(this.errorMeter);
-            self.game.stage.addChild(this.progressOverlay);
-            if (this.keyCounter) self.game.stage.addChild(this.keyCounter);
-            if (this.statsOverlay) self.game.stage.addChild(this.statsOverlay);
-            self.game.stage.addChild(this.breakOverlay);
-            self.game.stage.addChild(this.volumeMenu);
-            self.game.stage.addChild(this.loadingMenu);
+            self.addHud();
 
             // A bundled osu! skin (scripts/skin.js), fixed for this play: its
             // texture for a gameplay sprite, else WebOsu's.
@@ -718,16 +662,6 @@ import {
             // the skin's judgements, keyed '0', '50', '100', '100k', '300'...
             self.skinJudgements = stableSkin && stableSkin.judgements[300] && stableSkin.judgements[0] ? stableSkin.judgements : null;
             self.comboJudge = new ComboJudge();
-            // its HUD in place of WebOsu's score line and timer
-            self.stableHud = null;
-            if (stableSkin && stableSkin.scoreFont && stableSkin.scoreFont['0']) {
-                self.stableHud = new StableHud({ width: game.window.innerWidth, height: game.window.innerHeight }, stableSkin, self.scoreOverlay, {
-                    start: -self.wait, first: self.hits[0].time, end: self.hits[self.hits.length - 1].endTime,
-                });
-                self.scoreOverlay.renderable = false;
-                self.progressOverlay.renderable = false;
-                self.game.stage.addChildAt(self.stableHud, self.game.stage.getChildIndex(self.scoreOverlay) + 1);
-            }
 
             // creating hit objects
             this.createHitCircle = function (hit) {
@@ -1870,19 +1804,7 @@ import {
                         this.game.updatePlayerActions(time);
                         if (!this.stableHud) this.progressOverlay.update(time);
                         this.errorMeter.update(time);
-                        if (this.keyCounter) {
-                            const g = this.game, kc = this.keyCounter;
-                            // Autoplay presses through game.down alone
-                            const held = kc.held || (kc.held = [false, false, false, false]);
-                            if (this.autoplay) {
-                                held[0] = g.down && kc.autoAction === 0;
-                                held[1] = g.down && kc.autoAction === 1;
-                                held[2] = held[3] = false;
-                            } else {
-                                held[0] = g.K1down; held[1] = g.K2down; held[2] = g.M1down; held[3] = g.M2down;
-                            }
-                            kc.update(held);
-                        }
+                        self.updateKeyCounter();
                         if (this.statsOverlay) this.statsOverlay.update(time, this.scoreOverlay.maxcombo);
                         self.syncVideoBG(false);
                     }
@@ -1959,15 +1881,7 @@ import {
                     }
                 });
                 let opt = { children: true, texture: false }
-                self.scoreOverlay.destroy(opt);
-                self.errorMeter.destroy(opt);
-                self.loadingMenu.destroy(opt);
-                self.volumeMenu.destroy(opt);
-                self.breakOverlay.destroy(opt);
-                self.progressOverlay.destroy(opt);
-                if (self.keyCounter) self.keyCounter.destroy(opt);
-                if (self.stableHud) self.stableHud.destroy(opt);
-                if (self.statsOverlay) self.statsOverlay.destroy(opt);
+                self.destroyHud(opt);
                 self.gamefield.destroy(opt);
                 self.destroyBackground();
                 // remove skip-intro button
