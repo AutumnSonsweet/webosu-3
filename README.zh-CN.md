@@ -48,7 +48,7 @@ WebOsu-3 在 [WebOsu-2](https://github.com/WebOsu-2/webosu-2.github.io) 的基�
 ### 其他
 
 - 中文和英文界面
-- 设置、收藏和游玩历史可以导出，方便换设备
+- 设置、收藏和游玩历史可以导出，方便在设备间进行迁移
 
 ## 常见问题
 
@@ -73,15 +73,6 @@ python -m http.server 8000
 ```
 
 然后访问 http://127.0.0.1:8000/。
-
-## 开发
-
-```sh
-node tests/run.js                  # 运行测试，只需要 Node.js
-npx -p typescript@5.9.3 tsc -p .   # 类型检查
-```
-
-推送到 `master` 后，GitHub Actions 会运行测试和检查，并把压缩后的文件发布到 `gh-pages` 分支。
 
 ## 致谢
 

@@ -60,6 +60,29 @@ function makeTexture(img, resolution) {
     });
 }
 
+// osu!'s default hit circle, which osu! shows for a skin without one: a
+// plain white disc (tinted with the combo colour) 106/128 of the image's
+// half width, its edge under the overlay's ring. Drawn here at 4x (512 px
+// for the 128 1x pixels of the image) rather than resampled from a file.
+export const CLASSIC_DISC_RADIUS = 106 / 128;
+async function classicDiscTexture(unitsPerPixel) {
+    const size = 512;
+    let canvas = null;
+    if (typeof OffscreenCanvas === 'function') canvas = new OffscreenCanvas(size, size);
+    else if (typeof document !== 'undefined' && document.createElement) {
+        canvas = document.createElement('canvas');
+        canvas.width = canvas.height = size;
+    }
+    const g = canvas && canvas.getContext ? canvas.getContext('2d') : null;
+    if (!g) return null;
+    g.fillStyle = '#ffffff';
+    g.beginPath();
+    g.arc(size / 2, size / 2, size / 2 * CLASSIC_DISC_RADIUS, 0, 2 * Math.PI);
+    g.fill();
+    const img = typeof createImageBitmap === 'function' ? await createImageBitmap(canvas) : canvas;
+    return makeTexture(img, 4 / unitsPerPixel);
+}
+
 // A texture of nothing that still has a size (units): a skin blanks an
 // element out with a transparent image, whose width can still matter
 // (score-percent spaces the accuracy).
@@ -222,6 +245,10 @@ export async function loadSkin(base, opts = {}) {
         });
     }
     await Promise.all(jobs);
+    if (!images.hitcircle) {
+        const disc = await classicDiscTexture(1 / textureResolution(1, 0.5, 1)).catch(() => null);
+        if (disc) skin.textures['disc.png'] = disc;
+    }
     // the trail at the cursor's size per skin pixel
     if (images.cursortrail && !images.cursortrail.blank)
         skin.cursorTrail = await entryTexture(base, images.cursortrail, cursorUnitsPerPixel || 1);

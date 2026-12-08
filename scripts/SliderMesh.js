@@ -184,14 +184,77 @@ export function partialPoints(pts, fromT, toT) {
         Math.abs(p.t - out[i - 1].t) > 1e-12);
 }
 
-function newTextureData(colors, SliderTrackOverride, SliderBorder) {
+// An osu! skin's sliders as osu! draws them (lazer's LegacySliderBody,
+// after osu!stable's MmSliderRendererGL): at the rim a shadow growing to
+// 25% black, then the border (white unless the skin says) out to 0.1875
+// of the radius, then the body at 70% opacity, from the colour darkened
+// by 0.1 to it lightened by 0.5 in the middle. position: 0 in the middle,
+// 1 at the rim (the gradient texture's direction). Not premultiplied.
+const LEGACY_SHADOW = 1 - 59 / 64;
+const LEGACY_BORDER = 0.1875;
+export function legacySliderColour(position, tint, border) {
+    const q = 1 - position; // lazer's position: 0 at the rim
+    const ch = (c, s) => ((c >> s) & 255) / 255;
+    if (q <= LEGACY_SHADOW) return [0, 0, 0, 0.25 * Math.max(0, q) / LEGACY_SHADOW];
+    if (q <= LEGACY_BORDER) return [ch(border, 16), ch(border, 8), ch(border, 0), 1];
+    const t = (q - LEGACY_BORDER) / (1 - LEGACY_BORDER);
+    const rgb = [16, 8, 0].map((s) => {
+        const c = ch(tint, s);
+        const outer = c / 1.1;
+        const inner = Math.min(1, c * 1.125 + 0.25);
+        return outer + (inner - outer) * t;
+    });
+    return [rgb[0], rgb[1], rgb[2], 0.7];
+}
+
+// The legacy gradient, premultiplied, one row per colour. The shadow,
+// border and body meet at hard edges; each texel averages the colours
+// over one screen pixel around it (radiusPx: the radius on screen), so
+// the edges are smooth at any size instead of stepping from one pixel
+// to the next.
+const LEGACY_WIDTH = 256;
+const LEGACY_TAPS = 16;
+export function legacyTextureData(colors, SliderTrackOverride, SliderBorder, radiusPx, buff) {
+    const width = LEGACY_WIDTH;
+    buff = buff || new Uint8Array(colors.length * width * 4);
+    const border = (typeof (SliderBorder) != 'undefined') ? SliderBorder : 0xffffff;
+    const half = 0.5 / Math.max(1, radiusPx || 64);
+    for (let k = 0; k < colors.length; ++k) {
+        const tint = (typeof (SliderTrackOverride) != 'undefined') ? SliderTrackOverride : colors[k];
+        for (let i = 0; i < width; i++) {
+            const centre = (i + 0.5) / width;
+            let R = 0, G = 0, B = 0, A = 0;
+            for (let j = 0; j < LEGACY_TAPS; ++j) {
+                const p = Math.min(1, Math.max(0, centre + half * (2 * (j + 0.5) / LEGACY_TAPS - 1)));
+                const c = legacySliderColour(p, tint, border);
+                R += c[0] * c[3]; G += c[1] * c[3]; B += c[2] * c[3]; A += c[3];
+            }
+            const o = (k * width + i) * 4;
+            buff[o] = Math.round(R / LEGACY_TAPS * 255);
+            buff[o + 1] = Math.round(G / LEGACY_TAPS * 255);
+            buff[o + 2] = Math.round(B / LEGACY_TAPS * 255);
+            buff[o + 3] = Math.round(A / LEGACY_TAPS * 255);
+        }
+    }
+    return { data: buff, width: width, height: colors.length };
+}
+
+// WebOsu's own look. The composite pass cuts the body off where the
+// coverage reaches 0, and a sample there reads the last texel: the rim
+// must have faded out by then, or a hard edge of what is left shows as
+// jagged steps. So the rim fades over at least one screen pixel
+// (radiusPx: the radius on screen) and is gone half a texel before the
+// end.
+function newTextureData(colors, SliderTrackOverride, SliderBorder, radiusPx, buff) {
     const borderwidth = 0.128;
     const innerPortion = 1 - borderwidth;
     const edgeOpacity = 0.8;
     const centerOpacity = 0.3;
     const blurrate = 0.015;
     const width = 200;
-    let buff = new Uint8Array(colors.length * width * 4);
+    const rim = 1 - 0.5 / width;
+    const rimFade = Math.max(blurrate, 1 / Math.max(1, radiusPx || 64));
+    buff = buff || new Uint8Array(colors.length * width * 4);
 
     for (let k = 0; k < colors.length; ++k) {
         let tint = (typeof (SliderTrackOverride) != 'undefined') ? SliderTrackOverride : colors[k];
@@ -205,7 +268,7 @@ function newTextureData(colors, SliderTrackOverride, SliderBorder) {
         let innerB = (tint & 255) / 255;
         let innerA = 1.0;
         for (let i = 0; i < width; i++) {
-            let position = i / width;
+            let position = (i + 0.5) / width;
             let R, G, B, A;
             if (position >= innerPortion) {
                 R = borderR;
@@ -221,11 +284,12 @@ function newTextureData(colors, SliderTrackOverride, SliderBorder) {
             R *= A;
             G *= A;
             B *= A;
-            if (1 - position < blurrate) {
-                R *= (1 - position) / blurrate;
-                G *= (1 - position) / blurrate;
-                B *= (1 - position) / blurrate;
-                A *= (1 - position) / blurrate;
+            if (rim - position < rimFade) {
+                const f = Math.max(0, rim - position) / rimFade;
+                R *= f;
+                G *= f;
+                B *= f;
+                A *= f;
             }
             if (innerPortion - position > 0 && innerPortion - position < blurrate) {
                 let mu = (innerPortion - position) / blurrate;
@@ -584,10 +648,14 @@ export default class SliderMesh extends PIXI.Container {
         this.prepassRoot.addChild(this.prepassMesh);
     }
 
-    initialize(colors, radius, transform, SliderTrackOverride, SliderBorder) {
+    // look: { legacy, radiusPx }: an osu! skin's look (legacyTextureData)
+    // or WebOsu's own, and the slider radius in screen pixels (the edges
+    // are smoothed over a pixel).
+    initialize(colors, radius, transform, SliderTrackOverride, SliderBorder, look) {
         const P = SliderMesh.prototype;
         P.ncolors = colors.length;
-        const td = newTextureData(colors, SliderTrackOverride, SliderBorder);
+        P.gradient = { make: look && look.legacy ? legacyTextureData : newTextureData, args: [colors, SliderTrackOverride, SliderBorder] };
+        const td = P.gradient.make(colors, SliderTrackOverride, SliderBorder, look && look.radiusPx);
         P.sliderTexture = new PIXI.Texture({
             // the gradient buffer is already premultiplied (RGB *= A
             // above): declaring it avoids a second premultiply on upload,
@@ -604,8 +672,16 @@ export default class SliderMesh extends PIXI.Container {
         P.baseTransform = transform;
     }
 
-    resetTransform(transform) {
-        SliderMesh.prototype.baseTransform = transform;
+    // radiusPx: the slider radius on screen now (the gradient's edges are
+    // smoothed over a screen pixel at that size)
+    resetTransform(transform, radiusPx) {
+        const P = SliderMesh.prototype;
+        P.baseTransform = transform;
+        if (P.gradient && radiusPx && P.sliderTexture) {
+            const source = P.sliderTexture.source;
+            P.gradient.make(...P.gradient.args, radiusPx, source.resource);
+            source.update();
+        }
     }
 
     // Push per-frame state (called every frame from updateSlider): the

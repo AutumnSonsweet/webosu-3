@@ -663,25 +663,39 @@ async function launchOSU(osu, beatmapid, version, opts) {
     else if (game.cursorSize < 0.95) pGameArea.classList.add("showhwmousesmall");
     else pGameArea.classList.add("showhwmousemedium");
   }
+  // The hardware cursor at the size the game draws its own (cursor.png,
+  // 250 units at 0.3 x cursorSize: 75 x cursorSize CSS pixels), drawn at
+  // device pixels. A plain url() cursor counts each image pixel as a CSS
+  // pixel and the browser scales it up by the device pixel ratio (blurry,
+  // and 2.5x too big at 250%); image-set() says the image's resolution,
+  // and the hotspot is then in CSS pixels. Browsers take cursors up to
+  // 128 CSS pixels.
   function setHardwareCursor() {
     try {
-      // Sensible pointer size that still honors cursorSize: 48px at 1.0x,
-      // rendered at device pixels so HiDPI displays stay sharp (browsers
-      // cap cursor bitmaps around ~128px, hence the clamp).
-      const dpr = Math.max(1, Math.min(3, window.devicePixelRatio || 1));
-      const size = Math.max(24, Math.min(128, Math.round(48 * game.cursorSize * dpr)));
+      const css = Math.max(16, Math.min(128, 75 * game.cursorSize));
+      const dpr = Math.max(1, Math.min(4, window.devicePixelRatio || 1));
       const img = new Image();
       img.onload = function () {
         try {
-          const c = document.createElement("canvas");
-          c.width = c.height = size;
-          const g = c.getContext("2d");
-          g.clearRect(0, 0, size, size);
-          g.imageSmoothingEnabled = true;
-          g.imageSmoothingQuality = "high";
-          g.drawImage(img, 0, 0, size, size);
-          const hot = Math.floor(size / 2);
-          pGameArea.style.cursor = `url("${c.toDataURL()}") ${hot} ${hot}, crosshair`;
+          const draw = function (px) {
+            const c = document.createElement("canvas");
+            c.width = c.height = px;
+            const g = c.getContext("2d");
+            g.imageSmoothingEnabled = true;
+            g.imageSmoothingQuality = "high";
+            g.drawImage(img, 0, 0, px, px);
+            return c.toDataURL();
+          };
+          const hot = Math.round(css / 2 * 100) / 100;
+          const sharp = draw(Math.round(css * dpr));
+          const style = pGameArea.style;
+          style.cursor = "";
+          for (const set of ["image-set", "-webkit-image-set"]) {
+            style.cursor = `${set}(url("${sharp}") ${dpr}x) ${hot} ${hot}, crosshair`;
+            if (style.cursor) return;
+          }
+          const size = Math.round(css);
+          style.cursor = `url("${draw(size)}") ${Math.floor(size / 2)} ${Math.floor(size / 2)}, crosshair`;
         } catch (e) { setHardwareCursorFallback(); }
       };
       img.onerror = setHardwareCursorFallback;

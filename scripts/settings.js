@@ -207,7 +207,7 @@ var defaultsettings = {
     relax: false,
     autopilot: false,
 
-    skin: "default", // default | owc (scripts/skin.js)
+    skin: "owc", // default | owc (scripts/skin.js)
     beatmapColours: false, // the map's combo colours, else the skin's
     hideNumbers: false,
     hideGreat: false,

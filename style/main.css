@@ -143,7 +143,7 @@ canvas {
   overscroll-behavior: none;
 }
 
-.game-area.showhwmousemedium {
+.game-area.showhwmousetiny {
   cursor: var(--cursor-tiny), var(--cursor-small), crosshair !important;
 }
 

@@ -314,7 +314,7 @@ test("settings: the statistics list is checked, toggled and reaches the game", (
 
 test("settings: the skin choice is checked and reaches the game", () => {
   setOptionPanel();
-  H.eq(gamesettings.skin, "default", "WebOsu's skin by default");
+  H.eq(gamesettings.skin, "owc", "OWC Skin Remake by default");
   H.eq("skin" in sanitizeSettings({ skin: "nope" }), false, "unknown skin dropped");
   const sel = document.getElementById("skin-select");
   sel.value = "owc";
