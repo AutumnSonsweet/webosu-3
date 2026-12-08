@@ -74,15 +74,6 @@ python -m http.server 8000
 
 Then open http://127.0.0.1:8000/.
 
-## Development
-
-```sh
-node tests/run.js                  # run the tests (Node.js only)
-npx -p typescript@5.9.3 tsc -p .   # type-check
-```
-
-On every push to `master`, GitHub Actions runs the tests and checks and publishes a minified copy to the `gh-pages` branch.
-
 ## Credits
 
 - Predecessors: [WebOsu](https://github.com/111116/webosu) by 111116, and the WebOsu-2 contributors

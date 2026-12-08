@@ -211,12 +211,7 @@ import {
                     self.background.scale.set(Math.max(window.innerWidth / self.background.texture.width, window.innerHeight / self.background.texture.height));
                 }
 
-                SliderMesh.prototype.resetTransform({
-                    dx: 2 * gfx.width / window.innerWidth / 512,
-                    ox: -1 + 2 * gfx.xoffset / window.innerWidth,
-                    dy: -2 * gfx.height / window.innerHeight / 384,
-                    oy: 1 - 2 * gfx.yoffset / window.innerHeight,
-                });
+                if (self.sliderTransform) SliderMesh.prototype.resetTransform(self.sliderTransform(), self.sliderRadiusPx());
             }
 
             var blurCallback = function (e) {
@@ -1258,12 +1253,23 @@ import {
             }
 
 
-            SliderMesh.prototype.initialize(combos, this.circleRadius, {
-                dx: 2 * gfx.width / window.innerWidth / 512,
-                ox: -1 + 2 * gfx.xoffset / window.innerWidth,
-                dy: -2 * gfx.height / window.innerHeight / 384,
-                oy: 1 - 2 * gfx.yoffset / window.innerHeight,
-            }, SliderTrackOverride, SliderBorder); // prepare sliders
+            // osu! pixels to clip space for the slider pass, and the slider
+            // radius in screen (backbuffer) pixels
+            this.sliderTransform = function () {
+                return {
+                    dx: 2 * gfx.width / window.innerWidth / 512,
+                    ox: -1 + 2 * gfx.xoffset / window.innerWidth,
+                    dy: -2 * gfx.height / window.innerHeight / 384,
+                    oy: 1 - 2 * gfx.yoffset / window.innerHeight,
+                };
+            };
+            this.sliderRadiusPx = function () {
+                const r = window.app && window.app.renderer;
+                return self.circleRadius * gfx.width / 512 * ((r && r.resolution) || 1);
+            };
+            // an osu! skin's sliders look as osu! draws them, WebOsu's its own
+            SliderMesh.prototype.initialize(combos, this.circleRadius, this.sliderTransform(), SliderTrackOverride, SliderBorder,
+                { legacy: !!stableSkin, radiusPx: this.sliderRadiusPx() }); // prepare sliders
 
             // Create the Pixi objects of hits[0..index] (in order: hitIndex
             // and depth follow creation order) with the same per-hit setup
@@ -1562,11 +1568,13 @@ import {
                 } else {
                     hit.approach.scale.set(0.5 * this.hitSpriteScale);
                 }
+                // osu! fades an approach circle in to 0.9
+                const approachMax = stableSkin ? 0.9 : 1;
                 if (diff <= this.approachTime && diff > approachFullAppear) { // approach circle fading in
-                    hit.approach.alpha = (this.approachTime - diff) / this.approachFadeInTime;
+                    hit.approach.alpha = approachMax * (this.approachTime - diff) / this.approachFadeInTime;
                 }
                 else if (diff <= approachFullAppear && hit.score < 0) { // approach circle opaque, just shrinking
-                    hit.approach.alpha = 1;
+                    hit.approach.alpha = approachMax;
                 }
                 // calculate opacity of circle
                 let noteFullAppear = this.approachTime - hit.objectFadeInTime; // duration of opaque hit circle when approaching

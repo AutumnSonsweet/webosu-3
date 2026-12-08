@@ -162,3 +162,19 @@ test("stable-skin: HUD layout, combo pop and HP bar", () => {
   near(hud.hp.x, 4.8, "at osu!'s place");
   hud.destroy({ children: true });
 });
+
+test("stable-skin: an osu! skin's sliders in osu!'s colours (lazer's LegacySliderBody)", () => {
+  const SM = H.loadModule("scripts/SliderMesh.js");
+  const c = (p) => SM.legacySliderColour(p, 0xffc000, 0xffffff).map((v) => Math.round(v * 1000) / 1000);
+  H.eq(c(1).join(), "0,0,0,0", "nothing at the rim");
+  H.eq(c(1 - 5 / 128).join(), "0,0,0,0.125", "the shadow halfway to 25% black");
+  H.eq(c(0.85).join(), "1,1,1,1", "the white border");
+  H.eq(c(1 - 0.1875 - 1e-9).slice(0, 3).join(), [1 / 1.1, 192 / 255 / 1.1, 0].map((v) => Math.round(v * 1000) / 1000).join(), "the body's outer edge: the colour darkened by 0.1");
+  H.eq(c(0).join(), "1,1,0.25,0.7", "the middle: lightened by 0.5, at 70%");
+  H.eq(SM.legacySliderColour(0.85, 0xffc000, 0x123456).slice(0, 3).map((v) => Math.round(v * 255)).join(), "18,52,86", "the skin's border colour");
+  // the hard edges are smoothed over about one screen pixel
+  const row = (px) => SM.legacyTextureData([0xffc000], undefined, undefined, px).data;
+  const alphaSteps = (d) => { let n = 0; for (let i = 4; i < d.length; i += 4) if (Math.abs(d[i + 3] - d[i - 1]) > 40) n++; return n; };
+  H.eq(alphaSteps(row(1000)), 2, "a large slider: the body-border and border-shadow edges step within a texel");
+  H.eq(alphaSteps(row(40)), 0, "a small one: each edge spread over a few texels");
+});
