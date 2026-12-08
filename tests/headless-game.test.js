@@ -462,3 +462,39 @@ test("headless: the HUD sits over the game field in its order, follows a resize,
   pb.destroy();
   for (let i = 0; i < overlays.length; ++i) H.assert(overlays[i].destroyed, "destroyed with the play: #" + i);
 });
+
+test("headless: judgements show in WebOsu's letters, fade, and a missed one counts its default score", async () => {
+  const { pb } = await bootTrack("Normal");
+  const scored = [];
+  const hit = pb.scoreOverlay.hit.bind(pb.scoreOverlay);
+  pb.scoreOverlay.hit = (score, max, time) => { scored.push([score, max, time]); return hit(score, max, time); };
+
+  const good = pb.createJudgement(100, 100, 4, 5000, null);
+  H.eq(good.visible, false, "hidden until judged");
+  pb.invokeJudgement(good, 100, 1000);
+  H.eq(good.text, "good");
+  H.eq(good.tint, 0x88b300);
+  pb.updateJudgement(good, 1050);
+  H.assert(Math.abs(good.alpha - 0.5) < 1e-9, "fading in, got " + good.alpha);
+  pb.updateJudgement(good, 1501);
+  H.eq(good.visible, false, "gone after half a second");
+
+  const late = pb.createJudgement(100, 100, 4, 2000, null);
+  pb.updateJudgement(late, 1999);
+  H.eq(late.visible, false, "not yet at its final time");
+  pb.updateJudgement(late, 2000);
+  H.eq(late.text, "miss", "unjudged at its final time: its default score, a miss");
+  H.deepEq(scored, [[0, 300, 2000]], "and the score line hears of it once");
+
+  const slider = pb.createJudgement(100, 100, 4, 3000, null);
+  slider.defaultScore = 50;
+  pb.updateJudgement(slider, 3000);
+  H.eq(slider.text, "meh", "a slider whose head was hit: 50");
+
+  pb.hideGreat = true;
+  const great = pb.createJudgement(100, 100, 4, 5000, null);
+  pb.invokeJudgement(great, 300, 1000);
+  H.eq(great.text, "", "hidden greats show no word");
+  H.eq(great.tint, 0x66ccff, "(but keep their colour)");
+  pb.destroy();
+});
