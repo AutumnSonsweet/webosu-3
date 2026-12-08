@@ -663,6 +663,15 @@ import {
                 }
             }
 
+            // the map's background texture and its bitmap (loadOwnBackground)
+            this.ownBackground = null;
+            this.freeOwnBackground = function () {
+                const own = self.ownBackground;
+                self.ownBackground = null;
+                if (!own) return;
+                try { own.texture.destroy(true); } catch (e) { /* ignore */ }
+                try { own.bitmap.close(); } catch (e) { /* ignore */ }
+            };
             this.createBackground = function () {
 
                 // Load background if possible (v8: one async path; the
@@ -731,6 +740,7 @@ import {
                             sprite.destroy();
                             sprite = new PIXI.Sprite(baked);
                             self.backgroundRT = baked;
+                            self.freeOwnBackground();
                         } else {
                             sprite.filters = [new PIXI.BlurFilter({ strength: strength })];
                         }
@@ -745,6 +755,28 @@ import {
                     );
                     self.game.stage.addChildAt(self.background, 0);
                 }
+                // The map's own image, decoded off the main thread into a
+                // texture this play owns and frees (destroy). It went through
+                // a data URL into PIXI.Assets before, which cached each map's
+                // texture under its multi-hundred-KB URL until the page
+                // reloaded: one decoded background kept per map played.
+                function loadOwnBackground(blob) {
+                    if (typeof createImageBitmap !== "function") {
+                        const reader = new FileReader();
+                        reader.onload = function (e) { loadBackground(e.target.result); };
+                        reader.readAsDataURL(blob);
+                        return;
+                    }
+                    createImageBitmap(blob).then(function (bitmap) {
+                        if (self.destroyed) { bitmap.close(); return; }
+                        const texture = new PIXI.Texture({ source: new PIXI.ImageSource({ resource: bitmap }) });
+                        self.ownBackground = { texture: texture, bitmap: bitmap };
+                        buildBackground(texture);
+                    }, function (err) {
+                        console.error("Error decoding background:", err);
+                        if (!self.destroyed) loadBackground("skin/defaultbg.jpg");
+                    });
+                }
                 if (self.track.events.length != 0) {
                     var file = self.track.events[0][2];
                     if (track.events[0][0] === "Video") {
@@ -753,14 +785,7 @@ import {
                     file = file.substr(1, file.length - 2);
                     var entry = osu.zip.getChildByName(file);
                     if (entry) {
-                        entry.getBlob("image/jpeg", function (blob) {
-                            const reader = new FileReader();
-                            reader.onload = function(e) {
-                                // Now e.target.result is a data URL
-                                loadBackground(e.target.result);
-                            }
-                            reader.readAsDataURL(blob);
-                        });
+                        entry.getBlob("image/jpeg", loadOwnBackground);
                     } else {
                         loadBackground("skin/defaultbg.jpg");
                     }
@@ -1019,6 +1044,9 @@ import {
                 hit.glow.blendMode = 'add';
                 hit.burst = newHitSprite(stableSkin ? null : "hitburst.png", 8.00005 + 0.0001 * hit.hitIndex);
                 hit.burst.visible = false;
+                // an osu! skin has neither: don't draw their empty quads (the
+                // additive glow switched the blend mode for each one)
+                if (stableSkin) hit.glow.renderable = hit.burst.renderable = false;
 
                 hit.approach = newHitSprite("approachcircle.png", 8 + 0.0001 * hit.hitIndex);
                 hit.approach.tint = combos[hit.combo % combos.length];
@@ -1313,6 +1341,36 @@ import {
                     self.gamefield.addChildAt(dummy, 0);
                 }
             } catch (e) { console.warn("slider warm-up skipped", e); self.warmup = null; }
+            // Upload the skin's textures and WebOsu's atlas while the map
+            // loads, not at their first draw in play: a mipmapped upload of
+            // a 1321 px spinner image or 50 skin images is a hitch at the
+            // first circle, slider, spinner and judgement.
+            try {
+                const r = window.app && window.app.renderer;
+                if (r && r.prepare) {
+                    const sources = new Set();
+                    const add = (t) => {
+                        if (!t) return;
+                        if (Array.isArray(t)) { t.forEach(add); return; }
+                        if (t.source && t.source !== PIXI.Texture.EMPTY.source) sources.add(t.source);
+                    };
+                    const addAll = (o) => { if (o) Object.values(o).forEach(add); };
+                    if (stableSkin) {
+                        addAll(stableSkin.textures);
+                        add(stableSkin.numbers);
+                        addAll(stableSkin.judgements);
+                        addAll(stableSkin.spinner);
+                        addAll(stableSkin.scoreFont);
+                        addAll(stableSkin.comboFont);
+                        addAll(stableSkin.scorebar);
+                        if (stableSkin.inputOverlay) { add(stableSkin.inputOverlay.background); add(stableSkin.inputOverlay.key); }
+                        add(stableSkin.followpointFrames);
+                        add(stableSkin.cursorTrail);
+                    }
+                    add(Skin["disc.png"]);
+                    r.prepare.upload([...sources]).catch(function () { /* drawn later then */ });
+                }
+            } catch (e) { console.warn("texture upload skipped", e); }
             this.dropWarmup = function () {
                 if (!self.warmup) return;
                 try { self.gamefield.removeChild(self.warmup); } catch (e) { /* ignore */ }
@@ -2173,7 +2231,9 @@ import {
 
             this.destroy = function () {
                 // clean up
+                if (self.destroyed) return; // quitGame makes sure of it too
                 console.log("playback:destroy");
+                self.destroyed = true; // for loads still on their way
                 try { self.timedSounds.cancelAll(); } catch (e) { /* ignore */ }
                 // Fully stop gameplay audio so a retry/quit without reload
                 // can't leave a leaked source playing (the old "open a new
@@ -2210,6 +2270,7 @@ import {
                     if (self.backgroundRT) self.backgroundRT.destroy(true);
                 } catch (e) { /* ignore */ }
                 self.backgroundRT = null;
+                self.freeOwnBackground();
                 self.destroyVideoBG();
                 // remove skip-intro button
                 try {
