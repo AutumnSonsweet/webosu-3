@@ -1,11 +1,22 @@
 // Audio engine (ES module). Relies on browser globals: AudioContext,
 // document, game (settings), mp3Parser, showErrorToast.
-import SignalsmithStretch from './lib/SignalsmithStretch.mjs';
-
-// Load the same ES module in the AudioWorklet realm. Besides avoiding a
-// second generated copy, this keeps worklet loading compatible with sites
-// whose CSP disallows executable blob: URLs.
-SignalsmithStretch.moduleUrl = new URL('./lib/SignalsmithStretch.mjs', import.meta.url).href;
+// The pitch-preserving stretcher (115 KB) only plays a rate change with
+// the pitch kept: it loads the first time one does, not with the game.
+let stretchModule = null;
+function loadStretch() {
+  if (!stretchModule) {
+    stretchModule = import('./lib/SignalsmithStretch.mjs').then((m) => {
+      const SignalsmithStretch = m.default;
+      // Load the same ES module in the AudioWorklet realm. Besides avoiding
+      // a second generated copy, this keeps worklet loading compatible with
+      // sites whose CSP disallows executable blob: URLs.
+      SignalsmithStretch.moduleUrl = new URL('./lib/SignalsmithStretch.mjs', import.meta.url).href;
+      return SignalsmithStretch;
+    });
+    stretchModule.catch(() => { stretchModule = null; }); // try again next time
+  }
+  return stretchModule;
+}
 
 const PITCH_STRETCH_TIMEOUT_MS = 10000;
 
@@ -188,6 +199,7 @@ function syncStream(node) {
       }
       let stretch = null;
       try {
+        const SignalsmithStretch = await loadStretch();
         const channelCount = Math.max(1, self.decoded.numberOfChannels || 1);
         stretch = await withTimeout(
           SignalsmithStretch(self.audio, {
