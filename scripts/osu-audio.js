@@ -123,12 +123,10 @@ function syncStream(node) {
   function preprocAudio(filename, buffer) {
     let suffix = filename.substr(-3);
     if (suffix != "mp3") {
-      console.log("preproc audio: ogg", suffix);
       return { startoffset: 19 };
     }
     let tags = mp3Parser.readTags(new DataView(buffer));
     if (tags.length == 3 && tags[1]._section.type == "Xing") {
-      console.log("dumbifing", filename);
       let arr = new Uint8Array(buffer.byteLength - tags[1]._section.byteLength);
       arr.set(new Uint8Array(buffer, 0, tags[1]._section.offset), 0);
       let offsetAfter = tags[1]._section.offset + tags[1]._section.byteLength;
@@ -309,8 +307,6 @@ function syncStream(node) {
       else self._outputLatencyMs = 0;
     } catch (e) { self._outputLatencyMs = 0; }
     if (self._outputLatencyMs) this.posoffset += self._outputLatencyMs;
-    console.log("set start offset to", this.posoffset, "ms");
-    console.log("you've set global offset to", game.globalOffset || 0, "ms");
     this.posoffset += game.globalOffset || 0;
 
     function decode(node) {
@@ -319,13 +315,12 @@ function syncStream(node) {
         function (decoded) {
           self.decoded = decoded;
           self.duration = Number(decoded.duration);
-          console.log("Song decoded");
           self._prepareRatePlayback().then(() => {
             if (typeof callback !== "undefined") callback(self);
           });
         },
         function (err) {
-          console.log("Error");
+          console.error("audio decode failed:", err);
           if (typeof showErrorToast === "function") {
             showErrorToast("Audio decode failed. Please report by filing an issue on Github");
           } else {
@@ -334,7 +329,7 @@ function syncStream(node) {
             );
           }
           if (syncStream(node)) {
-            console.log("Attempting again");
+            console.warn("audio decode: trying again from the next frame sync");
             decode(node);
           }
         }

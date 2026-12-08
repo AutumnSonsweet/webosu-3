@@ -6,7 +6,6 @@
         pDragboxHint.innerText = pDragboxHint.loadingHint;
         for (let i=0; i<e.dataTransfer.files.length; ++i) {
             let raw_file = e.dataTransfer.files[i];
-            console.log("importing file", raw_file.name);
             if (!raw_file) {
                 pDragboxHint.innerText = pDragboxHint.noTransferHint;
                 return;
@@ -20,7 +19,6 @@
                         console.error("Error while saving beatmap", fs.filename);
                     }
                 })
-                console.log(fs);
                 fs.root.importBlob(raw_file,
                     function(){
                         addbeatmap(fs, function(box){

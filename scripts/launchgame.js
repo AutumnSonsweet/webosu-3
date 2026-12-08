@@ -396,16 +396,9 @@ async function launchOSU(osu, beatmapid, version, opts) {
       (!osu.tracks[i].mode && osu.tracks[i].metadata.Version == version)
     )
       trackid = i;
-  console.log("launching", beatmapid, version);
   if (trackid == -1) {
-    console.error("no such track");
-    console.log("available tracks are:");
-    for (let i = 0; i < osu.tracks.length; ++i)
-      console.log(
-        osu.tracks[i].metadata.BeatmapID,
-        osu.tracks[i].mode,
-        osu.tracks[i].metadata.Version
-      );
+    console.error("no such track: " + beatmapid + " " + version + "; the set has: " +
+      osu.tracks.map(function (t) { return t.metadata.BeatmapID + " " + t.metadata.Version; }).join(", "));
     return;
   }
   // prevent launching multiple times
@@ -431,7 +424,6 @@ async function launchOSU(osu, beatmapid, version, opts) {
       gs.loadToGame();
     }
   }
-  console.log("launching PIXI app");
   // launch PIXI app (v8: options move to async init; force WebGL since
   // custom shaders target it)
   let viewportHeight = window.visualViewport ? window.visualViewport.height : window.innerHeight;

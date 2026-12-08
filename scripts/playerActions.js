@@ -84,12 +84,9 @@ import { ReleaseGuess } from './releaseguess.js';
       var dx = predict.x - hit.x;
       var dy = predict.y - hit.y;
       var r = predict.r + playback.circleRadius;
-      let result =
-        hit.score < 0 && !headJudged(hit) &&
+      return hit.score < 0 && !headJudged(hit) &&
         dx * dx + dy * dy < r * r &&
         Math.abs(predict.time - hit.time) < playback.MehTime;
-      if (result) console.log("grace hit");
-      return result;
     };
   };
 
