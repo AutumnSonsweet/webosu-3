@@ -4,6 +4,7 @@ import { MouseLock, browserLockEnv } from './mouselock.js';
 import { TouchInput } from './touchinput.js';
 import { TouchMarks } from './touchmarks.js';
 import { HitButtons, KEY, MOUSE, TOUCH } from './hitbuttons.js';
+import { ReleaseGuess } from './releaseguess.js';
   // Song time (ms) of an input. With the event, the time the browser
   // stamped on it: the input is judged by when it happened, not by when
   // the event loop got to it (up to a frame or more later under load).
@@ -94,6 +95,9 @@ import { HitButtons, KEY, MOUSE, TOUCH } from './hitbuttons.js';
 
   // told once a visit: the system took three fingers (playerActions)
   var threeFingersSaid = false;
+  // which hit keys lose their releases, and how this system auto-repeats:
+  // kept for the visit (releaseguess.js)
+  var releaseGuess = new ReleaseGuess();
 
   var playerActions = function (playback) {
     // the hit buttons and what holds them (hitbuttons.js): the only place
@@ -106,12 +110,17 @@ import { HitButtons, KEY, MOUSE, TOUCH } from './hitbuttons.js';
       lasty: playback.game.mouseY,
       lasttime: 0,
     };
+    // what runs every frame, set for every map: the game object outlives
+    // the map, and a map played with Autoplay must not leave its updater
+    // running in the next one
     if (playback.autoplay) {
       playback.game.updatePlayerActions = autoMod;
     } else if (playback.relax) {
       playback.game.updatePlayerActions = relaxMod;
     } else if (playback.autopilot) {
-      playback.game.updatePlayerActions = autopilotMod;
+      playback.game.updatePlayerActions = function (time) { autopilotMod(time); letGoOfQuietKeys(); };
+    } else {
+      playback.game.updatePlayerActions = letGoOfQuietKeys;
     }
 
     function relaxMod(time) {
@@ -668,8 +677,22 @@ import { HitButtons, KEY, MOUSE, TOUCH } from './hitbuttons.js';
     // release never came: let go in another window, or taken by a listener
     // before ours. It is a new press all the same, not one ignored as
     // "held already", so the key keeps hitting. The note says which key
-    // events did come (keygate.js keeps the last few).
+    // events did come (keygate.js keeps the last few). After that, a key
+    // that stops auto-repeating counts as let go (releaseguess.js).
     var lostReleases = 0;
+    var quietKeysSaid = false;
+    function letGoOfQuietKeys() {
+      var code = releaseGuess.due(performance.now());
+      if (!code) return;
+      for (var b of ["K1", "K2"]) {
+        if (pressedBy[b] !== code || !buttons.heldBy(b, KEY)) continue;
+        buttons.release(b, KEY);
+        if (!quietKeysSaid) {
+          quietKeysSaid = true;
+          note("key", b + " let go: it stopped auto-repeating, and its releases go missing");
+        }
+      }
+    }
     // the physical key (e.code) that pressed each: its release lets go even
     // when it comes with another keyCode (229 from an input method)
     var pressedBy = { K1: "", K2: "" };
@@ -681,7 +704,15 @@ import { HitButtons, KEY, MOUSE, TOUCH } from './hitbuttons.js';
       e.preventDefault();
       e.stopPropagation();
       var button = k1 ? "K1" : "K2";
-      if (!e.repeat && buttons.heldBy(button, KEY)) {
+      if (e.repeat) {
+        // held on: after its release was guessed (or before the map
+        // started) it holds again, without a new hit
+        pressedBy[button] = e.code || "";
+        buttons.press(button, KEY);
+        return;
+      }
+      if (buttons.heldBy(button, KEY)) {
+        releaseGuess.markLost(pressedBy[button] || e.code || "");
         buttons.release(button, KEY);
         if (++lostReleases <= 3) {
           var seen = keyGate && keyGate.recent ? keyGate.recent.slice(0, -1).join(", ") : "";
@@ -702,8 +733,13 @@ import { HitButtons, KEY, MOUSE, TOUCH } from './hitbuttons.js';
       e.stopPropagation();
     };
     var keyHandler = function (e) {
-      if (e.type === "keydown") keydownCallback(e);
-      else if (e.type === "keyup") keyupCallback(e);
+      if (e.type === "keydown") {
+        releaseGuess.down(e.code || "", !!e.repeat, e.timeStamp || 0);
+        keydownCallback(e);
+      } else if (e.type === "keyup") {
+        releaseGuess.up(e.code || "");
+        keyupCallback(e);
+      }
     };
     var keyGate = playback.game.window.hitKeyGate || null;
 
@@ -747,6 +783,7 @@ import { HitButtons, KEY, MOUSE, TOUCH } from './hitbuttons.js';
     }
 
     playback.game.cleanupPlayerActions = function () {
+      playback.game.updatePlayerActions = function () {};
       playback.game.window.removeEventListener("mousemove", mousemoveCallback);
       playback.game.window.removeEventListener("mousedown", mousedownCallback);
       playback.game.window.removeEventListener("mouseup", mouseupCallback);

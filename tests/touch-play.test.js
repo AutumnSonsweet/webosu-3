@@ -312,8 +312,8 @@ test("touch play: a spinner turns with the finger turning most", async () => {
 });
 
 // a key event on the game window (no keygate.js here: the game listens there)
-function key(type, keyCode, repeat, code) {
-  const e = { type, keyCode, code: code || "", repeat: !!repeat, preventDefault() {}, stopPropagation() {} };
+function key(type, keyCode, repeat, code, at) {
+  const e = { type, keyCode, code: code || "", repeat: !!repeat, timeStamp: at || 0, preventDefault() {}, stopPropagation() {} };
   (listeners[type] || []).slice().forEach((fn) => fn(e));
 }
 
@@ -350,4 +350,53 @@ test("keys: a release that comes as another keyCode (an input method's 229) stil
   H.eq(game.K1down, true, "another key's release does not");
   key("keyup", 90, false, "KeyZ");
   pb.destroy();
+});
+
+test("keys: once a key's release went missing, it lets go when it stops auto-repeating", async () => {
+  const { game, pb } = await boot();
+  const frame = () => { ctx.currentTime += 0.008; pb.render(performance.now()); };
+  const now = performance.now();
+  // X held for a slider: this system repeats after 500 ms, every 33 ms
+  key("keydown", 88, false, "KeyX", now - 9000);
+  key("keydown", 88, true, "KeyX", now - 8500);
+  key("keydown", 88, true, "KeyX", now - 8467);
+  key("keyup", 88, false, "KeyX", now - 8400);
+  frame();
+  H.eq(game.K2down, false);
+  // a tap whose release never came, then the next press
+  key("keydown", 88, false, "KeyX", now - 3000);
+  key("keydown", 88, false, "KeyX", now - 2000);
+  H.eq(game.K2down, true, "the new press holds");
+  frame();
+  H.eq(game.K2down, false, "no auto-repeat since its press: let go");
+  // held for real: the repeats keep it down
+  const t = performance.now();
+  key("keydown", 88, false, "KeyX", t - 600);
+  key("keydown", 88, true, "KeyX", t - 100);
+  key("keydown", 88, true, "KeyX", t - 67);
+  frame();
+  H.eq(game.K2down, true, "still repeating: held");
+  // a repeat after a guess holds again without a hit
+  const presses = [];
+  const counter = pb.keyCounter;
+  pb.keyCounter = { press: (i) => presses.push(i) };
+  key("keyup", 88, false, "KeyX", t);
+  key("keydown", 88, true, "KeyX", t + 1);
+  H.eq(game.K2down, true, "held again");
+  H.eq(presses.length, 0, "not a new hit");
+  key("keyup", 88, false, "KeyX", t + 2);
+  pb.keyCounter = counter;
+  pb.destroy();
+});
+
+test("keys: a map gets its own per-frame updater; one left from a map before (Autoplay) does not run", async () => {
+  let stale = 0;
+  const { game, pb } = await boot({ updatePlayerActions() { stale++; } });
+  for (let f = 0; f < 3; f++) { ctx.currentTime += 0.008; pb.render(performance.now()); }
+  H.eq(stale, 0, "the leftover updater stays off");
+  pb.destroy();
+  const a = await boot({ autoplay: true });
+  const auto = a.game.updatePlayerActions;
+  a.pb.destroy();
+  H.assert(a.game.updatePlayerActions !== auto, "ending a map stops its updater");
 });
