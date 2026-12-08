@@ -67,6 +67,27 @@ interface OszCache {
   onChange(fn: (sid: string | number | null) => void): () => void;
 }
 
+/** lib/underscore.js (a classic script): the functions checked files call. */
+declare const _: {
+  filter<T>(list: ArrayLike<T> | null | undefined, predicate: (value: T) => unknown): T[];
+  find<T>(list: ArrayLike<T> | null | undefined, predicate: (value: T) => unknown): T | undefined;
+  each<T>(list: ArrayLike<T> | null | undefined, iteratee: (value: T) => void): void;
+  isEmpty(value: unknown): boolean;
+};
+
+/**
+ * lib/zip-fs.js: a file or folder of an opened .osz (zip.fs), as osu.js
+ * uses it. getText and getBlob are a file's, getChildByName a folder's.
+ */
+interface ZipFsEntry {
+  name: string;
+  /** what a folder holds (a file's list is empty) */
+  children: ZipFsEntry[];
+  getText(onend: (text: string) => void): void;
+  getBlob(mimeType: string, onend: (blob: Blob) => void): void;
+  getChildByName(name: string): ZipFsEntry | undefined;
+}
+
 /** contextmenu.js: a menu item, or "-" between groups. */
 type MenuEntry = {
   label: string;
@@ -106,6 +127,8 @@ interface Window {
   };
   /** views.js: the views of index.html (absent on the other pages). */
   webosuViews?: { current(): string | null; refresh(): void };
+  /** launchgame.js: leaves the game for the beatmap list (set once a map starts). */
+  quitGame?: () => void;
   /** launchgame.js: phones go fullscreen and sideways at the tap that starts a map. */
   webosuSideways?: { begin(): void; cancel(): void; report(): string };
 }

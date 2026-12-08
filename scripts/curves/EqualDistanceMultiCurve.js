@@ -9,6 +9,8 @@ export default class EqualDistanceMultiCurve {
         this.ncurve = 0;
         this.startAngle = 0;
         this.endAngle = 0;
+        /** @type {Array<{ x: number, y: number, t: number }>} the points, set by init */
+        this.curve;
     }
     init(curves) {
         if (!curves || !curves.length || !curves[0] || !curves[0].curve || !curves[0].curve.length) {

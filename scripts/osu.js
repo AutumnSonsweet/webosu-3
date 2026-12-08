@@ -1,29 +1,134 @@
+// @ts-check
 import OsuAudio from './osu-audio.js';
 import LinearBezier from './curves/LinearBezier.js';
 import CircumscribedCircle from './curves/CircumscribedCircle.js';
 // NOTE: `_` (underscore) is a global from scripts/lib/underscore.js,
 // loaded as a classic script before the game entry module.
+
+// What decode() makes of a .osu file. The types describe a decoded track:
+// while it parses, an object lacks what the later passes add (each says).
+
+/**
+ * [General]: each value as read, a number when it reads as one. decode
+ * fills in PreviewTime (-1 when absent), StackLeniency and Mode.
+ * @typedef {{ [key: string]: string | number | undefined,
+ *   PreviewTime: number, StackLeniency: number, Mode: number }} General
+ */
+/**
+ * [Difficulty]: each value as read, a number when it reads as one. decode
+ * fills in SliderMultiplier and SliderTickRate, and HP, CS and AR from OD
+ * when they are missing; Osu.requestStar adds `star`.
+ * @typedef {{ [key: string]: string | number | undefined,
+ *   SliderMultiplier: number, SliderTickRate: number }} Difficulty
+ */
+/**
+ * [Colours]: the combo colours as "r,g,b" split into strings, or WebOsu's
+ * own (numbers) when the map has none; the two slider colours ride along.
+ * @typedef {Array<string[] | number[]> &
+ *   { SliderTrackOverride?: string[], SliderBorder?: string[] }} Colours
+ */
+/**
+ * @typedef {object} TimingPoint
+ * @property {number} offset  ms
+ * @property {number} millisecondsPerBeat  the beat length that sets the
+ *   slider speed: decode applies an inherited point's multiplier
+ * @property {number} meter
+ * @property {number} sampleSet  0 to 3 (an illegal set reads as 0)
+ * @property {number} sampleIndex
+ * @property {number} volume
+ * @property {number} uninherited  1 once decoded
+ * @property {number} kaiMode
+ * @property {number} [trueMillisecondsPerBeat]  the song's beat length, for
+ *   slider ticks (missing only when the first point is an inherited one)
+ */
+/**
+ * normalSet:additionSet:index:volume:filename, at the end of an object's line
+ * @typedef {object} HitSample
+ * @property {number} normalSet  0 to 3 (an illegal set reads as 0)
+ * @property {number} additionSet  0 to 3 (an illegal set reads as 0)
+ * @property {number} index
+ * @property {number} volume
+ * @property {string | undefined} filename
+ */
+/** @typedef {{ x: number, y: number }} Point */
+/** @typedef {{ x: number, y: number, t?: number }} CurvePoint */
+/**
+ * A slider's path (curves/): points along it, and the point at t in 0..1.
+ * @typedef {object} SliderCurve
+ * @property {CurvePoint[]} curve
+ * @property {(t: number) => CurvePoint} pointAt
+ */
+/**
+ * What every object has. x and y are osu! pixels, moved by stacking.
+ * @typedef {object} HitHead
+ * @property {number} x
+ * @property {number} y
+ * @property {number} time  ms
+ * @property {number} hitSound
+ * @property {number} combo  the combo's number (it picks the colour)
+ * @property {number} index  the object's place in its combo, from 0
+ * @property {HitSample} hitSample
+ * @property {TimingPoint} timing  the point in force at `time` (decode)
+ * @property {number} endTime  ms (decode, for circles and sliders)
+ */
+/** @typedef {HitHead & { type: "circle" }} CircleHit */
+/** @typedef {HitHead & { type: "spinner" }} SpinnerHit */
+/**
+ * @typedef {HitHead & {
+ *   type: "slider",
+ *   sliderType: string,
+ *   keyframes: Point[],
+ *   repeat: number,
+ *   pixelLength: number,
+ *   edgeHitsounds: number[],
+ *   edgeSets: Array<{ normalSet: number, additionSet: number }>,
+ *   sliderTime: number,
+ *   sliderTimeTotal: number,
+ *   curve: SliderCurve,
+ * }} SliderHit
+ * sliderTime is one pass in ms, sliderTimeTotal all of them, and curve the
+ * path (decode adds the three).
+ */
+/** @typedef {CircleHit | SliderHit | SpinnerHit} HitObject */
     var HIT_TYPE_CIRCLE = 1,
         HIT_TYPE_SLIDER = 2,
         HIT_TYPE_NEWCOMBO = 4,
         HIT_TYPE_SPINNER = 8;
 
+    /**
+     * A difficulty: one .osu file. decode() parses it, then calls ondecoded.
+     * @constructor
+     * @param {ZipFsEntry} zip  the .osz it came in
+     * @param {string} track  the .osu file's text
+     */
     function Track(zip, track) {
         var self = this;
         this.track = track;
         this.zip = zip;
 
+        /** @type {((track: Track) => void) | null} */
         this.ondecoded = null;
 
-        this.general = {};
+        this.general = /** @type {General} */ ({});
+        /** @type {Record<string, string>} */
         this.metadata = {};
-        this.difficulty = {};
-        this.colors = [];
+        this.difficulty = /** @type {Difficulty} */ ({});
+        this.colors = /** @type {Colours} */ ([]);
+        /** @type {string[][]} */
         this.events = [];
+        /** @type {TimingPoint[]} */
         this.timingPoints = [];
+        /** @type {HitObject[]} */
         this.hitObjects = [];
+        // set by decode
+        /** @type {{ filename: string, offset: number } | null} the first Video event */
+        this.video;
+        /** @type {boolean} the map has no combo colours: these are WebOsu's */
+        this.colorsDefaulted;
+        /** @type {number} an estimate in seconds (Osu.requestStar may replace it) */
+        this.length;
 
-        this.decode = _.bind(function decode() {
+        this.decode = function decode() {
             // Decodes a .osu file
             var lines = self.track.replace("\r", "").split("\n");
             if (lines[0] != "osu file format v14") {
@@ -44,7 +149,7 @@ import CircumscribedCircle from './curves/CircumscribedCircle.js';
                     case "[General]":
                         var key = line.substr(0, line.indexOf(":"));
                         var value = line.substr(line.indexOf(":") + 1).trim();
-                        if (isNaN(value)) {
+                        if (isNaN(+value)) {
                             self.general[key] = value;
                         } else {
                             self.general[key] = (+value);
@@ -61,7 +166,7 @@ import CircumscribedCircle from './curves/CircumscribedCircle.js';
                     case "[Difficulty]":
                         var parts = line.split(":");
                         var value = parts[1].trim();
-                        if (isNaN(value)) {
+                        if (isNaN(+value)) {
                             self.difficulty[parts[0]] = value;
                         } else {
                             self.difficulty[parts[0]] = (+value);
@@ -69,6 +174,7 @@ import CircumscribedCircle from './curves/CircumscribedCircle.js';
                         break;
                     case "[TimingPoints]":
                         var parts = line.split(",");
+                        /** @type {TimingPoint} */
                         var t = {
                             offset: +parts[0],
                             millisecondsPerBeat: +parts[1],
@@ -98,59 +204,54 @@ import CircumscribedCircle from './curves/CircumscribedCircle.js';
                         break;
                     case "[HitObjects]":
                         var parts = line.split(",");
-                        var hit = {
-                            x: +parts[0],
-                            y: +parts[1],
-                            time: +parts[2],
-                            type: +parts[3],
-                            hitSound: +parts[4]
-                        };
+                        var bits = +parts[3];
                         // Handle combos
-                        if ((hit.type & HIT_TYPE_NEWCOMBO) > 0 || forceNewCombo) {
+                        if ((bits & HIT_TYPE_NEWCOMBO) > 0 || forceNewCombo) {
                             combo++;
-                            combo += (hit.type>>4)&7; // combo skip
+                            combo += (bits>>4)&7; // combo skip
                             index = 0;
                         }
                         forceNewCombo = false;
-                        hit.combo = combo;
-                        hit.index = index++;
+                        // what every type has (the passes after parsing add
+                        // timing and endTime, and a slider's times and curve)
+                        var head = {
+                            x: +parts[0],
+                            y: +parts[1],
+                            time: +parts[2],
+                            hitSound: +parts[4],
+                            combo: combo,
+                            index: index++
+                        };
+                        /** @type {HitObject} */
+                        var hit;
 
                         // Decode specific hit object type
-                        if ((hit.type & HIT_TYPE_CIRCLE) > 0) {
-                            hit.type = "circle";
-                            // parse hitSample
-                            const hitSample = (parts.length > 5? parts[5]: '0:0:0:0:').split(":");
-                            hit.hitSample = {
-                                normalSet: +hitSample[0],
-                                additionSet: +hitSample[1],
-                                index: +hitSample[2],
-                                volume: +hitSample[3],
-                                filename: hitSample[4]
-                            };
-                        } else if ((hit.type & HIT_TYPE_SLIDER) > 0) {
-                            hit.type = "slider";
+                        if ((bits & HIT_TYPE_CIRCLE) > 0) {
+                            hit = /** @type {CircleHit} */ ({ ...head, type: "circle", hitSample: hitSampleOf(parts, 5) });
+                        } else if ((bits & HIT_TYPE_SLIDER) > 0) {
+                            var slider = /** @type {SliderHit} */ ({ ...head, type: "slider" });
                             var sliderKeys = parts[5].split("|");
-                            hit.sliderType = sliderKeys[0];
-                            hit.keyframes = [];
+                            slider.sliderType = sliderKeys[0];
+                            slider.keyframes = [];
                             for (var j = 1; j < sliderKeys.length; j++) {
                                 var p = sliderKeys[j].split(":");
-                                hit.keyframes.push({ x: +p[0], y: +p[1] });
+                                slider.keyframes.push({ x: +p[0], y: +p[1] });
                             }
-                            hit.repeat = +parts[6];
-                            hit.pixelLength = +parts[7];
+                            slider.repeat = +parts[6];
+                            slider.pixelLength = +parts[7];
 
                             if (parts.length > 8) {
-                                hit.edgeHitsounds = parts[8].split("|").map(Number);
+                                slider.edgeHitsounds = parts[8].split("|").map(Number);
                             }
                             else {
-                                hit.edgeHitsounds = new Array();
-                                for (var wdnmd=0; wdnmd<hit.repeat+1; wdnmd++)
-                                    hit.edgeHitsounds.push(0);
+                                slider.edgeHitsounds = new Array();
+                                for (var wdnmd=0; wdnmd<slider.repeat+1; wdnmd++)
+                                    slider.edgeHitsounds.push(0);
                             }
 
-                            hit.edgeSets = new Array();
-                            for (var wdnmd=0; wdnmd<hit.repeat+1; wdnmd++)
-                                hit.edgeSets.push({
+                            slider.edgeSets = new Array();
+                            for (var wdnmd=0; wdnmd<slider.repeat+1; wdnmd++)
+                                slider.edgeSets.push({
                                     normalSet: 0,
                                     additionSet: 0
                                 });
@@ -158,49 +259,30 @@ import CircumscribedCircle from './curves/CircumscribedCircle.js';
                                 var additions = parts[9].split("|");
                                 for (var wdnmd=0; wdnmd<additions.length; wdnmd++) {
                                     var sets = additions[wdnmd].split(":");
-                                    hit.edgeSets[wdnmd].normalSet = +sets[0];
-                                    hit.edgeSets[wdnmd].additionSet = +sets[1]
+                                    slider.edgeSets[wdnmd].normalSet = +sets[0];
+                                    slider.edgeSets[wdnmd].additionSet = +sets[1]
                                 }
                             }
-                            // parse hitSample
-                            const hitSample = (parts.length > 10? parts[10]: '0:0:0:0:').split(":");
-                            hit.hitSample = {
-                                normalSet: +hitSample[0],
-                                additionSet: +hitSample[1],
-                                index: +hitSample[2],
-                                volume: +hitSample[3],
-                                filename: hitSample[4]
-                            };
-                        } else if ((hit.type & HIT_TYPE_SPINNER) > 0) {
-                            if (hit.type & HIT_TYPE_NEWCOMBO)
+                            slider.hitSample = hitSampleOf(parts, 10);
+                            hit = slider;
+                        } else if ((bits & HIT_TYPE_SPINNER) > 0) {
+                            var spinner = /** @type {SpinnerHit} */ ({ ...head, type: "spinner" });
+                            if (bits & HIT_TYPE_NEWCOMBO)
                                 combo--;
-                            hit.combo = combo - ((hit.type>>4)&7); // force in same combo
+                            spinner.combo = combo - ((bits>>4)&7); // force in same combo
                             forceNewCombo = true; // force next object in new combo
-                            hit.type = "spinner";
-                            hit.endTime = +parts[5];
-                            if (hit.endTime < hit.time)
-                                hit.endTime = hit.time + 1;
-                            // parse hitSample
-                            const hitSample = (parts.length > 6? parts[6]: '0:0:0:0:').split(":");
-                            hit.hitSample = {
-                                normalSet: +hitSample[0],
-                                additionSet: +hitSample[1],
-                                index: +hitSample[2],
-                                volume: +hitSample[3],
-                                filename: hitSample[4]
-                            };
+                            spinner.endTime = +parts[5];
+                            if (spinner.endTime < spinner.time)
+                                spinner.endTime = spinner.time + 1;
+                            spinner.hitSample = hitSampleOf(parts, 6);
+                            hit = spinner;
                         } else {
                             // Not a circle, slider or spinner: lazer skips the
                             // line too. Kept, it had no end time, and as the
                             // last object it left the game without an end.
-                            console.warn("[preproc]", "dropping hit object of unknown type " + hit.type + ":", line);
+                            console.warn("[preproc]", "dropping hit object of unknown type " + bits + ":", line);
                             break;
                         }
-                        // fallback to default set if sampleset is illegal
-                        if (hit.hitSample && hit.hitSample.normalSet > 3)
-                            hit.hitSample.normalSet = 0;
-                        if (hit.hitSample && hit.hitSample.additionSet > 3)
-                            hit.hitSample.additionSet = 0;
                         // A single NaN coordinate/time poisons the whole game
                         // clock (NaN timers, frozen objects). Drop it loudly.
                         if (!Number.isFinite(hit.x) || !Number.isFinite(hit.y) || !Number.isFinite(hit.time)) {
@@ -226,26 +308,26 @@ import CircumscribedCircle from './curves/CircumscribedCircle.js';
                 }
             }
             // Make some corrections
-            if (typeof this.general.PreviewTime === "number") {
-                this.general.PreviewTime /= 10;
-                if (this.hitObjects.length && this.general.PreviewTime > this.hitObjects[0].time) {
-                    this.general.PreviewTime = 0;
+            if (typeof self.general.PreviewTime === "number") {
+                self.general.PreviewTime /= 10;
+                if (self.hitObjects.length && self.general.PreviewTime > self.hitObjects[0].time) {
+                    self.general.PreviewTime = 0;
                 }
             } else {
-                this.general.PreviewTime = -1;
+                self.general.PreviewTime = -1;
             }
             // osu! defaults for missing fields (old/partial maps)
-            if (typeof this.general.StackLeniency !== "number" || isNaN(this.general.StackLeniency))
-                this.general.StackLeniency = 0.7;
-            if (typeof this.general.Mode !== "number")
-                this.general.Mode = 0;
-            if (!this.difficulty.SliderMultiplier || !(this.difficulty.SliderMultiplier > 0))
-                this.difficulty.SliderMultiplier = 1.4;
-            if (!this.difficulty.SliderTickRate || !(this.difficulty.SliderTickRate > 0))
-                this.difficulty.SliderTickRate = 1;
-            if (this.timingPoints.length === 0) {
+            if (typeof self.general.StackLeniency !== "number" || isNaN(self.general.StackLeniency))
+                self.general.StackLeniency = 0.7;
+            if (typeof self.general.Mode !== "number")
+                self.general.Mode = 0;
+            if (!self.difficulty.SliderMultiplier || !(self.difficulty.SliderMultiplier > 0))
+                self.difficulty.SliderMultiplier = 1.4;
+            if (!self.difficulty.SliderTickRate || !(self.difficulty.SliderTickRate > 0))
+                self.difficulty.SliderTickRate = 1;
+            if (self.timingPoints.length === 0) {
                 console.warn("[preproc]", "no timing points, injecting 120bpm default");
-                this.timingPoints.push({
+                self.timingPoints.push({
                     offset: 0,
                     millisecondsPerBeat: 500,
                     meter: 4,
@@ -261,9 +343,9 @@ import CircumscribedCircle from './curves/CircumscribedCircle.js';
             // complete with default values: WebOsu's skin colours
             // (WEBOSU_COMBO_COLOURS in scripts/skin.js; a skin may replace
             // these: scripts/playback.js)
-            this.colorsDefaulted = this.colors.length === 0;
-            if (this.colors.length === 0) {
-                this.colors = [
+            self.colorsDefaulted = self.colors.length === 0;
+            if (self.colors.length === 0) {
+                self.colors = [
                     [96,159,159],
                     [192,192,192],
                     [128,255,255],
@@ -287,10 +369,10 @@ import CircumscribedCircle from './curves/CircumscribedCircle.js';
                     break;
                 }
             }
-            if (this.difficulty.OverallDifficulty) {
-                this.difficulty.HPDrainRate = this.difficulty.HPDrainRate || this.difficulty.OverallDifficulty;
-                this.difficulty.CircleSize = this.difficulty.CircleSize || this.difficulty.OverallDifficulty;
-                this.difficulty.ApproachRate = this.difficulty.ApproachRate || this.difficulty.OverallDifficulty;
+            if (self.difficulty.OverallDifficulty) {
+                self.difficulty.HPDrainRate = self.difficulty.HPDrainRate || self.difficulty.OverallDifficulty;
+                self.difficulty.CircleSize = self.difficulty.CircleSize || self.difficulty.OverallDifficulty;
+                self.difficulty.ApproachRate = self.difficulty.ApproachRate || self.difficulty.OverallDifficulty;
             } else {
                 console.warn("[preproc]","Overall Difficulty undefined");
             }
@@ -298,9 +380,9 @@ import CircumscribedCircle from './curves/CircumscribedCircle.js';
             // calculate inherited timing points
             // trueMillisecondsPerBeat represents BPM for song, which affects tick rate
             // millisecondsPerBeat, which affects slider velocity
-            var last = this.timingPoints[0];
-            for (var i = 0; i < this.timingPoints.length; i++) {
-                var point = this.timingPoints[i];
+            var last = self.timingPoints[0];
+            for (var i = 0; i < self.timingPoints.length; i++) {
+                var point = self.timingPoints[i];
                 if (point.uninherited === 0) {
                     point.uninherited = 1;
                     point.millisecondsPerBeat *= -0.01 * last.millisecondsPerBeat;
@@ -310,46 +392,61 @@ import CircumscribedCircle from './curves/CircumscribedCircle.js';
                     point.trueMillisecondsPerBeat = point.millisecondsPerBeat;
                 }
             }
-            preallocateTiming(this);
+            preallocateTiming(self);
             // calculate end time of each hit object
-            for (let i = 0; i < this.hitObjects.length; i++) {
-                let hit = this.hitObjects[i];
+            for (let i = 0; i < self.hitObjects.length; i++) {
+                let hit = self.hitObjects[i];
                 if (hit.type == "circle") hit.endTime = hit.time;
                 if (hit.type == "slider") {
-                    hit.sliderTime = hit.timing.millisecondsPerBeat * (hit.pixelLength / this.difficulty.SliderMultiplier) / 100;
+                    hit.sliderTime = hit.timing.millisecondsPerBeat * (hit.pixelLength / self.difficulty.SliderMultiplier) / 100;
                     hit.sliderTimeTotal = hit.sliderTime * hit.repeat;
                     hit.endTime = hit.time + hit.sliderTimeTotal;
                 }
                 // spinners already have an endTime
             }
-            if (this.hitObjects.length === 0) {
+            if (self.hitObjects.length === 0) {
                 console.error("[preproc]", "track has no hit objects");
-                this.length = 0;
+                self.length = 0;
             } else {
                 // just give an estimated track length
-                this.length = Math.round((this.hitObjects[this.hitObjects.length-1].endTime)/1000+1.5);
+                self.length = Math.round((self.hitObjects[self.hitObjects.length-1].endTime)/1000+1.5);
             }
 
-            calculateCurve(this);
+            calculateCurve(self);
             // stack hitobjects
-            stackHitObjects(this);
+            stackHitObjects(self);
 
             // callback
-            if (this.ondecoded !== null) {
-                this.ondecoded(this);
+            if (self.ondecoded !== null) {
+                self.ondecoded(self);
             }
-        }, this);
+        };
     }
 
+    /**
+     * An opened .osz: load() decodes its .osu files into tracks.
+     * @constructor
+     * @param {ZipFsEntry} zip  the root folder of the opened .osz (zip.fs)
+     */
     function Osu(zip) {
         var self = this;
         this.zip = zip;
         this.song = null;
+        /** @type {((track: Track) => void) | null} once every track is decoded, with the last one */
         this.ondecoded = null;
+        /** @type {(() => void) | null} once the audio is decoded (load_mp3) */
         this.onready = null;
+        /** @type {Track[]} */
         this.tracks = [];
+        /** @type {(message: string) => void} set by the page: the .osz has no .osu file */
+        this.onerror;
+        /** @type {ZipFsEntry[]} the .osu files (load) */
+        this.raw_tracks;
+        /** @type {OsuAudio | undefined} the song (load_mp3) */
+        this.audio;
 
         var count = 0;
+        /** @this {Track} (it becomes each track's ondecoded) */
         this.track_decoded = function() {
             count++;
             if (count == self.raw_tracks.length) {
@@ -383,7 +480,9 @@ import CircumscribedCircle from './curves/CircumscribedCircle.js';
             }
         };
 
+        /** @param {HTMLImageElement} img */
         this.getCoverSrc = function(img) {
+            /** @type {ZipFsEntry | null | undefined} */
             let fileentry = null;
             try {
                 var file = this.tracks[0].events[0][2];
@@ -409,12 +508,17 @@ import CircumscribedCircle from './curves/CircumscribedCircle.js';
         // Fetch a background video blob for a track with parsed video info.
         // cb(blob|null): null when absent/unreadable. Lookup is
         // case-insensitive (zips disagree with .osu casing all the time).
+        /**
+         * @param {Track} track
+         * @param {(blob: Blob | null) => void} cb
+         */
         this.getVideoFile = function (track, cb) {
             try {
                 if (!track || !track.video || !track.video.filename) {
                     if (typeof cb === "function") cb(null);
                     return;
                 }
+                /** @type {Record<string, string>} */
                 const VIDEO_MIME = {
                     ".mp4": "video/mp4", ".m4v": "video/x-m4v",
                     ".mov": "video/quicktime", ".webm": "video/webm",
@@ -422,6 +526,7 @@ import CircumscribedCircle from './curves/CircumscribedCircle.js';
                     ".avi": "video/x-msvideo", ".mkv": "video/x-matroska",
                 };
                 const want = track.video.filename.toLowerCase();
+                /** @type {ZipFsEntry | null | undefined} */
                 let entry = null;
                 try { entry = this.zip.getChildByName(track.video.filename); } catch (e) { entry = null; }
                 if (!entry && this.zip && this.zip.children) {
@@ -479,13 +584,17 @@ import CircumscribedCircle from './curves/CircumscribedCircle.js';
         }
         this.sortTracks = function() {
             self.tracks.sort(function(a,b){
-                return a.difficulty.OverallDifficulty - b.difficulty.OverallDifficulty;
+                return Number(a.difficulty.OverallDifficulty) - Number(b.difficulty.OverallDifficulty);
             });
         }
 
         // Find the audio entry for a track, tolerating the naming drift
         // seen in the wild (case, subfolders, re-encoded extensions).
         // Returns the entry or null (never throws).
+        /**
+         * @param {Track} [track]  the first one when left out
+         * @returns {ZipFsEntry | null}
+         */
         this.findAudioEntry = function (track) {
             try {
                 track = track || self.tracks[0];
@@ -493,7 +602,7 @@ import CircumscribedCircle from './curves/CircumscribedCircle.js';
                 const want = String(track.general.AudioFilename || "").toLowerCase();
                 if (!want) return null;
                 const base = want.split(/[\\/]/).pop();
-                const isAudio = (n) => /\.(mp3|ogg|oga|wav|flac|m4a|opus)$/.test(n);
+                const isAudio = (/** @type {string} */ n) => /\.(mp3|ogg|oga|wav|flac|m4a|opus)$/.test(n);
                 return _.find(self.zip.children, (c) => c.name.toLowerCase() === want)
                     || _.find(self.zip.children, (c) => c.name.toLowerCase().split(/[\\/]/).pop() === base)
                     || _.find(self.zip.children, (c) => isAudio(c.name.toLowerCase()))
@@ -504,8 +613,10 @@ import CircumscribedCircle from './curves/CircumscribedCircle.js';
             }
         };
 
+        /** @param {Track} [track]  the first one when left out */
         this.load_mp3 = function load_mp3(track) {
             track = track || self.tracks[0];
+            /** @param {string | number} why */
             const audioFailed = (why) => {
                 console.error("audio load failed:", why);
                 if (typeof showErrorToast === "function") {
@@ -515,7 +626,7 @@ import CircumscribedCircle from './curves/CircumscribedCircle.js';
                 // cascading input errors (osu.audio stays undefined there)
                 try { if (window.quitGame) window.quitGame(); } catch (e) { /* ignore */ }
             };
-            var mp3_raw = self.findAudioEntry(track);
+            const mp3_raw = self.findAudioEntry(track);
             if (!mp3_raw) {
                 audioFailed(track.general.AudioFilename || "missing filename");
                 return false;
@@ -526,8 +637,8 @@ import CircumscribedCircle from './curves/CircumscribedCircle.js';
                     return;
                 }
                 var reader = new FileReader();
-                reader.onload = function(e) {
-                    var buffer = e.target.result;
+                reader.onload = function() {
+                    var buffer = /** @type {ArrayBuffer | null} */ (reader.result);
                     if (!buffer) {
                         audioFailed("empty audio data");
                         return;
@@ -552,11 +663,32 @@ import CircumscribedCircle from './curves/CircumscribedCircle.js';
     export default Osu;
     export { Track };
 
-    // DT/NC support: compress (rate>1) or expand (rate<1) chart times onto
-    // the rate-adjusted audio clock. Returns fresh { hits, timingPoints };
-    // inputs are never mutated so retries (which reuse the decoded track)
-    // stay idempotent. Judgement/approach windows are intentionally NOT
-    // scaled: like stable osu!, OD/AR ms-windows are rate-independent.
+    /**
+     * The hitSample field at parts[at] ("0:0:0:0:" when the line stops
+     * before it), an illegal sample set read as the default one (0).
+     * @param {string[]} parts
+     * @param {number} at
+     * @returns {HitSample}
+     */
+    function hitSampleOf(parts, at) {
+        const hitSample = (parts.length > at? parts[at]: '0:0:0:0:').split(":");
+        const sample = {
+            normalSet: +hitSample[0],
+            additionSet: +hitSample[1],
+            index: +hitSample[2],
+            volume: +hitSample[3],
+            filename: hitSample[4]
+        };
+        if (sample.normalSet > 3) sample.normalSet = 0;
+        if (sample.additionSet > 3) sample.additionSet = 0;
+        return sample;
+    }
+
+    /**
+     * Gives each object the timing point in force at its time: the last one
+     * at or before it (the first one for objects before every point).
+     * @param {Track} track
+     */
     function preallocateTiming(track) {
         let currentTimingIndex = 0;
         for (let i=0; i<track.hitObjects.length; ++i) {
@@ -567,6 +699,7 @@ import CircumscribedCircle from './curves/CircumscribedCircle.js';
         }
     }
 
+    /** @param {Track} track */
     function calculateCurve(track) {
         for (let i=0; i<track.hitObjects.length; ++i) {
             let hit = track.hitObjects[i];
@@ -578,32 +711,35 @@ import CircumscribedCircle from './curves/CircumscribedCircle.js';
                     // if (Math.abs(norb.x * nora.y - norb.y * nora.x) < 0.00001)
                     //     return new LinearBezier(this, false, scaled);  // vectors parallel, use linear bezier instead
                     // else
-                    hit.curve = new CircumscribedCircle(hit);
-                    if (hit.curve.length == 0) // (not sure here) fallback
-                        hit.curve = new LinearBezier(hit, hit.sliderType === "L");
+                    // (CircumscribedCircle returns its curve, or [] when the
+                    // three points lie on a line: then fall back)
+                    const arc = CircumscribedCircle(hit);
+                    hit.curve = Array.isArray(arc) ? new LinearBezier(hit, false) : arc;
                 }
                 else {
                     if (hit.sliderType == "C")
                         console.warn("[curve]",track.metadata.BeatmapID || track.metadata.Title + '/' + track.metadata.Version, "Catmull curve unsupported. fallback to bezier");
                     hit.curve = new LinearBezier(hit, hit.sliderType === "L");
                 }
-                if (hit.curve.length < 2) // (not sure here)
+                if (hit.curve.curve.length < 2)
                     console.error("[curve] slider curve calculation failed");
             }
         }
     }
 
 
+    /** @param {Track} track */
     function stackHitObjects(track) {
         // stack coinciding objects to make them easier to see.
         // stacked objects form chains (probably not with consecutive index)
-        const AR = track.difficulty.ApproachRate;
+        const AR = Number(track.difficulty.ApproachRate);
         const approachTime = AR<5? 1800-120*AR: 1950-150*AR;
         const stackDistance = 3;
         const stackThreshold = approachTime * track.general.StackLeniency;
 
         // time interval between hitobject A and hitobject B
         // (it's guaranteed that A and B are not spinners)
+        /** @param {HitObject} A @param {HitObject} B */
         function getintv(A, B) {
             let endTime = A.time;
             if (A.type == "slider") {
@@ -614,6 +750,7 @@ import CircumscribedCircle from './curves/CircumscribedCircle.js';
         }
         // distance (in osu! pixels) between hitobject A and hitobject B
         // (it's guaranteed that A and B are not spinners)
+        /** @param {HitObject} A @param {HitObject} B */
         function getdist(A, B) {
             let x = A.x;
             let y = A.y;
@@ -624,7 +761,9 @@ import CircumscribedCircle from './curves/CircumscribedCircle.js';
             return Math.hypot(x-B.x, y-B.y);
         }
 
+        /** @type {HitObject[][]} */
         let chains = new Array(); // array of chains represented by array of index
+        /** @type {boolean[]} */
         let stacked = new Array(track.hitObjects.length); // whether a hitobject has been added to chains
         stacked.fill(false);
         for (let i=0; i<track.hitObjects.length; ++i)
@@ -660,9 +799,10 @@ import CircumscribedCircle from './curves/CircumscribedCircle.js';
             }
         }
         // stack offset
-        const stackScale = (1.0 - 0.7 * (track.difficulty.CircleSize - 5) / 5) / 2;
+        const stackScale = (1.0 - 0.7 * (Number(track.difficulty.CircleSize) - 5) / 5) / 2;
         const scaleX = stackScale * 6.4;
         const scaleY = stackScale * 6.4;
+        /** @param {HitObject} hit @param {number} dep */
         function movehit(hit, dep) {
             hit.x += scaleX * dep;
             hit.y += scaleY * dep;
@@ -681,18 +821,19 @@ import CircumscribedCircle from './curves/CircumscribedCircle.js';
             if (chains[i][0].type == "slider") {
                 // fix this slider and move objects below
                 for (let j=0, dep=0; j<chains[i].length; ++j) {
-                    movehit(chains[i][j], dep);
-                    if (chains[i][j].type != "slider" || chains[i][j].repeat%2==0)
+                    const hit = chains[i][j];
+                    movehit(hit, dep);
+                    if (hit.type != "slider" || hit.repeat%2==0)
                         dep++;
                 }
             }
             else {
                 // fix object at bottom
                 for (let j=0, dep=0; j<chains[i].length; ++j) {
-                    let cur = chains[i].length-1-j;
-                    if (j>0 && (chains[i][cur].type == "slider" && chains[i][cur].repeat%2==1))
+                    const hit = chains[i][chains[i].length-1-j];
+                    if (j>0 && (hit.type == "slider" && hit.repeat%2==1))
                         dep--;
-                    movehit(chains[i][cur], -dep);
+                    movehit(hit, -dep);
                     dep++;
                 }
             }
