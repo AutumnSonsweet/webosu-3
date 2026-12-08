@@ -2,8 +2,8 @@
 *   object layering:
 *       assuming number of possible hits doesn't exceed 9998
 *
-* ES module entry for gameplay. `_`, `PIXI`, `Skin` are globals from the
-* classic scripts loaded before the game entry module.
+* ES module entry for gameplay. `Skin` is a global from the classic
+* scripts loaded before the game entry module.
 */
 import Osu from './osu.js';
 import * as PIXI from './lib/pixi.mjs';
@@ -71,7 +71,7 @@ import {
             for (const flag of ['doubletime', 'nightcore', 'halftime', 'daycore'])
                 game[flag] = self.rateMod === flag;
             self.hits = [];
-            _.each(self.track.hitObjects, function (o) {
+            self.track.hitObjects.forEach(function (o) {
                 self.hits.push(cloneHitForMods(o, self.mods));
             });
             if (!self.hits.length) {
@@ -968,8 +968,8 @@ import {
                     if (diff < despawn) {
                         self.upcomingHits.splice(i, 1);
                         i--;
-                        _.each(hit.objects, function (o) { self.gamefield.removeChild(o); o.destroy(); });
-                        _.each(hit.judgements, function (o) { self.gamefield.removeChild(o); o.destroy(); });
+                        hit.objects.forEach(function (o) { self.gamefield.removeChild(o); o.destroy(); });
+                        hit.judgements.forEach(function (o) { self.gamefield.removeChild(o); o.destroy(); });
                         hit.destroyed = true;
                     }
                 }
@@ -1635,10 +1635,10 @@ import {
                     }
                 } catch (e) { console.debug("song not stopped:", e); }
                 self.dropWarmup();
-                _.each(self.hits, function (hit) {
+                self.hits.forEach(function (hit) {
                     if (!hit.destroyed && hit.objects) { // unspawned hits own no Pixi objects
-                        _.each(hit.objects, function (o) { self.gamefield.removeChild(o); o.destroy(); });
-                        _.each(hit.judgements, function (o) { self.gamefield.removeChild(o); o.destroy(); });
+                        hit.objects.forEach(function (o) { self.gamefield.removeChild(o); o.destroy(); });
+                        hit.judgements.forEach(function (o) { self.gamefield.removeChild(o); o.destroy(); });
                         hit.destroyed = true;
                     }
                 });

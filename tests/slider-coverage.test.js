@@ -15,7 +15,6 @@ global.document = { body: { addEventListener() {} }, addEventListener() {}, hidd
 global.game = { globalOffset: 0 };
 if (!global.__audioCtxStub) global.__audioCtxStub = H.makeAudioContextStub({ currentTime: 0 });
 global.AudioContext = function () { return global.__audioCtxStub; };
-global._ = global._ || H.ensureUnderscore();
 
 const SliderMesh = H.loadModule("scripts/SliderMesh.js").default;
 const { partialPoints } = H.loadModule("scripts/SliderMesh.js");

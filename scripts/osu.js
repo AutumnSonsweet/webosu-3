@@ -2,8 +2,6 @@
 import OsuAudio from './osu-audio.js';
 import LinearBezier from './curves/LinearBezier.js';
 import CircumscribedCircle from './curves/CircumscribedCircle.js';
-// NOTE: `_` (underscore) is a global from scripts/lib/underscore.js,
-// loaded as a classic script before the game entry module.
 
 // What decode() makes of a .osu file. The types describe a decoded track:
 // while it parses, an object lacks what the later passes add (each says).
@@ -457,14 +455,14 @@ import CircumscribedCircle from './curves/CircumscribedCircle.js';
         };
 
         this.load = function load() {
-            self.raw_tracks = _.filter(this.zip.children, function(c) {
+            self.raw_tracks = (this.zip.children || []).filter(function(c) {
                 return c.name.length >= 4 && c.name.indexOf(".osu") === c.name.length - 4;
             });
 
-            if (_.isEmpty(self.raw_tracks)) {
+            if (self.raw_tracks.length === 0) {
                 self.onerror("No .osu files found!");
             } else {
-                _.each(self.raw_tracks, function (t) {
+                self.raw_tracks.forEach(function (t) {
                     t.getText(function (text) {
                         // NOTE: use self.zip, not this.zip: zip-fs invokes
                         // this callback unbound, and under ES-module strict
@@ -602,9 +600,9 @@ import CircumscribedCircle from './curves/CircumscribedCircle.js';
                 if (!want) return null;
                 const base = want.split(/[\\/]/).pop();
                 const isAudio = (/** @type {string} */ n) => /\.(mp3|ogg|oga|wav|flac|m4a|opus)$/.test(n);
-                return _.find(self.zip.children, (c) => c.name.toLowerCase() === want)
-                    || _.find(self.zip.children, (c) => c.name.toLowerCase().split(/[\\/]/).pop() === base)
-                    || _.find(self.zip.children, (c) => isAudio(c.name.toLowerCase()))
+                return self.zip.children.find((c) => c.name.toLowerCase() === want)
+                    || self.zip.children.find((c) => c.name.toLowerCase().split(/[\\/]/).pop() === base)
+                    || self.zip.children.find((c) => isAudio(c.name.toLowerCase()))
                     || null;
             } catch (e) {
                 console.error("findAudioEntry failed", e);

@@ -52,15 +52,14 @@ function loadGameScripts() {
 		// favourites need it before the cards come)
 		if (window.localforage) checkdep();
 		else loadScript("scripts/lib/localforage.min.js", checkdep);
-		loadScript("scripts/lib/underscore.js", checkdep);
 		loadScript("scripts/lib/sound.js", checkdep);
 		function checkdep() {
 			loaded += 1;
-			if (loaded == 5) {
+			if (loaded == 4) {
 				// The game entry is an ES module (game code in scripts/*.js
 				// uses import/export; the vendor globals above stay classic
-				// scripts). It uses underscore and sound as it evaluates, so
-				// it comes after all of them.
+				// scripts). It uses sound as it evaluates, so it comes after
+				// all of them.
 				loadScript("scripts/initgame.js", null, { type: "module" });
 				loadUserLists();
 			}

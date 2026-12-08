@@ -59,7 +59,7 @@
             map.osu.sortTracks();
             map.osu.requestStar();
             map.osuReady = true;
-            if (!_.some(map.osu.tracks, function(t) { return t.general.Mode === 0; })) {
+            if (!map.osu.tracks.some(function(t) { return t.general.Mode === 0; })) {
                 pDragboxHint.innerText = pDragboxHint.modeErrHint;
                 return;
             }

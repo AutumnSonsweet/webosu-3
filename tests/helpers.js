@@ -37,15 +37,6 @@ function finiteArray(arr, msg) {
 function loadModule(relPath) {
   return require(path.join(ROOT, relPath));
 }
-// UMD vendor libs (underscore) take the browser branch only under sloppy
-// indirect eval; require() would force the broken CJS branch instead.
-function ensureUnderscore() {
-  if (global._) return global._;
-  const src = fs.readFileSync(path.join(ROOT, "scripts/lib/underscore.js"), "utf8");
-  (0, eval)(src);
-  if (!global._) throw new Error("underscore failed to define global _");
-  return global._;
-}
 
 // ---------- DOM stub ----------
 function makeElement(tag = "div") {
@@ -213,4 +204,4 @@ function makeAudioContextStub(opts = {}) {
   return ctx;
 }
 
-module.exports = { assert, eq, near, deepEq, finiteArray, loadModule, ensureUnderscore, makeElement, createDom, installDom, makeAudioContextStub, ROOT };
+module.exports = { assert, eq, near, deepEq, finiteArray, loadModule, makeElement, createDom, installDom, makeAudioContextStub, ROOT };
