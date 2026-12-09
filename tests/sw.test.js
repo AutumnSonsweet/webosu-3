@@ -203,7 +203,7 @@ test("swmanifest: hashes the site's files and leaves out the repository's own", 
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "swm-"));
   const put = (p, s) => { fs.mkdirSync(path.dirname(path.join(dir, p)), { recursive: true }); fs.writeFileSync(path.join(dir, p), s); };
   for (const p of ["index.html", "scripts/a.js", "skins/owc/x.webp", "sw.js", "tests/t.test.js", "README.md",
-    "skins/bundle_skin.py", ".github/x.yml", ".htaccess", "404.html", "scripts/pp/LICENSE-wosu.txt"]) put(p, p);
+    "skins/bundle_skin.py", ".github/x.yml", ".htaccess", "404.html", "scripts/lib/osu-classes.LICENSE.txt"]) put(p, p);
   const m = buildManifest(dir, "abc1234");
   H.eq(m.build, "abc1234");
   H.eq(Object.keys(m.files).join(" "), "index.html scripts/a.js skins/owc/x.webp");

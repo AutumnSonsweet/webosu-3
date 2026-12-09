@@ -1857,6 +1857,7 @@ import {
             // that the play is over); null when they cannot be had.
             this.finalStats = function () {
                 try {
+                    if (!self.ppSource || !self.ppSource.full) return null;
                     const live = self.liveStats || new LiveStats(self.liveStatsOpts);
                     live.advance(self.scoreOverlay.maxcombo);
                     return { pp: live.pp, stars: live.totalStars, ssPP: live.ssPP };

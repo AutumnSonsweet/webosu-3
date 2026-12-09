@@ -1,20 +1,16 @@
-// Live pp and star rating for a play (shown by overlay/stats.js), with
-// wosu!'s difficulty and performance maths (difficulty.js,
-// performance.js):
-//
-// - playableFromHits() turns WebOsu's hits into the beatmap those read;
-// - LiveStats values the play so far as lazer's pp counter does: the
-//   difficulty attributes of the map cut off after the objects judged so
-//   far, and the pp the judgements are worth against them.
+// Live pp and star rating for a play (shown by overlay/stats.js and
+// overlay/ppcounter.js), as lazer's pp counter works them out: the pp of
+// the judgements so far against the difficulty of the map up to the last
+// of them. The difficulty comes from a PpSource (source.js, engine.js).
 //
 // WebOsu scores a slider's head, ticks and ends one by one; pp wants one
 // judgement per object, so each object is judged here as osu!stable
 // judges it: a circle or spinner by its own result, a slider by the share
 // of its head, ticks, repeats and tail that were hit (all: 300, at least
 // half: 100, any: 50, none: a miss). Combo is WebOsu's, which counts the
-// same parts.
-import { calculateTimedAttributes } from './difficulty.js';
-import { calculatePerformance } from './performance.js';
+// same parts; where it counts a part more or less than osu! (a tick close
+// to an end), the play's best combo is scaled to osu!'s count.
+import { performance, perfectPerformance } from './engine.js';
 
 function repeatclamp(a) {
     a %= 2;
@@ -37,38 +33,11 @@ export function sliderTickTimes(hit, sliderTickRate) {
     return out;
 }
 
-// hits: playback's (stacked, Hard Rock flipped, in time order).
-// diff: { cs, hp, approachTime, windows: { great, good, meh } } in map
-// time (scripts/mods.js resolveDifficulty).
-export function playableFromHits(hits, diff, sliderTickRate) {
-    const preempt = diff.approachTime;
-    const hitObjects = hits.map((h) => {
-        if (h.type === 'slider') {
-            const events = [{ time: h.time }];
-            for (const t of sliderTickTimes(h, sliderTickRate)) events.push({ time: t });
-            for (let k = 1; k <= h.repeat; ++k) events.push({ time: h.time + k * h.sliderTime });
-            events.sort((a, b) => a.time - b.time);
-            const end = h.curve.pointAt(h.repeat % 2 === 1 ? 1 : 0);
-            return {
-                kind: 'slider', x: h.x, y: h.y, time: h.time, endTime: h.endTime,
-                path: h.curve, spanDuration: h.sliderTime, slides: h.repeat,
-                endX: end.x, endY: end.y, events,
-            };
-        }
-        return { kind: h.type === 'spinner' ? 'spinner' : 'circle', x: h.x, y: h.y, time: h.time, endTime: h.endTime };
-    });
-    return {
-        difficulty: {
-            circleRadius: 54.4 - 4.48 * diff.cs, // lazer's
-            preempt,
-            fadeIn: 400 * Math.min(1, preempt / 450),
-            window300: diff.windows.great,
-            window100: diff.windows.good,
-            window50: diff.windows.meh,
-            hp: diff.hp,
-        },
-        hitObjects,
-    };
+// WebOsu's combo for an object: the head, ticks and repeats of a slider
+// and its tail, or 1.
+export function comboOf(hit, sliderTickRate) {
+    if (hit.type !== 'slider') return 1;
+    return 1 + sliderTickTimes(hit, sliderTickRate).length + hit.repeat;
 }
 
 // osu!stable's judgement of a whole object from WebOsu's parts, or null
@@ -91,24 +60,19 @@ export function objectResult(hit) {
 }
 
 export class LiveStats {
-    // opts: { hits, difficulty (resolveDifficulty), rate, sliderTickRate,
-    //         hidden, relax, autopilot }
+    // opts: { hits, source (PpSource), rate, sliderTickRate }
     constructor(opts) {
         this.hits = opts.hits;
+        this.source = opts.source;
         this.rate = opts.rate > 0 ? opts.rate : 1;
-        this.mods = new Set();
-        if (opts.hidden) this.mods.add('HD');
-        if (opts.relax) this.mods.add('RX');
-        if (opts.autopilot) this.mods.add('AP');
-        const playable = playableFromHits(opts.hits, opts.difficulty, opts.sliderTickRate);
-        this.timed = calculateTimedAttributes(playable, {
-            rate: this.rate,
-            hidden: !!opts.hidden,
-            relax: !!opts.relax,
-            autopilot: !!opts.autopilot,
-        });
-        this.full = this.timed.length ? this.timed[this.timed.length - 1] : null;
-        this.ssPP = this.full ? this.perfect(this.full) : 0;
+        this.mods = this.source.input.mods;
+        // WebOsu's combo up to each object
+        this.comboUpTo = [];
+        let combo = 0;
+        for (const h of this.hits) {
+            combo += comboOf(h, opts.sliderTickRate || 1);
+            this.comboUpTo.push(combo);
+        }
         // objects judged so far, in order
         this.next = 0;
         this.great = 0;
@@ -117,6 +81,10 @@ export class LiveStats {
         this.miss = 0;
         this.maxCombo = 0;
         this.pp = 0;
+        // the attributes the pp is against (null: none yet)
+        this.attr = null;
+        this.seen = -1;
+        this.ss = null;
         // hit errors (ms of map time) for the unstable rate
         this.errSum = 0;
         this.errSq = 0;
@@ -125,12 +93,18 @@ export class LiveStats {
 
     get judged() { return this.great + this.ok + this.meh + this.miss; }
 
+    /** The whole map's attributes, once known. */
+    get full() { return this.source.full; }
+
     // stars of the map up to the last judged object, and of all of it
-    get liveStars() {
-        const n = this.judged;
-        return n > 0 && this.timed.length ? this.timed[Math.min(this.next, this.timed.length) - 1].starRating : 0;
-    }
+    get liveStars() { return this.judged > 0 && this.attr ? this.attr.starRating : 0; }
     get totalStars() { return this.full ? this.full.starRating : 0; }
+
+    /** pp of a perfect play of the whole map (0 until known). */
+    get ssPP() {
+        if (this.ss === null && this.full) this.ss = perfectPerformance(this.full, this.mods);
+        return this.ss === null ? 0 : this.ss;
+    }
 
     // Unstable rate: 10 x the standard deviation of the hit errors, in
     // real time (as lazer shows it).
@@ -153,13 +127,16 @@ export class LiveStats {
         this.great = this.ok = this.meh = this.miss = 0;
         this.maxCombo = 0;
         this.pp = 0;
+        this.attr = null;
         this.errSum = this.errSq = this.errN = 0;
     }
 
     // Judge the objects that have ended since the last call; true when
-    // the pp changed. maxCombo: the play's best combo so far.
+    // something shown may have changed (a judgement, the combo, new
+    // attributes). maxCombo: the play's best combo so far.
     advance(maxCombo) {
         let changed = false;
+        this.source.pump();
         while (this.next < this.hits.length) {
             const r = objectResult(this.hits[this.next]);
             if (r === null) break;
@@ -174,40 +151,29 @@ export class LiveStats {
             this.maxCombo = maxCombo;
             changed = true;
         }
+        if (this.seen !== this.source.version) {
+            this.seen = this.source.version;
+            changed = true;
+        }
         if (changed) this.pp = this.value();
         return changed;
     }
 
     // pp of the judgements so far against the map up to the last of them
-    // (after a seek, those since it: as McOsu counts them)
+    // (after a seek, those since it: as McOsu counts them); while those
+    // attributes aren't known yet, the last pp stays
     value() {
         const n = this.judged;
-        if (!n || !this.timed.length) return 0;
-        const attr = this.timed[Math.min(this.next, this.timed.length) - 1];
-        return calculatePerformance(attr, {
-            accuracy: (300 * this.great + 100 * this.ok + 50 * this.meh) / (300 * n),
-            maxCombo: Math.min(this.maxCombo, attr.maxCombo),
-            countGreat: this.great,
-            countOk: this.ok,
-            countMeh: this.meh,
-            countMiss: this.miss,
-            classicSliderAccuracy: true,
-            mods: this.mods,
-        }).total;
-    }
-
-    // pp of a perfect play of the whole map
-    perfect(attr) {
-        const n = attr.hitCircleCount + attr.sliderCount + attr.spinnerCount;
-        return calculatePerformance(attr, {
-            accuracy: 1,
-            maxCombo: attr.maxCombo,
-            countGreat: n,
-            countOk: 0,
-            countMeh: 0,
-            countMiss: 0,
-            classicSliderAccuracy: true,
-            mods: this.mods,
-        }).total;
+        if (!n) {
+            this.attr = null;
+            return 0;
+        }
+        const attr = this.next >= this.hits.length ? this.full
+            : this.source.attributesAt(this.hits[this.next - 1].endTime);
+        if (!attr) return this.pp;
+        this.attr = attr;
+        const scale = attr.maxCombo / this.comboUpTo[this.next - 1];
+        const combo = Math.min(attr.maxCombo, Math.round(this.maxCombo * scale));
+        return performance(attr, { great: this.great, ok: this.ok, meh: this.meh, miss: this.miss }, combo, this.mods);
     }
 }

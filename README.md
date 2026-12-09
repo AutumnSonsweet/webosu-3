@@ -62,7 +62,7 @@ They come from public mirrors. Pick another one under Settings > Beatmaps.
 
 **Are pp and star rating accurate?**
 
-They are computed with wosu!'s port of the osu! difficulty and performance formulas. They are estimates and can differ a little from the website.
+They are computed from the .osu file with [osu-pp-standard](https://github.com/dotremilie/osu-pp-standard), a JavaScript port of osu!lazer's osu!standard difficulty and performance code (the July 2026 algorithm); its author reports results within 0.04 pp of osu!'s own. The pp of a play can still differ a little from osu!, because WebOsu judges the play itself.
 
 ## Running locally
 
@@ -78,7 +78,7 @@ Then open http://127.0.0.1:8000/.
 
 - Predecessors: [WebOsu](https://github.com/111116/webosu) by 111116, and the WebOsu-2 contributors
 - Rendering: [PixiJS](https://pixijs.com) v8
-- Star rating and pp: [wosu!](https://github.com/Mostlime12195/wosu) (MIT, see `scripts/pp/LICENSE-wosu.txt`)
+- Star rating and pp: [osu-pp-standard](https://github.com/dotremilie/osu-pp-standard), with [osu-classes](https://github.com/kionell/osu-classes) and [osu-parsers](https://github.com/kionell/osu-parsers) by Kionell (MIT, see `scripts/lib/osu-*.LICENSE.txt`)
 - Built-in skin: [OWC Skin Remake](https://skins.osuck.net/skins/3301) by R1gel, a remake of the osu! World Cup skin (see [skins/README.md](skins/README.md))
 - Beatmap mirrors: SayoBot, Mino (catboy.best) and NeriNyan
 - Demo beatmap: Will Stetson - Harumachi Clover (Swing Arrangement), mapped by Le Mirai
