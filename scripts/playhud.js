@@ -46,7 +46,7 @@ export function installHud(self, game, track, scoreModMultiplier) {
     self.breakOverlay = new BreakOverlay(size());
     // warning arrows before play resumes, section-pass or -fail in breaks
     self.breakSignals = new BreakSignals(size(), window.SkinStable || null, self.hits);
-    self.skipOverlay = new SkipButton(size(), window.SkinStable || null);
+    self.skipOverlay = new SkipButton(size());
     self.progressOverlay = new ProgressOverlay(size(), self.hits[0].time - 1500, self.hits[self.hits.length - 1].endTime);
     self.keyCounter = game.showKeyCounter === false ? null
         : game.keyStyle === 'skin' ? new KeyCounterOverlay(size(), window.SkinStable || null)

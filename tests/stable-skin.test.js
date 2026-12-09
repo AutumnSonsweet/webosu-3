@@ -9,7 +9,6 @@ global.document = global.document || { body: { addEventListener() {} }, addEvent
 const PIXI = H.loadModule("scripts/lib/pixi.mjs");
 const S = H.loadModule("scripts/stableplay.js");
 const HUD = H.loadModule("scripts/overlay/stablehud.js");
-const Skip = H.loadModule("scripts/overlay/skip.js").default;
 
 const near = (a, b, msg, tol = 1e-9) => H.assert(Math.abs(a - b) <= tol, msg + ": " + a + " vs " + b);
 const tex = (w, h) => new PIXI.Texture({ source: new PIXI.TextureSource({ width: w, height: h }) });
@@ -148,33 +147,6 @@ test("stable-skin: glyphs are laid out as osu! lays out its score font", () => {
   H.eq(g.textWidth, 64 + 550, "width: to the end of the last glyph");
   g.text = "1";
   H.eq(g.sprites.filter((s) => s.visible).length, 1, "unused glyphs hidden");
-});
-
-test("stable-skin: the skip button: the skin's play-skip at the screen's corner, clicked where it shows", () => {
-  // owc's: 200 x 266.5 1x pixels, its diamond from (7, 119.5) to the corner
-  const frame = tex(200, 266.5);
-  const skip = new Skip({ width: 1280, height: 720 }, { playSkip: { frames: [frame], frameMs: 1000, box: [7, 119.5, 200, 266.5] } });
-  const s = 720 / 480;
-  near(skip.sprite.scale.x, s, "a 1x pixel is a 480th of the screen's height");
-  H.eq([skip.sprite.x, skip.sprite.y].join(), "1280,720", "anchored at the bottom right corner");
-  near(skip.rect.left, 1280 - 193 * s, "the diamond's left");
-  near(skip.rect.top, 720 - 147 * s, "the diamond's top");
-  H.assert(skip.contains(1270, 710) && !skip.contains(1280 - 195 * s, 710) && !skip.contains(1270, 720 - 150 * s), "only where it shows");
-  skip.update(0, true, false);
-  skip.update(100, true, false);
-  near(skip.alpha, 0.5, "fades in over 200 ms");
-  H.eq(skip.sprite.tint, 0xbbbbbb, "dim with the cursor elsewhere");
-  skip.update(300, true, true);
-  H.eq([skip.alpha, skip.sprite.tint].join(), [1, 0xffffff].join(), "bright with the cursor on it");
-  skip.update(400, false, false);
-  skip.update(700, false, false);
-  H.eq(skip.visible, false, "gone 200 ms after it hides");
-  // WebOsu's own, without a skin: a panel at the bottom right
-  const own = new Skip({ width: 1280, height: 720 }, null);
-  H.assert(own.rect.right < 1280 && own.rect.bottom < 720 && own.rect.left > 1000 && own.rect.top > 600, "WebOsu's panel at the bottom right");
-  H.assert(own.contains((own.rect.left + own.rect.right) / 2, (own.rect.top + own.rect.bottom) / 2), "clicked on its middle");
-  own.resize({ width: 640, height: 360 });
-  H.assert(own.rect.right < 640 && own.rect.left > 500, "follows a resize");
 });
 
 test("stable-skin: HUD layout, combo pop and HP bar", () => {

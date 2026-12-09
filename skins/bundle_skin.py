@@ -33,10 +33,8 @@ def blank(path):
     return im.getchannel("A").getbbox() is None
 
 
-def entry(name, out_name=None, bbox=False):
-    """{file, scale} for an element (copied), {blank: true}, or None. bbox:
-    also the part of the image that is not transparent, [left, top, right,
-    bottom] in the file's pixels (what takes a click)."""
+def entry(name, out_name=None):
+    """{file, scale} for an element (copied), {blank: true}, or None."""
     n, scale = pick(name)
     if not n:
         return None
@@ -47,33 +45,30 @@ def entry(name, out_name=None, bbox=False):
     out = (out_name or name) + ("@2x.webp" if scale == 2 else ".webp")
     im = Image.open(os.path.join(src, n))
     save_webp(im, os.path.join(dst, out))
-    e = {"file": out, "scale": scale}
-    if bbox:
-        e["bbox"] = list(im.convert("RGBA").getchannel("A").getbbox())
-    return e
+    return {"file": out, "scale": scale}
 
 
 images = {}
 
 
-def add(name, out_name=None, bbox=False):
-    e = entry(name, out_name, bbox)
+def add(name, out_name=None):
+    e = entry(name, out_name)
     if e:
         images[out_name or name] = e
     return e
 
 
-def add_animation(name, bbox=False):
+def add_animation(name):
     """osu! plays name-0, name-1... when name-0 exists, else name."""
     frames = []
     i = 0
     while pick("%s-%d" % (name, i))[0]:
-        frames.append(entry("%s-%d" % (name, i), bbox=bbox))
+        frames.append(entry("%s-%d" % (name, i)))
         i += 1
     if frames:
         images[name] = {"frames": frames}
     else:
-        add(name, bbox=bbox)
+        add(name)
 
 
 ini = {}
@@ -142,9 +137,6 @@ if not pick("spinner-background")[0]:
         add(e)
 for e in ["spinner-spin", "spinner-clear", "spinner-rpm"]:
     add(e)
-
-# the skip button, and where it can be clicked
-add_animation("play-skip", bbox=True)
 
 # around breaks: the warning arrows, section-pass and section-fail
 for e in ["play-warningarrow", "section-pass", "section-fail"]:
@@ -222,8 +214,6 @@ manifest = {
     "inputOverlayText": colour("InputOverlayText") or [0, 0, 0],
     "particles": particles,
 }
-if num("AnimationFramerate", -1) > 0:
-    manifest["animationFramerate"] = num("AnimationFramerate", -1)
 combos = [c for c in (colour("Combo%d" % i) for i in range(1, 9)) if c]
 if combos:
     manifest["combos"] = combos

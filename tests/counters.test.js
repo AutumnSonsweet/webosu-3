@@ -1,7 +1,8 @@
 // The counters over a play: the pp counter at the bottom right
 // (overlay/ppcounter.js), the key bars with each key's BPM
 // (overlay/keybars.js), the unstable rate over the hit error meter
-// (overlay/hiterrormeter.js) and the slider breaks the score counts.
+// (overlay/hiterrormeter.js), the slider breaks the score counts, and the
+// skip button above the pp counter (overlay/skip.js).
 "use strict";
 const H = require("./helpers");
 
@@ -14,6 +15,7 @@ const PpCounter = H.loadModule("scripts/overlay/ppcounter.js").default;
 const { GRADE_COLOURS } = H.loadModule("scripts/overlay/ppcounter.js");
 const KB = H.loadModule("scripts/overlay/keybars.js");
 const ErrorMeterOverlay = H.loadModule("scripts/overlay/hiterrormeter.js").default;
+const Skip = H.loadModule("scripts/overlay/skip.js");
 
 const field = { width: 1920, height: 1080 };
 
@@ -149,4 +151,43 @@ test("counters: the results screen tells where the play ranks in this browser", 
   H.deepEq(shown(o), [], "Autoplay doesn't rank");
   window.game.autoplay = false;
   H.eq(window.playHistory1000.length, 4, "each kept");
+});
+
+test("counters: the skip button sits above the pp counter, right-aligned with it, the same with every skin", () => {
+  const c = new PpCounter(field);
+  const skip = new Skip.default(field);
+  const r = skip.rect;
+  H.assert(r.bottom < c.y - 10, "clear of the pp counter: " + r.bottom + " < " + c.y);
+  H.assert(Math.abs(r.right - (c.x + c.w)) < 1, "right edges in line");
+  H.assert(r.right - r.left > 150 && r.bottom - r.top > 40, "big enough to click");
+  H.assert(skip.contains((r.left + r.right) / 2, (r.top + r.bottom) / 2) && !skip.contains(r.left - 1, r.top), "clicked on it only");
+  skip.resize({ width: 1280, height: 720 });
+  H.assert(skip.rect.right < 1280 && skip.rect.bottom < 720 - 60, "follows a resize");
+  skip.resize(field);
+});
+
+test("counters: the skip button fades, turns pink and grows with the cursor, and its bar runs down", () => {
+  const skip = new Skip.default(field);
+  skip.update(0, true, false, 8000);
+  skip.update(100, true, false, 7900);
+  H.eq(skip.alpha, 0.5, "fades in over 200 ms");
+  skip.update(300, true, false, 7700);
+  H.eq(skip.alpha, 1);
+  const w = (g) => g.bounds.width;
+  H.assert(Math.abs(w(skip.bar) / w(skip.track) - 7700 / 8000) < 0.01, "the bar: the time left of the time it had");
+  H.eq(skip.hover, false);
+  const before = skip.panel.scale.x;
+  skip.update(360, true, true, 7640);
+  skip.update(480, true, true, 7520);
+  H.eq(skip.hover, true, "pink with the cursor on it");
+  H.assert(skip.panel.scale.x > before * 1.04, "and a little bigger");
+  skip.update(500, true, false, 7500);
+  H.eq(skip.hover, false, "dark again");
+  skip.update(600, false, false, 0);
+  skip.update(900, false, false, 0);
+  H.eq(skip.visible, false, "gone 200 ms after it hides");
+  // the chevrons light up in turn, left to right
+  const peak = (i) => { let best = 0, at = 0; for (let t = 0; t < 1100; t += 5) { const a = Skip.chevronAlpha(i, t); if (a > best) { best = a; at = t; } } return at; };
+  H.assert(peak(0) < peak(1) && peak(1) < peak(2), "each after the one to its left");
+  H.assert(Skip.chevronAlpha(0, 0) >= 0.35 && Skip.chevronAlpha(0, 330) <= 1, "between dim and full");
 });

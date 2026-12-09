@@ -1864,13 +1864,14 @@ import {
                     // the skip button while the first object is far away
                     self.skipShown = !!(self.audioReady && !self.game.paused && !self.ended &&
                         self.hits.length && (self.hits[0].time - time > 4000));
+                    self.skipLeft = self.skipShown ? self.hits[0].time - 4000 - time : 0;
                 }
                 else {
                     this.updateBackground(-100000);
                 }
                 if (this.skipOverlay) {
                     var cursor = self.cursorOnScreen();
-                    this.skipOverlay.update(timestamp, self.skipShown, self.overSkip(cursor.x, cursor.y));
+                    this.skipOverlay.update(timestamp, self.skipShown, self.overSkip(cursor.x, cursor.y), self.skipLeft || 0);
                 }
                 if (this.volumeMenu.visible) {
                     var vp = self.volumePointer();
