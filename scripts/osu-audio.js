@@ -308,6 +308,13 @@ function syncStream(node) {
     } catch (e) { self._outputLatencyMs = 0; }
     if (self._outputLatencyMs) this.posoffset += self._outputLatencyMs;
     this.posoffset += game.globalOffset || 0;
+    // the difficulty's own offset (scripts/localoffset.js), on top: set by
+    // each play of it, a retry's included, so it is never added twice
+    this.localOffsetMs = 0;
+    this.setLocalOffset = function (ms) {
+      self.posoffset += ms - self.localOffsetMs;
+      self.localOffsetMs = ms;
+    };
 
     function decode(node) {
       self.audio.decodeAudioData(

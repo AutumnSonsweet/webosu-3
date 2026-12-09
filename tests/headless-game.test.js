@@ -582,3 +582,45 @@ test("headless: the wheel turns the master volume, or the meter the cursor is on
     delete window.setVolumes;
   }
 });
+
+test("headless: + and - move this difficulty's notes, kept for its next play, never added twice by a retry", async () => {
+  const listeners = {};
+  const add = window.addEventListener, remove = window.removeEventListener;
+  window.addEventListener = (type, fn) => { (listeners[type] = listeners[type] || []).push(fn); };
+  window.removeEventListener = (type, fn) => { listeners[type] = (listeners[type] || []).filter((f) => f !== fn); };
+  const store = {};
+  global.localStorage = { getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); } };
+  try {
+    const { pb } = await bootTrack("Normal");
+    pb.start();
+    const audio = pb.osu.audio;
+    const base = audio.posoffset;
+    const key = (code, extra) => {
+      let prevented = false;
+      const e = Object.assign({ code, key: code === "Minus" ? "-" : "=", keyCode: code === "Minus" ? 189 : 187, repeat: false, preventDefault() { prevented = true; } }, extra);
+      listeners.keydown.slice().forEach((f) => f(e));
+      return prevented;
+    };
+    H.eq(key("Equal"), true, "taken by the game");
+    H.eq(audio.posoffset, base + 5, "+: the notes 5 ms later (the game clock 5 ms behind)");
+    key("Equal", { repeat: true });
+    H.eq(pb.localOffset, 10, "held, it goes on");
+    key("Minus", { altKey: true });
+    H.eq(pb.localOffset, 9, "Alt: 1 ms");
+    H.eq(pb.noticeOverlay.text.text, "Local offset +9 ms", "said over the play");
+    H.deepEq(JSON.parse(store.localoffsets), { [pb.offsetKey]: 9 }, "kept for the difficulty");
+
+    const next = pb.retry();
+    H.eq(next.localOffset, 9, "the retry starts with it");
+    H.eq(audio.posoffset, base + 9, "on the same song, not added again");
+    H.eq(next.noticeOverlay.text.text, "Using local offset +9 ms", "and says so");
+    key("Minus");
+    key("Minus");
+    H.eq(audio.posoffset, base - 1, "back past 0");
+    next.destroy();
+  } finally {
+    window.addEventListener = add;
+    window.removeEventListener = remove;
+    delete global.localStorage;
+  }
+});
