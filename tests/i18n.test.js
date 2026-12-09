@@ -304,7 +304,7 @@ test("i18n: the views of index.html and the search filters are translated", () =
     "Sorted among the 3000 newest matches. A keyword or filters narrow it down.",
     "The beatmap cache is off. Turn it on in Settings, under Beatmaps.",
     "3 selected, 45 MB", "Deleted 3 beatmaps.", "Deleted 1 beatmap.", "12 plays", "1 play", "40 of 340 plays",
-    "mapped by Someone", "Retry count:", "Song progress:", "Accuracy:", "Could not copy."]) {
+    "mapped by Someone", "Retry count:", "Song progress:", "Accuracy:", "Could not copy.", "Seeked: not saved to History"]) {
     H.assert(i18n.translateTo("zh", s) !== null, "untranslated: " + s);
   }
   H.eq(i18n.translateTo("zh", "Local Beatmaps - WebOsu 3.0!"), "本地谱面 - WebOsu 3.0!", "tab title");

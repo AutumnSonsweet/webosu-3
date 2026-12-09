@@ -46,6 +46,7 @@
         "Song progress:": "歌曲进度：",
         "Accuracy:": "准确率：",
         "Ranking": "评级",
+        "Seeked: not saved to History": "拖动过进度：未记入历史",
 
         // home and lists
         "Random Beatmaps": "随机谱面",

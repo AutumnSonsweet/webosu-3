@@ -624,3 +624,118 @@ test("headless: + and - move this difficulty's notes, kept for its next play, ne
     delete global.localStorage;
   }
 });
+
+test("headless: McOsu's seek: the song jumps, the objects after it come afresh, those before are left out, the score starts again", async () => {
+  const { game, pb } = await bootTrack("Normal", { autoplay: true });
+  global.playback = pb; // playerActions reads the global
+  window.game = game; // the results read the mods from it
+  window.setTimeout = setTimeout;
+  pb.start();
+  let now = 1000;
+  const clock = () => pb.osu.audio.getPosition() * 1000 + pb.offset;
+  const frame = (ms = 16) => { now += ms; ctx.currentTime += ms / 1000; pb.render(now); };
+  const playUntil = (t) => { let n = 0; while (clock() < t && n++ < 30000) frame(); };
+  const early = pb.hits[Math.min(20, pb.hits.length - 1)];
+  playUntil(early.time + 300);
+  H.assert(pb.scoreOverlay.score > 0 && pb.hits[0].score >= 0, "Autoplay has scored");
+
+  const mid = pb.hits[Math.floor(pb.hits.length / 2)];
+  const to = mid.time - 1000;
+  H.eq(pb.seekTo(to), true, "seeked forward");
+  H.near(clock(), to, 2, "the clock is there");
+  H.eq([pb.scoreOverlay.score, pb.scoreOverlay.combo, pb.scoreOverlay.HP, pb.errorMeter.record.length].join(), "0,0,1,0", "the score from nothing, HP full");
+  H.eq(pb.upcomingHits.length, 0, "the field cleared");
+  const k = pb.seekFrom;
+  H.assert(k > 0 && pb.hits[k].time > to && pb.hits[k - 1].time <= to, "left out up to the time: " + k);
+  playUntil(mid.time + 300);
+  H.assert(pb.upcomingHits.length > 0 && pb.upcomingHits.every((h) => pb.hits.indexOf(h) >= k), "the objects come again from there");
+  H.assert(pb.gamefield.children.every((c) => !c.destroyed), "nothing destroyed left on the field");
+  H.assert(mid.score >= 0 && pb.scoreOverlay.score > 0, "and are played");
+  H.eq(mid.hitIndex, pb.hits.indexOf(mid) + 1, "numbered (and drawn) in their order as before");
+  if (pb.liveStats) H.assert(pb.liveStats.next > k, "live pp counts from there");
+
+  // back to the start: every object comes again
+  H.eq(pb.seekTo(0), true, "seeked back");
+  H.eq(pb.seekFrom, 0, "nothing left out");
+  H.eq(pb.hits[0].score, -1, "the first object afresh");
+  playUntil(early.time + 300);
+  H.assert(pb.hits[0].score >= 0 && pb.scoreOverlay.score > 0, "played again");
+  H.eq(pb.gamefield.children.filter((c) => c.destroyed).length, 0, "no destroyed sprites");
+
+  // seeked into the end: the results say it isn't kept, and History doesn't get it
+  window.playHistory1000 = [];
+  H.eq(pb.seekTo(pb.playableEnd - 3000), true, "near the end");
+  frame();
+  playUntil(pb.endTime + 100);
+  frame();
+  H.eq(pb.ended, true, "over");
+  H.eq(window.playHistory1000.length, 0, "not kept");
+  const grading = document.body.children.find((c) => c.className === "grading");
+  const textOf = (el) => [el.innerText || "", ...(el.children || []).map(textOf)].join(" ");
+  H.assert(grading && textOf(grading).includes("Seeked: not saved to History"), "the results say so");
+  document.body.children.length = 0;
+  pb.destroy();
+  delete window.game;
+  delete window.setTimeout;
+});
+
+test("headless: Shift with the left button scrubs to the cursor's place across the screen and never hits; Left and Right jump 5 s", async () => {
+  const listeners = {};
+  const add = window.addEventListener, remove = window.removeEventListener;
+  window.addEventListener = (type, fn) => { (listeners[type] = listeners[type] || []).push(fn); };
+  window.removeEventListener = (type, fn) => { listeners[type] = (listeners[type] || []).filter((f) => f !== fn); };
+  try {
+    const { game, pb } = await bootTrack("Normal");
+    global.playback = pb;
+    pb.start();
+    let now = 1000;
+    const clock = () => pb.osu.audio.getPosition() * 1000 + pb.offset;
+    const frame = (ms = 16) => { now += ms; ctx.currentTime += ms / 1000; pb.render(now); };
+    const ev = (o) => Object.assign({ prevented: false, stopped: false, preventDefault() { this.prevented = true; }, stopImmediatePropagation() { this.stopped = true; }, stopPropagation() {} }, o);
+    const fire = (type, e) => { for (const f of (listeners[type] || []).slice()) { f(e); if (e.stopped) break; } return e; };
+    for (let i = 0; i < 60; ++i) frame();
+
+    fire("keydown", ev({ keyCode: 16, key: "Shift", code: "ShiftLeft" }));
+    frame();
+    H.eq(pb.scrubOverlay.visible, true, "Shift shows the timeline");
+    pb.cursorOnScreen = () => ({ x: 0.75 * 1280, y: 300 });
+    const down = fire("mousedown", ev({ button: 0, shiftKey: true, clientX: 960, clientY: 300 }));
+    H.eq(down.stopped, true, "the button is the seek's, not a hit");
+    H.eq(game.M1down, false, "the game never holds it");
+    frame();
+    H.near(clock(), 0.75 * pb.playableEnd, 40, "the play three quarters of the way to the last object's end");
+    H.assert(pb.seekFrom > 0, "objects left out");
+    // held still: kept at nothing
+    pb.scoreOverlay.score = 1234;
+    frame();
+    H.eq(pb.scoreOverlay.score, 0, "held still, the score stays at nothing");
+    pb.cursorOnScreen = () => ({ x: 0.25 * 1280, y: 300 });
+    frame();
+    H.near(clock(), 0.25 * pb.playableEnd, 40, "dragged back to a quarter");
+    const up = fire("mouseup", ev({ button: 0 }));
+    H.eq([up.stopped, pb.seekDragging].join(), "true,false", "let go");
+    fire("keyup", ev({ keyCode: 16, key: "Shift" }));
+    frame();
+    H.eq(pb.scrubOverlay.visible, false, "the timeline goes with Shift");
+    const hadGfx = global.gfx;
+    global.gfx = { width: 1280, height: 960, xoffset: 0, yoffset: -120 };
+    const plain = fire("mousedown", ev({ button: 0, shiftKey: false, clientX: 10, clientY: 10 }));
+    global.gfx = hadGfx;
+    H.eq(plain.stopped, false, "without Shift a click is the game's");
+
+    const before = clock();
+    fire("keydown", ev({ keyCode: 37, key: "ArrowLeft" }));
+    H.near(clock(), before - 5000, 40, "Left: 5 s back");
+    fire("keydown", ev({ keyCode: 39, key: "ArrowRight" }));
+    H.near(clock(), before, 40, "Right: 5 s on");
+    game.paused = true;
+    const at = clock();
+    fire("keydown", ev({ keyCode: 39, key: "ArrowRight" }));
+    H.near(clock(), at, 1, "not while paused");
+    game.paused = false;
+    pb.destroy();
+  } finally {
+    window.addEventListener = add;
+    window.removeEventListener = remove;
+  }
+});
