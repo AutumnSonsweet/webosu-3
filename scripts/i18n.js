@@ -238,6 +238,8 @@
         "The default keys are the left and right mouse buttons and the Z and X keys, which can be modified in the settings. The circles that appear on the game screen are called strike circles. When the circle outside the strike circle shrinks and falls just on the strike circle, click on the strike circle. Some circles have a slider that you need to hold down and follow as it moves. When a large disk appears on the screen, press and hold a button and quickly rotate your mouse around the center of the circle.":
             "默认按键是鼠标左右键和键盘的 Z、X 键，可以在设置中修改。屏幕上出现的圆圈叫作打击圈。当打击圈外侧的缩圈收缩到正好与打击圈重合时，点击打击圈。有些打击圈带有滑条，需要按住按键，让光标跟着滑条球移动。屏幕上出现大转盘时，按住任意按键，绕着转盘中心快速转动鼠标。",
         "The cursor movement seems to be delayed?": "光标移动好像有延迟？",
+        "A key stays held after I let go?": "松开按键后，游戏仍认为它按着？",
+        "If a key still counts as held after you let go (sliders keep following, its count stays lit), a browser extension is taking its release before the game gets it. Play in an incognito window, where extensions are off unless you allowed them, or turn your extensions off one at a time to find it.": "如果松开后键仍算按着（滑条继续跟随，按键计数一直亮着），是某个浏览器扩展在游戏收到之前拦下了它的松开。可以在无痕窗口里玩（扩展默认不在无痕模式下运行，除非你允许过），或者逐个停用扩展找出是哪一个。",
         "Check that Hardware cursor is on in Settings, under Display. It is on by default and has the lowest latency, because the system draws the cursor rather than the game. If the cursor flickers or does not show, turn it off and the game draws it instead.":
             "请在设置的「显示」中确认「硬件光标」已开启。它默认开启，延迟最低，因为光标由系统绘制，而不是游戏。如果光标闪烁或不显示，可以关闭它，改由游戏绘制。",
         "The game is stuck, what should I do?": "游戏卡顿怎么办？",
@@ -358,8 +360,6 @@
         "Keyboard key plus mouse button M1.": "键盘按键，另加鼠标按键 M1。",
         "Right click": "右键",
         "Keyboard key plus mouse button M2.": "键盘按键，另加鼠标按键 M2。",
-        "If a key sticks": "按键卡住时",
-        "If a key still counts as held after you let go (sliders keep following, its count stays lit), a browser extension is taking its release. Play in an incognito window, where extensions are off unless you allowed them, or turn your extensions off one at a time to find it.": "如果松开后键仍算按着（滑条继续跟随，按键计数一直亮着），是某个浏览器扩展拦下了它的松开。可以在无痕窗口里玩（扩展默认不在无痕模式下运行，除非你允许过），或者逐个停用扩展找出是哪一个。",
         "Pause": "暂停",
         "Audio": "音频",
         "Master volume": "主音量",

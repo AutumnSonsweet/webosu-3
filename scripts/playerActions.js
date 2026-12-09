@@ -656,7 +656,7 @@ import { HitButtons, KEY, MOUSE, TOUCH } from './hitbuttons.js';
     // "held already", so the key keeps hitting. The note says which key
     // events did come (keygate.js keeps the last few). Until then the key
     // stays held: the release is not guessed. A browser extension that
-    // takes it is the player's to turn off (Settings > Input says how).
+    // takes it is the player's to turn off (the FAQ says how).
     var lostReleases = 0;
     // the physical key (e.code) that pressed each: its release lets go even
     // when it comes with another keyCode (229 from an input method)
