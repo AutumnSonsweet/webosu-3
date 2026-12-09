@@ -21,6 +21,8 @@ import KeyCounterOverlay from './overlay/keycounter.js';
 import ErrorMeterOverlay from './overlay/hiterrormeter.js';
 import StatsOverlay, { LIVE_STATS } from './overlay/stats.js';
 import { LiveStats } from './pp/live.js';
+import { PpSource } from './pp/source.js';
+import { ppInput } from './pp/engine.js';
 import StableHud from './overlay/stablehud.js';
 import SkipButton from './overlay/skip.js';
 import NoticeOverlay from './overlay/notice.js';
@@ -44,23 +46,28 @@ export function installHud(self, game, track, scoreModMultiplier) {
     self.scoreOverlay = new ScoreOverlay(size(), self.HP, scoreModMultiplier);
     self.errorMeter = new ErrorMeterOverlay(size(), self.GreatTime, self.GoodTime, self.MehTime);
     // McOsu's statistics at the left edge, with live pp
-    // (overlay/stats.js, pp/live.js); the difficulty after each
-    // object is worked out here, once, while the song loads
+    // (overlay/stats.js, pp/live.js). The map's difficulty is worked out
+    // in the background from now on (pp/source.js): the whole map's for
+    // the results and History, and the map up to each object when a live
+    // counter shows it.
     self.liveStats = null;
     self.statsOverlay = null;
+    const statItems = Array.isArray(game.hudStats) ? game.hudStats : [];
+    const liveShown = statItems.some((id) => LIVE_STATS.indexOf(id) !== -1);
+    self.ppSource = null;
+    try {
+        self.ppSource = new PpSource(ppInput(track.track, self.difficulty, self.playbackRate, {
+            hidden: !!game.hidden, hardrock: !!(self.mods && self.mods.hardrock),
+            relax: self.relax, autopilot: self.autopilot,
+        }), liveShown);
+    } catch (e) { console.warn("pp unavailable:", e); }
     // also at the end of a play without the pp lines, for History
     self.liveStatsOpts = {
-        hits: self.hits, difficulty: self.difficulty, rate: self.playbackRate,
+        hits: self.hits, source: self.ppSource, rate: self.playbackRate,
         sliderTickRate: track.difficulty.SliderTickRate || 1,
-        hidden: !!game.hidden, relax: self.relax, autopilot: self.autopilot,
     };
-    const statItems = Array.isArray(game.hudStats) ? game.hudStats : [];
     if (statItems.length) {
-        if (statItems.some((id) => LIVE_STATS.indexOf(id) !== -1)) {
-            try {
-                self.liveStats = new LiveStats(self.liveStatsOpts);
-            } catch (e) { console.warn("live pp unavailable:", e); }
-        }
+        if (liveShown && self.ppSource) self.liveStats = new LiveStats(self.liveStatsOpts);
         self.statsOverlay = new StatsOverlay(size(), {
             items: statItems,
             live: self.liveStats,
@@ -145,5 +152,6 @@ export function installHud(self, game, track, scoreModMultiplier) {
         if (self.keyCounter) self.keyCounter.destroy(opt);
         if (self.stableHud) self.stableHud.destroy(opt);
         if (self.statsOverlay) self.statsOverlay.destroy(opt);
+        if (self.ppSource) self.ppSource.destroy();
     };
 }

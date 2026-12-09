@@ -55,10 +55,11 @@ test("seek: the hit error meter and live pp start again", () => {
   const judged = (p) => ({ type: "circle", judgements: [{ points: p }] });
   Object.assign(live, {
     hits: [judged(300), judged(100), {}, judged(300), judged(300)],
-    timed: [1, 2, 3, 4, 5].map((n) => ({ starRating: n })),
+    source: { pump() {}, version: 0 },
     next: 0, great: 0, ok: 0, meh: 0, miss: 0, maxCombo: 0, pp: 0, errSum: 0, errSq: 0, errN: 0,
   });
-  live.value = () => 0;
+  // the attributes up to the last judged object (pp.test.js looks them up)
+  live.value = function () { this.attr = { starRating: this.next }; return 0; };
   live.advance(2);
   H.eq([live.next, live.great, live.ok].join(), "2,1,1", "judged up to the unbuilt one");
   live.hitError(10);

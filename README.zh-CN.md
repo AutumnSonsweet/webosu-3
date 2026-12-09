@@ -62,7 +62,7 @@ WebOsu-3 在 [WebOsu-2](https://github.com/WebOsu-2/webosu-2.github.io) 的基�
 
 **pp 和星级准确吗？**
 
-星级和 pp 由 wosu! 移植的 osu! 难度与表现公式计算，是估算值，和官网可能略有出入。
+星级和 pp 由 [osu-pp-standard](https://github.com/dotremilie/osu-pp-standard) 根据 .osu 文件计算。它是 osu!lazer 中 osu!standard 难度与表现代码的 JavaScript 移植（2026 年 7 月版算法），作者称与 osu! 官方代码相差不超过 0.04pp。一局的 pp 仍可能与 osu! 略有出入，因为判定由 WebOsu 自己完成。
 
 ## 本地运行
 
@@ -78,7 +78,7 @@ python -m http.server 8000
 
 - 前身：111116 的 [WebOsu](https://github.com/111116/webosu)，以及 WebOsu-2 的各位贡献者
 - 渲染：[PixiJS](https://pixijs.com) v8
-- 星级与 pp 计算：[wosu!](https://github.com/Mostlime12195/wosu)（MIT 许可证，见 `scripts/pp/LICENSE-wosu.txt`）
+- 星级与 pp 计算：[osu-pp-standard](https://github.com/dotremilie/osu-pp-standard)，以及 Kionell 的 [osu-classes](https://github.com/kionell/osu-classes) 和 [osu-parsers](https://github.com/kionell/osu-parsers)（MIT 许可证，见 `scripts/lib/osu-*.LICENSE.txt`）
 - 内置皮肤：R1gel 的 [OWC Skin Remake](https://skins.osuck.net/skins/3301)，仿照 osu! 世界杯比赛皮肤制作（见 [skins/README.md](skins/README.md)）
 - 谱面镜像：SayoBot、Mino（catboy.best）、NeriNyan
 - 演示谱面：Will Stetson - Harumachi Clover (Swing Arrangement)，谱师 Le Mirai
