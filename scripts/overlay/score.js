@@ -52,7 +52,8 @@ import { playSkinSound } from '../skinsounds.js';
         }
     }
 
-    function grade(acc) {
+    // WebOsu's grade of an accuracy (the results and the pp counter)
+    export function grade(acc) {
         if (acc >= 1) return 'SS';
         if (acc >= 0.95) return 'S';
         if (acc >= 0.9) return 'A';
@@ -104,6 +105,9 @@ import { playSkinSound } from '../skinsounds.js';
             this.maxJudgeTotal = 0;
             this.HP = 1;
             this.fullcombo = true;
+            // combo broken on a slider after its head (a tick, a repeat
+            // or the tail missed): osu!'s slider breaks
+            this.sliderBreaks = 0;
             // accuracy = judgeTotal / maxJudgeTotal
             this.onfail = null;
             this.judgecnt = {
@@ -175,6 +179,7 @@ import { playSkinSound } from '../skinsounds.js';
             this.maxJudgeTotal = 0;
             this.HP = 1;
             this.fullcombo = true;
+            this.sliderBreaks = 0;
             for (const k of Object.keys(this.judgecnt)) this.judgecnt[k] = 0;
             const shown = [[this.score4display, 0], [this.combo4display, 0], [this.accuracy4display, 1], [this.HP4display, 1]];
             for (const [n, v] of shown) {
@@ -198,7 +203,9 @@ import { playSkinSound } from '../skinsounds.js';
             }
         }
 
-        hit(result, maxresult, time) {
+        // sliderPart: a slider's tick, repeat or tail (not its head)
+        hit(result, maxresult, time, sliderPart = false) {
+            if (sliderPart && result === 0 && this.combo > 0) this.sliderBreaks++;
             if (maxresult === 300) {
                 if (result === 300) this.judgecnt.great++;
                 if (result === 100) this.judgecnt.good++;
@@ -321,11 +328,7 @@ import { playSkinSound } from '../skinsounds.js';
                 return div;
             }
             let acc = this.judgeTotal / this.maxJudgeTotal;
-            let rank = this.HP < 0 ? "F" : (acc >= 1 ? 'SS'
-                : acc >= 0.95 ? 'S'
-                : acc >= 0.9 ? 'A'
-                : acc >= 0.8 ? 'B'
-                : acc >= 0.7 ? 'C' : 'D');
+            let rank = this.HP < 0 ? "F" : grade(acc);
             let grading = newdiv(null, "grading");
             grading.classList.add("transparent");
             document.body.appendChild(grading);

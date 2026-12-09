@@ -1,0 +1,126 @@
+// The counters over a play: the pp counter at the bottom right
+// (overlay/ppcounter.js), the key bars with each key's BPM
+// (overlay/keybars.js), the unstable rate over the hit error meter
+// (overlay/hiterrormeter.js) and the slider breaks the score counts.
+"use strict";
+const H = require("./helpers");
+
+global.window = {};
+const PIXI = H.loadModule("scripts/lib/pixi.mjs");
+global.Skin = new Proxy({}, { get: () => new PIXI.Texture() });
+global.window.game = { sampleComboBreak: { play() {} }, masterVolume: 1, effectVolume: 1 };
+const ScoreOverlay = H.loadModule("scripts/overlay/score.js").default;
+const PpCounter = H.loadModule("scripts/overlay/ppcounter.js").default;
+const { GRADE_COLOURS } = H.loadModule("scripts/overlay/ppcounter.js");
+const KB = H.loadModule("scripts/overlay/keybars.js");
+const ErrorMeterOverlay = H.loadModule("scripts/overlay/hiterrormeter.js").default;
+
+const field = { width: 1920, height: 1080 };
+
+test("counters: a key's BPM is 30000 / the median of its last four gaps, gone after 1.5 s", () => {
+  H.eq(KB.keyBpm([0], 0), 0, "one press: none");
+  H.eq(KB.keyBpm([0, 150, 300, 450], 450), 200, "150 ms apart: 200 (quarter notes on two keys)");
+  H.eq(KB.keyBpm([0, 150, 300, 600, 750], 750), 200, "one late press doesn't swing it");
+  H.eq(KB.keyBpm([0, 100, 200, 300, 400], 400), 300, "100 ms apart: 300");
+  H.eq(KB.keyBpm([0, 150, 300], 300 + 1501), 0, "idle for 1.5 s: gone");
+  H.eq(KB.keyBpm([0, 2000], 2000), 0, "a pause between two presses is no speed");
+});
+
+test("counters: key bars count each key, show M1 and M2 once used, and slide bars away", () => {
+  const kb = new KB.default(field);
+  const u = 1;
+  H.eq(kb.shownKeys.map((k) => k.name).join(), "K1,K2", "the hit keys to start with");
+  H.near(kb.x + kb.boxX + kb.boxW, 1920 - 12 * u, 1e-6, "at the right edge");
+  const y0 = kb.y;
+  kb.press(0);
+  kb.update([true, false, false, false]);
+  H.eq(kb.keys[0].count, 1, "counted at the press");
+  H.eq(kb.keys[0].countText.text, "1", "and shown");
+  H.assert(kb.bars.context.instructions.length > 0, "a bar drawn while held");
+  kb.update([false, false, false, false]);
+  H.eq(kb.keys[0].presses.length, 1, "the bar slides on");
+  H.assert(kb.keys[0].presses[0].end !== null, "ended at the release");
+  kb.press(2);
+  H.eq(kb.shownKeys.map((k) => k.name).join(), "K1,K2,M1", "M1 joins when used");
+  H.assert(kb.y < y0, "the lanes stay centred");
+  kb.autoPress();
+  kb.autoPress();
+  H.eq(kb.keys[0].count + kb.keys[1].count, 3, "Autoplay presses K1 and K2 in turn");
+  // a bar leaves after a second
+  const p = kb.keys[2].presses[0];
+  p.start -= 5000; p.end = p.start + 10;
+  kb.keys[2].down = false;
+  kb.update([false, false, false, false]);
+  H.eq(kb.keys[2].presses.length, 0, "gone once it crossed the lane");
+  kb.resize({ width: 1280, height: 720 });
+  H.near(kb.laneH, 40 * 720 / 1080, 1e-9, "sized to the screen");
+  kb.destroy();
+});
+
+test("counters: the unstable rate over the hit error meter, in real time, from the second hit", () => {
+  const m = new ErrorMeterOverlay(field, 30, 80, 130, { ur: true, rate: 1.5 });
+  H.eq(m.urNumber.visible, false, "nothing hit: no number");
+  m.hit(-15, 1000);
+  H.eq(m.urNumber.visible, false, "one hit: no spread yet");
+  m.hit(15, 1100);
+  m.hit(-15, 1200);
+  m.hit(15, 1300);
+  H.near(m.unstableRate, 100, 1e-9, "10 x 15 ms of map time at 1.5x");
+  H.eq(m.urNumber.text, "100", "shown rounded");
+  H.assert(m.urNumber.visible && m.urLabel.text === "UR", "with its label");
+  H.assert(m.urNumber.y < m.bar.y - 30, "above the ticks");
+  m.reset();
+  H.eq(m.urNumber.visible, false, "a seek clears it");
+  H.eq(m.unstableRate, 0, "and the errors");
+  const plain = new ErrorMeterOverlay(field, 30, 80, 130);
+  H.eq(plain.urNumber, null, "off: not made");
+  plain.hit(5, 1);
+});
+
+test("counters: a slider break is a combo broken on a slider after its head", () => {
+  const o = new ScoreOverlay(field, 5, 1);
+  o.hit(300, 300, 0);
+  o.hit(0, 10, 10, true);
+  H.eq(o.sliderBreaks, 1, "a tick missed with combo");
+  o.hit(0, 10, 20, true);
+  H.eq(o.sliderBreaks, 1, "not again with no combo left");
+  o.hit(300, 300, 30);
+  o.hit(0, 300, 40);
+  H.eq(o.sliderBreaks, 1, "a plain miss isn't one");
+  o.hit(300, 300, 50);
+  o.hit(0, 300, 60, true);
+  H.eq(o.sliderBreaks, 2, "a repeat or tail missed is");
+  o.reset(70);
+  H.eq(o.sliderBreaks, 0, "a seek starts over");
+});
+
+test("counters: the pp counter shows grade, pp and the counts, rolling the pp", () => {
+  const c = new PpCounter(field);
+  const score = { judgeTotal: 0, maxJudgeTotal: 0, sliderBreaks: 0 };
+  const live = { pp: 0, ok: 0, meh: 0, miss: 0 };
+  c.update(0, live, score);
+  H.eq(c.gradeText.text, "SS", "nothing judged: SS");
+  H.eq(c.ppText.text, "0", "0pp");
+  H.near(c.x + c.w, 1920 - 22, 1e-6, "ends a margin from the right edge");
+  H.near(c.y + 56, 1080 - 30, 1e-6, "and from the bottom");
+  live.pp = 100;
+  c.update(16, live, score);
+  const mid = Number(c.ppText.text);
+  H.assert(mid > 0 && mid < 100, "rolls toward the new pp: " + mid);
+  c.update(1000, live, score);
+  H.eq(c.ppText.text, "100", "and gets there");
+  score.judgeTotal = 270; score.maxJudgeTotal = 300; score.sliderBreaks = 2;
+  Object.assign(live, { ok: 3, meh: 1, miss: 4 });
+  c.update(1016, live, score);
+  H.eq(c.gradeText.text, "A", "90%: A");
+  H.eq(c.gradeText.tint, GRADE_COLOURS.A, "in its colour");
+  H.eq(c.counts.map((k) => k.l.text + "=" + k.n.text).join(), "100=3,50=1,Miss=4,SB=2", "the counts over their labels");
+  const w = c.w;
+  live.pp = 12345; c.update(5000, live, score);
+  H.eq(c.ppText.text, "12345", "a long number");
+  H.assert(c.w > w, "widens the strip");
+  H.near(c.x + c.w, 1920 - 22, 1e-6, "still at the edge");
+  c.update(5016, null, score);
+  H.eq(c.ppText.text !== "", true, "without live pp it still draws");
+  c.destroy();
+});

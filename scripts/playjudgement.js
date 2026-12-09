@@ -105,7 +105,8 @@ export function installJudgement(self) {
     {
         if (judge.points < 0 && time >= judge.finalTime) // miss
         {
-            self.scoreOverlay.hit(judge.defaultScore, 300, time);
+            const h = judge.hit;
+            self.scoreOverlay.hit(judge.defaultScore, 300, time, !!(h && h.type === "slider" && h.judgements && judge !== h.judgements[0]));
             self.invokeJudgement(judge, judge.defaultScore, time);
             return;
         }

@@ -5,10 +5,15 @@
 * Construct params
 *   windowfield: {width, height} in real pixels
 *   r300, r100, r50: hit judgement window radius (in milliseconds)
+*   opts: { ur: show the unstable rate above the meter, rate: the speed }
+*
+* The unstable rate is 10 times the standard deviation of the hit errors,
+* in real time (as osu! shows it); it appears from the second hit on.
 */
 
 // Hit-error meter overlay (ES module).
 import * as PIXI from '../lib/pixi.mjs';
+import { hudText, textWidth } from './hudtext.js';
     class ErrorMeter extends PIXI.Container {
         constructor(r300, r100, r50) {
             super();
@@ -100,23 +105,65 @@ import * as PIXI from '../lib/pixi.mjs';
     // ones right of it, with the ticks above the bar and the average marker
     // below it.
     class ErrorMeterOverlay extends PIXI.Container {
-        constructor(windowfield, r300, r100, r50) {
+        constructor(windowfield, r300, r100, r50, opts = {}) {
             super();
             this.bar = new ErrorMeter(r300, r100, r50);
             this.bar.rotation = -Math.PI / 2;
             this.record = [];
             this.addChild(this.bar);
+            this.rate = opts.rate > 0 ? opts.rate : 1;
+            this.sum = 0;
+            this.sumSq = 0;
+            this.urValue = null;
+            this.urNumber = null;
+            if (opts.ur) {
+                // as tall as the meter is wide, over its ticks
+                this.urNumber = hudText(24, '700');
+                this.urLabel = hudText(13, '600', true, 0xbbbbbb);
+                this.urLabel.text = 'UR';
+                this.urNumber.visible = this.urLabel.visible = false;
+                this.addChild(this.urNumber, this.urLabel);
+            }
             this.resize(windowfield);
         }
 
         resize(windowfield) {
             this.bar.x = windowfield.width / 2;
             this.bar.y = windowfield.height - 22;
+            this.placeUr();
+        }
+
+        get unstableRate() {
+            const n = this.record.length;
+            if (n < 2) return 0;
+            const mean = this.sum / n;
+            return 10 * Math.sqrt(Math.max(0, this.sumSq / n - mean * mean)) / this.rate;
+        }
+
+        placeUr() {
+            if (!this.urNumber) return;
+            const wn = textWidth(this.urNumber), wl = textWidth(this.urLabel);
+            const left = this.bar.x - (wn + 4 + wl) / 2;
+            this.urNumber.x = left;
+            this.urNumber.y = this.bar.y - 66;
+            this.urLabel.x = left + wn + 4;
+            this.urLabel.y = this.bar.y - 56;
         }
 
         hit(hiterror, time) {
             this.bar.hit(hiterror, time);
             this.record.push(hiterror);
+            this.sum += hiterror;
+            this.sumSq += hiterror * hiterror;
+            if (this.urNumber && this.record.length >= 2) {
+                const v = String(Math.round(this.unstableRate));
+                if (v !== this.urValue) {
+                    this.urValue = v;
+                    this.urNumber.text = v;
+                    this.urNumber.visible = this.urLabel.visible = true;
+                    this.placeUr();
+                }
+            }
         }
 
         update(time) {
@@ -126,6 +173,9 @@ import * as PIXI from '../lib/pixi.mjs';
         // nothing hit yet: a seek starts the score again
         reset() {
             this.record = [];
+            this.sum = this.sumSq = 0;
+            this.urValue = null;
+            if (this.urNumber) this.urNumber.visible = this.urLabel.visible = false;
             for (const tick of this.bar.ticks) {
                 tick.alpha = 0;
                 tick.faded = true;

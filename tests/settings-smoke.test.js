@@ -11,7 +11,7 @@ const IDS = [
   "blur-range", "blur-range-indicator", "blur-range-value",
   "cursorsize-range", "cursorsize-range-indicator", "cursorsize-range-value",
   "showhwmouse-check", "snakein-check", "snakeout-check", "cursortrail-check", "cursorpulse-check", "autofullscreen-check",
-  "renderscale-select", "showfps-check", "showkeys-check", "hudstats-chips", "lowlatency-check", "language-select",
+  "renderscale-select", "showfps-check", "showkeys-check", "keystyle-select", "ppcounter-check", "showur-check", "hudstats-chips", "lowlatency-check", "language-select",
   "disable-wheel-check", "disable-button-check",
   "lbutton1select", "rbutton1select",
   "mastervolume-range", "mastervolume-range-indicator", "mastervolume-range-value",

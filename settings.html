@@ -205,6 +205,36 @@
 
         <div class="setting">
           <div class="setting-text">
+            <label for="keystyle-select">Key counter style</label>
+            <p>Bars: each press slides away as a bar, with the count and tapping speed of each key. osu!: the skin's input overlay.</p>
+          </div>
+          <div class="setting-control">
+            <select id="keystyle-select"></select>
+          </div>
+        </div>
+
+        <div class="setting">
+          <div class="setting-text">
+            <label for="ppcounter-check">PP counter</label>
+            <p>Grade, pp, 100s, 50s, misses and slider breaks at the bottom right.</p>
+          </div>
+          <div class="setting-control">
+            <input id="ppcounter-check" type="checkbox" /><span></span>
+          </div>
+        </div>
+
+        <div class="setting">
+          <div class="setting-text">
+            <label for="showur-check">Unstable rate</label>
+            <p>Above the hit error meter: how much your hits spread, 10 times their standard deviation in ms. Lower is steadier.</p>
+          </div>
+          <div class="setting-control">
+            <input id="showur-check" type="checkbox" /><span></span>
+          </div>
+        </div>
+
+        <div class="setting">
+          <div class="setting-text">
             <span>Statistics</span>
             <p>Shown at the left edge while playing, as in McOsu. PP and stars are estimates.</p>
             <div class="chips" id="hudstats-chips"></div>

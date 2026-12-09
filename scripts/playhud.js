@@ -1,11 +1,12 @@
-// What is drawn over a play: the score line, the hit error meter, the
-// progress, the key counter, the statistics with live pp, the break
+// What is drawn over a play: the score line, the hit error meter with the
+// unstable rate, the progress, the key counter (osu!'s, or bars with BPM),
+// the statistics with live pp, the pp counter, the break
 // countdown, the volume and loading menus, notices, and an osu! skin's own
 // HUD.
 // Part of Playback, set up on it: installHud(playback, ...) makes the
 // overlays and adds the methods below; the overlays stay on the playback
 // (scoreOverlay, errorMeter, progressOverlay, keyCounter, liveStats,
-// statsOverlay, breakOverlay, skipOverlay, scrubOverlay, volumeMenu,
+// statsOverlay, ppCounter, breakOverlay, skipOverlay, scrubOverlay, volumeMenu,
 // noticeOverlay, loadingMenu, stableHud), where
 // the play, the input and the tests use them. Their per-frame updates stay
 // in Playback.render, in its order: the score line drains HP as it
@@ -18,6 +19,8 @@ import LoadingMenu from './overlay/loading.js';
 import BreakOverlay from './overlay/break.js';
 import ProgressOverlay from './overlay/progress.js';
 import KeyCounterOverlay from './overlay/keycounter.js';
+import KeyBarsOverlay from './overlay/keybars.js';
+import PpCounter from './overlay/ppcounter.js';
 import ErrorMeterOverlay from './overlay/hiterrormeter.js';
 import StatsOverlay, { LIVE_STATS } from './overlay/stats.js';
 import { LiveStats } from './pp/live.js';
@@ -42,9 +45,11 @@ export function installHud(self, game, track, scoreModMultiplier) {
     self.skipOverlay = new SkipButton(size(), window.SkinStable || null);
     self.progressOverlay = new ProgressOverlay(size(), self.hits[0].time - 1500, self.hits[self.hits.length - 1].endTime);
     self.keyCounter = game.showKeyCounter === false ? null
-        : new KeyCounterOverlay(size(), window.SkinStable || null);
+        : game.keyStyle === 'skin' ? new KeyCounterOverlay(size(), window.SkinStable || null)
+        : new KeyBarsOverlay(size());
     self.scoreOverlay = new ScoreOverlay(size(), self.HP, scoreModMultiplier);
-    self.errorMeter = new ErrorMeterOverlay(size(), self.GreatTime, self.GoodTime, self.MehTime);
+    self.errorMeter = new ErrorMeterOverlay(size(), self.GreatTime, self.GoodTime, self.MehTime,
+        { ur: game.showUR !== false, rate: self.playbackRate });
     // McOsu's statistics at the left edge, with live pp
     // (overlay/stats.js, pp/live.js). The map's difficulty is worked out
     // in the background from now on (pp/source.js): the whole map's for
@@ -52,8 +57,9 @@ export function installHud(self, game, track, scoreModMultiplier) {
     // counter shows it.
     self.liveStats = null;
     self.statsOverlay = null;
+    self.ppCounter = game.ppCounter === false ? null : new PpCounter(size());
     const statItems = Array.isArray(game.hudStats) ? game.hudStats : [];
-    const liveShown = statItems.some((id) => LIVE_STATS.indexOf(id) !== -1);
+    const liveShown = !!self.ppCounter || statItems.some((id) => LIVE_STATS.indexOf(id) !== -1);
     self.ppSource = null;
     try {
         self.ppSource = new PpSource(ppInput(track.track, self.difficulty, self.playbackRate, {
@@ -66,8 +72,8 @@ export function installHud(self, game, track, scoreModMultiplier) {
         hits: self.hits, source: self.ppSource, rate: self.playbackRate,
         sliderTickRate: track.difficulty.SliderTickRate || 1,
     };
+    if (liveShown && self.ppSource) self.liveStats = new LiveStats(self.liveStatsOpts);
     if (statItems.length) {
-        if (liveShown && self.ppSource) self.liveStats = new LiveStats(self.liveStatsOpts);
         self.statsOverlay = new StatsOverlay(size(), {
             items: statItems,
             live: self.liveStats,
@@ -90,6 +96,7 @@ export function installHud(self, game, track, scoreModMultiplier) {
         stage.addChild(self.progressOverlay);
         if (self.keyCounter) stage.addChild(self.keyCounter);
         if (self.statsOverlay) stage.addChild(self.statsOverlay);
+        if (self.ppCounter) stage.addChild(self.ppCounter);
         stage.addChild(self.breakOverlay);
         stage.addChild(self.skipOverlay);
         stage.addChild(self.scrubOverlay);
@@ -119,6 +126,7 @@ export function installHud(self, game, track, scoreModMultiplier) {
         self.progressOverlay.resize(windowfield);
         if (self.keyCounter) self.keyCounter.resize(windowfield);
         if (self.statsOverlay) self.statsOverlay.resize(windowfield);
+        if (self.ppCounter) self.ppCounter.resize(windowfield);
         if (self.stableHud) self.stableHud.resize(windowfield);
     };
 
@@ -152,6 +160,7 @@ export function installHud(self, game, track, scoreModMultiplier) {
         if (self.keyCounter) self.keyCounter.destroy(opt);
         if (self.stableHud) self.stableHud.destroy(opt);
         if (self.statsOverlay) self.statsOverlay.destroy(opt);
+        if (self.ppCounter) self.ppCounter.destroy(opt);
         if (self.ppSource) self.ppSource.destroy();
     };
 }
