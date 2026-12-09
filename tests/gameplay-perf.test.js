@@ -463,6 +463,42 @@ test("gameplay-perf: a retry is a new Playback; nothing of the play before carri
   third.destroy();
 });
 
+test("gameplay-perf: holding ` fades to black and starts the map again; letting go stops it", async () => {
+  const { pb, game } = await boot({});
+  game.scene = pb;
+  pb.onretry = () => {};
+  pb.onload = function () {};
+  const key = (type, extra) => {
+    const evt = Object.assign({ type, code: "Backquote", keyCode: 192, key: "`", timeStamp: fakeNow, preventDefault() {}, stopPropagation() {} }, extra);
+    for (const fn of (listeners[type] || []).slice()) fn(evt);
+  };
+  key("keydown");
+  H.assert(pb.quickRetryAt > 0, "held: on its way");
+  pb.render(fakeNow);
+  H.assert(pb.retryShade.visible && pb.retryShade.alpha < 1, "the screen darkening");
+  key("keyup");
+  pb.render(fakeNow);
+  H.eq(pb.quickRetryAt, 0, "let go: stopped");
+  H.eq(pb.retryShade.visible, false, "the shade gone");
+  H.eq(game.scene, pb, "the same play goes on");
+  key("keydown");
+  key("keydown", { repeat: true });
+  pb.quickRetryAt = performance.now() - 1; // held long enough
+  pb.render(fakeNow);
+  H.assert(game.scene !== pb && pb.destroyed, "a new play");
+  H.eq(pb.osu.retryCount, 1, "counted as a retry");
+  const next = game.scene;
+  global.playback = next;
+  H.eq(next.quickRetryAt, 0, "the new play waits for a new press");
+  // from the pause menu too
+  next.game.paused = true;
+  next.quickRetryAt = performance.now() - 1;
+  next.render(fakeNow);
+  H.assert(game.scene !== next && !game.paused, "paused: starts again, playing");
+  global.playback = game.scene;
+  game.scene.destroy();
+});
+
 test("gameplay-perf: the key counter counts K1, K2, M1 and M2 apart, like osu!", async () => {
   const { pb, game } = await boot({ keyStyle: "skin" });
   global.gfx = { width: 1024, height: 768, xoffset: 0, yoffset: 0 };

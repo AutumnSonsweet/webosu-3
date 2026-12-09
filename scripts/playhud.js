@@ -13,6 +13,7 @@
 // updates, so its place against the judging matters.
 // Reads playback.hits, .wait, .difficulty, .playbackRate, .relax,
 // .autopilot, .autoplay, .HP, .CS, .GreatTime, .GoodTime, .MehTime, .game.
+import * as PIXI from './lib/pixi.mjs';
 import ScoreOverlay from './overlay/score.js';
 import VolumeMenu from './overlay/volume.js';
 import LoadingMenu from './overlay/loading.js';
@@ -85,6 +86,12 @@ export function installHud(self, game, track, scoreModMultiplier) {
         });
     }
     self.stableHud = null;
+    // black over everything while ` is held for a quick retry (playback.js)
+    self.retryShade = new PIXI.Graphics();
+    self.retryShade.eventMode = 'none';
+    self.retryShade.visible = false;
+    const drawShade = (f) => { self.retryShade.clear().rect(0, 0, f.width, f.height).fill({ color: 0x000000 }); };
+    drawShade(size());
 
     // onto the stage, over the game field (added just before); an osu!
     // skin with a score font shows its HUD in place of WebOsu's score line
@@ -103,6 +110,7 @@ export function installHud(self, game, track, scoreModMultiplier) {
         stage.addChild(self.volumeMenu);
         stage.addChild(self.noticeOverlay);
         stage.addChild(self.loadingMenu);
+        stage.addChild(self.retryShade);
         const stableSkin = window.SkinStable || null;
         if (stableSkin && stableSkin.scoreFont && stableSkin.scoreFont['0']) {
             self.stableHud = new StableHud(size(), stableSkin, self.scoreOverlay, {
@@ -128,6 +136,7 @@ export function installHud(self, game, track, scoreModMultiplier) {
         if (self.statsOverlay) self.statsOverlay.resize(windowfield);
         if (self.ppCounter) self.ppCounter.resize(windowfield);
         if (self.stableHud) self.stableHud.resize(windowfield);
+        drawShade(windowfield);
     };
 
     // each frame of play: the keys held, for the key counter
@@ -161,6 +170,7 @@ export function installHud(self, game, track, scoreModMultiplier) {
         if (self.stableHud) self.stableHud.destroy(opt);
         if (self.statsOverlay) self.statsOverlay.destroy(opt);
         if (self.ppCounter) self.ppCounter.destroy(opt);
+        self.retryShade.destroy(opt);
         if (self.ppSource) self.ppSource.destroy();
     };
 }

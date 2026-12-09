@@ -37,6 +37,7 @@ import {
             a %= 2;
             return a > 1 ? 2 - a : a;
         }
+        const QUICK_RETRY_MS = 270; // McOsu's osu_quick_retry_delay
         function Playback(game, osu, track) {
             var self = this;
             window.playback = this;
@@ -348,6 +349,7 @@ import {
                 releaseHeldInputs();
                 self.seekKey = false;
                 self.seekDragging = false;
+                self.quickRetryAt = 0;
                 if (self.audioReady)
                     self.pause("blur");
             };
@@ -648,6 +650,12 @@ import {
             };
 
             var pauseKeyCallback = function (e) {
+                // ` held for a moment starts again (osu!'s quick retry), paused or not
+                if (isQuickRetryKey(e)) {
+                    e.preventDefault();
+                    if (!e.repeat && !self.quickRetryAt && !self.ended) self.quickRetryAt = performance.now() + QUICK_RETRY_MS;
+                    return;
+                }
                 // held, it goes on moving (as osu!); not when it is a hit key
                 var step = offsetStep(e);
                 if (step && e.keyCode !== self.game.K1keycode && e.keyCode !== self.game.K2keycode) {
@@ -679,6 +687,7 @@ import {
             };
             var resumeKeyCallback = function (e) {
                 if (e.keyCode === 16) self.seekKey = false;
+                if (isQuickRetryKey(e)) self.quickRetryAt = 0;
                 // The Esc that broke the pointer lock paused the game; its
                 // release (if the browser passes it on) must not resume.
                 if (e.keyCode === 27 && self.mouseLock && self.mouseLock.lostWithin(1000)) return;
@@ -692,6 +701,40 @@ import {
             }
             window.addEventListener("keydown", pauseKeyCallback);
             window.addEventListener("keyup", resumeKeyCallback);
+
+            // Quick retry: while ` is held the screen goes black over
+            // QUICK_RETRY_MS, then the map starts again (McOsu's
+            // osu_quick_retry_delay). Letting go before then stops it.
+            self.quickRetryAt = 0;
+            function isQuickRetryKey(e) {
+                return (e.code === "Backquote" || e.keyCode === 192) && !e.ctrlKey && !e.altKey && !e.metaKey
+                    && e.keyCode !== self.game.K1keycode && e.keyCode !== self.game.K2keycode;
+            }
+            // per frame; true when the map started again (this play is over)
+            self.updateQuickRetry = function () {
+                var shade = self.retryShade;
+                if (!self.quickRetryAt || self.ended) {
+                    if (shade && shade.visible) shade.visible = false;
+                    return false;
+                }
+                var left = self.quickRetryAt - performance.now();
+                if (left > 0) {
+                    if (shade) {
+                        shade.visible = true;
+                        shade.alpha = 1 - left / QUICK_RETRY_MS;
+                    }
+                    return false;
+                }
+                self.quickRetryAt = 0;
+                if (self.game.paused) {
+                    stopLoop("pause-loop");
+                    var menu = document.getElementById("pause-menu");
+                    if (menu) menu.setAttribute("hidden", "");
+                    self.game.paused = false;
+                }
+                self.retry();
+                return true;
+            };
 
 
             this.fadeOutEasing = function (t) { // [0..1] -> [1..0]
@@ -1786,6 +1829,7 @@ import {
                     window.currentFrameInterval = this.realtime - window.lastPlaybackRenderTime;
                 }
                 window.lastPlaybackRenderTime = this.realtime;
+                if (self.updateQuickRetry()) return;
                 // seeking before the frame reads the clock
                 if (self.seekDragging) self.scrubStep();
 
