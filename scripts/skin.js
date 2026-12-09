@@ -147,9 +147,6 @@ const rgb = (c) => (c[0] << 16) | (c[1] << 8) | c[2];
 //     textColour} | null,
 //   spinner: {approach, glow, bottom, top, middle, middle2, spin, clear,
 //     rpm} | null (osu!'s newer spinner),
-//   playSkip: {frames: [textures] (1x pixels), frameMs, box: [left, top,
-//     right, bottom] (1x pixels: the part shown, which takes a click) |
-//     null (all of it)} | null,
 //   cursorUrl | null, cursorTrail: texture | null, cursorTrailLong,
 //   combos: [colour] | null, sliderBorder, sliderTrackOverride: colour |
 //     null, sounds: {name: url} (hitsounds), gameSounds: {name: url}
@@ -176,7 +173,6 @@ export async function loadSkin(base, opts = {}) {
         scorebar: null,
         inputOverlay: null,
         spinner: null,
-        playSkip: null,
         cursorUrl: null,
         cursorTrail: null,
         cursorTrailLong: !!manifest.cursorTrailLong,
@@ -255,22 +251,6 @@ export async function loadSkin(base, opts = {}) {
         if (!e) continue;
         if (e.blank) breakImages[key] = 'blank';
         else job(entryTexture(base, e, 1), (t) => { breakImages[key] = t; });
-    }
-    const skip = images['play-skip'];
-    if (skip && !skip.blank) {
-        const list = skip.frames || [skip];
-        // AnimationFramerate frames a second, else the frames over a second
-        const fps = manifest.animationFramerate > 0 ? manifest.animationFramerate : list.length;
-        let box = null;
-        if (list.every((f) => Array.isArray(f.bbox))) {
-            box = [Infinity, Infinity, -Infinity, -Infinity];
-            for (const f of list) {
-                const s = f.scale || 1;
-                box = [Math.min(box[0], f.bbox[0] / s), Math.min(box[1], f.bbox[1] / s),
-                    Math.max(box[2], f.bbox[2] / s), Math.max(box[3], f.bbox[3] / s)];
-            }
-        }
-        job(frameTextures(base, skip, 1), (frames) => { skin.playSkip = { frames, frameMs: 1000 / fps, box }; });
     }
     let cursorUnitsPerPixel = 0;
     if (images.cursor) {
