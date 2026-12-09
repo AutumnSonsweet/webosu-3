@@ -14,21 +14,28 @@ function family() {
     return f;
 }
 
-/** The style: weight '600' or '700', with or without a soft shadow. */
-export function textStyle(weight = '600', shadow = true) {
+/**
+ * The style: weight '600' or '700', with or without a soft shadow,
+ * upright or italic. The page has Exo 2 in two faces, Regular and
+ * SemiBold Italic: an upright 600 or 700 is Regular made bold by the
+ * browser, an italic 600 is the real face (the grades of the results and
+ * the history are in it).
+ */
+export function textStyle(weight = '600', shadow = true, italic = false) {
     const style = {
         fontFamily: [family(), 'Arial', 'sans-serif'],
         fontSize: FONT_SIZE,
         fontWeight: weight,
         fill: 0xffffff,
     };
+    if (italic) style.fontStyle = 'italic';
     if (shadow) style.dropShadow = { color: 0x000000, alpha: 0.85, blur: 3, distance: 2, angle: Math.PI / 2 };
     return style;
 }
 
 /** A text of the HUD, px tall on screen (set again with sizeText). */
-export function hudText(px, weight = '600', shadow = true, tint = 0xffffff) {
-    const t = new PIXI.BitmapText({ text: '', style: textStyle(weight, shadow) });
+export function hudText(px, weight = '600', shadow = true, tint = 0xffffff, italic = false) {
+    const t = new PIXI.BitmapText({ text: '', style: textStyle(weight, shadow, italic) });
     t.scale.set(px / FONT_SIZE);
     t.tint = tint;
     return t;
