@@ -658,19 +658,21 @@ import { ReleaseGuess } from './releaseguess.js';
     // release never came: let go in another window, or taken by a listener
     // before ours. It is a new press all the same, not one ignored as
     // "held already", so the key keeps hitting. The note says which key
-    // events did come (keygate.js keeps the last few). After that, a key
-    // that stops auto-repeating counts as let go (releaseguess.js).
+    // events did come (keygate.js keeps the last few). After that, such a
+    // key counts as let go when its auto-repeats say so: none by the repeat
+    // delay, or another key pressed before they began (releaseguess.js).
     var lostReleases = 0;
     var quietKeysSaid = false;
     function letGoOfQuietKeys() {
-      var code = releaseGuess.due(performance.now());
-      if (!code) return;
-      for (var b of ["K1", "K2"]) {
-        if (pressedBy[b] !== code || !buttons.heldBy(b, KEY)) continue;
-        buttons.release(b, KEY);
-        if (!quietKeysSaid) {
-          quietKeysSaid = true;
-          note("key", b + " let go: it stopped auto-repeating, and its releases go missing");
+      var now = performance.now();
+      for (var code = releaseGuess.due(now); code; code = releaseGuess.due(now)) {
+        for (var b of ["K1", "K2"]) {
+          if (pressedBy[b] !== code || !buttons.heldBy(b, KEY)) continue;
+          buttons.release(b, KEY);
+          if (!quietKeysSaid) {
+            quietKeysSaid = true;
+            note("key", b + " let go by its auto-repeats: its releases go missing");
+          }
         }
       }
     }
@@ -726,6 +728,8 @@ import { ReleaseGuess } from './releaseguess.js';
     var keyHandler = function (e) {
       if (e.type === "keydown") {
         releaseGuess.down(e.code || "", !!e.repeat, e.timeStamp || 0);
+        // a lost key that another press lets go: before that press
+        if (keysHit && !playback.game.paused && !playback.ended) letGoOfQuietKeys();
         keydownCallback(e);
       } else if (e.type === "keyup") {
         releaseGuess.up(e.code || "");
