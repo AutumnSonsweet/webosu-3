@@ -366,6 +366,8 @@
         "Audio offset": "音频偏移",
         "Positive judges hits later. Calibrate with": "正值推后判定，校准：",
         "Enable beatmap hitsounds": "启用谱面打击音效",
+        "Beatmap hitsounds": "谱面自带音效",
+        "Play the hitsound files that come with the map instead of the skin's.": "播放谱面自带的打击音效文件，代替皮肤的音效。",
         "Easy": "简单 (EZ)",
         "This doesn't make things easier!": "这并不会让事情变简单！",
         "Hard Rock": "困难 (HR)",

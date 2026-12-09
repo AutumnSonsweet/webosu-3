@@ -527,6 +527,72 @@ test("headless: hitsounds pick the object's sounds and sample sets, at the timin
   pb.destroy();
 });
 
+test("headless: the map's own hitsound files replace the skin's where the map asks for them", async () => {
+  const BS = H.loadModule("scripts/beatmapsamples.js");
+  const { game, track, pb } = await bootTrack("Normal");
+  const played = [];
+  for (const set of [1, 2, 3]) {
+    for (const name of Object.keys(game.sample[set])) {
+      game.sample[set][name].play = function () { played.push("skin " + set + ":" + name); };
+    }
+  }
+  const own = (label) => ({ volume: 1, playbackRate: 1, play() { played.push(label + "@" + Math.round(this.volume * 1000) / 1000); } });
+  const samples = new BS.BeatmapSamples();
+  samples.byName.set("soft-hitnormal", own("soft-hitnormal"));
+  samples.byName.set("soft-hitclap2", own("soft-hitclap2"));
+  samples.byName.set("normal-slidertick", own("normal-slidertick"));
+  samples.byName.set("drum-hitnormal", BS.SILENT);
+  samples.byName.set("kick", own("kick"));
+  pb.beatmapSamples = samples;
+  // the point in force at the first one's time (others may share it)
+  const tps = track.timingPoints;
+  let at = 0;
+  while (at + 1 < tps.length && tps[at + 1].offset <= tps[0].offset) at++;
+  const tp = Object.assign({}, tps[at], { sampleIndex: 1, sampleSet: 2, volume: 50 });
+  tps.splice(at, 1, tp);
+  pb.curtimingid = 0;
+  const vol = Math.round(game.masterVolume * game.effectVolume * 50 / 100 * 1000) / 1000;
+
+  pb.playHitsound({ type: "circle", hitSound: 8, hitSample: { normalSet: 0, additionSet: 0, index: 0, volume: 0 } }, 0, tp.offset);
+  H.deepEq(played, ["soft-hitnormal@" + vol, "skin 2:hitclap"], "the point's index 1: the map's normal; the clap it lacks is the skin's");
+  played.length = 0;
+  pb.playHitsound({ type: "circle", hitSound: 8, hitSample: { normalSet: 0, additionSet: 0, index: 2, volume: 0 } }, 0, tp.offset);
+  H.deepEq(played, ["skin 2:hitnormal", "soft-hitclap2@" + vol], "the object's own index wins");
+  played.length = 0;
+  pb.playHitsound({ type: "circle", hitSound: 8, hitSample: { normalSet: 0, additionSet: 0, index: 2, volume: 0, filename: "kick.wav" } }, 0, tp.offset);
+  H.deepEq(played, ["kick@" + vol, "soft-hitclap2@" + vol], "a file the object names replaces the normal sound only");
+  played.length = 0;
+  pb.playHitsound({ type: "circle", hitSound: 0, hitSample: { normalSet: 3, additionSet: 0, index: 0, volume: 0 } }, 0, tp.offset);
+  H.deepEq(played, [], "an empty file in the map: silence");
+  played.length = 0;
+  pb.playHitsound({ type: "slider", hitSample: { index: 0, volume: 0 }, edgeHitsounds: [0, 8], edgeSets: [{ normalSet: 0, additionSet: 0 }, { normalSet: 1, additionSet: 2 }] }, 1, tp.offset);
+  H.deepEq(played, ["skin 1:hitnormal", "skin 2:hitclap"], "a slider end in a set the map lacks");
+  played.length = 0;
+  tp.sampleSet = 1;
+  pb.playTicksound({ hitSample: { volume: 0 } }, tp.offset);
+  H.deepEq(played, ["normal-slidertick@" + vol], "ticks too");
+  played.length = 0;
+  pb.playHitsound({ type: "circle", hitSound: 0, hitSample: { normalSet: 2, additionSet: 0, index: 0, volume: 0 } }, 0, tp.offset);
+  tp.sampleIndex = 0;
+  pb.playHitsound({ type: "circle", hitSound: 0, hitSample: { normalSet: 2, additionSet: 0, index: 0, volume: 0 } }, 0, tp.offset);
+  H.deepEq(played, ["soft-hitnormal@" + vol, "skin 2:hitnormal"], "index 0 everywhere: the skin's");
+  pb.destroy();
+
+  // loaded at the start, unless turned off
+  let asked = 0;
+  const osuLoads = (on) => bootTrack("Normal", { beatmapHitsound: on }).then(({ pb: p }) => p);
+  const proto = (await osuLoads(true));
+  proto.osu.loadSamples = () => { asked++; return Promise.resolve(samples); };
+  const again = proto.retry();
+  await Promise.resolve(); await Promise.resolve();
+  H.eq(asked, 1, "a play asks the map for its sounds");
+  H.eq(again.beatmapSamples, samples, "and plays them once loaded");
+  again.destroy();
+  const off = await osuLoads(false);
+  H.eq(off.beatmapSamples, null, "turned off in Settings: the skin's");
+  off.destroy();
+});
+
 test("headless: the wheel turns the master volume, or the meter the cursor is on, and keeps them", async () => {
   const listeners = {};
   const add = window.addEventListener;

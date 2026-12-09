@@ -35,6 +35,7 @@ It is an unofficial implementation of [osu!](https://osu.ppy.sh). Only the stand
 - Mouse, tablet, keyboard and touch screens.
 - A mods screen (F1) with the usual mods and McOsu-style fine control over speed, CS, AR, OD and HP.
 - Live pp, star rating, unstable rate and more while you play, plus a key counter and a hit error meter.
+- The map's own hitsounds. Hold `` ` `` to retry quickly.
 - Two built-in skins: WebOsu's default and [OWC Skin Remake](https://skins.osuck.net/skins/3301).
 - Tuned for performance.
 
