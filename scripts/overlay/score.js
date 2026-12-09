@@ -12,6 +12,7 @@
 
  // Score overlay (ES module). localforage is a global.
 import * as PIXI from '../lib/pixi.mjs';
+import { playSkinSound } from '../skinsounds.js';
     // The mods of a play as its record keeps them ("HD+DT", "HT+1.25x+DA"):
     // the results show them, History reads them. DA (difficulty adjust)
     // only when a value or a lock is set (game.adjust's values are null
@@ -325,15 +326,19 @@ import * as PIXI from '../lib/pixi.mjs';
             let b1 = newdiv(grading, "btn retry");
             newdiv(b1, "inner", "Retry");
             b1.onclick = () => {
+                playSkinSound("menuhit");
                 grading.remove();
                 retryCallback();
             }
             let b2 = newdiv(grading, "btn quit");
             newdiv(b2, "inner", "Quit");
             b2.onclick = () => {
+                playSkinSound("menuback");
                 grading.remove();
                 quitCallback();
             }
+            // the skin's applause, as osu!'s results (not for an F)
+            if (rank !== "F") playSkinSound("applause");
             window.setTimeout(() => { grading.classList.remove("transparent"); }, 100);
 
             // Generate summary data (the History view shows it; plays saved

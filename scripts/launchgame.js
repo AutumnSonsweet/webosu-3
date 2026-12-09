@@ -403,6 +403,8 @@ async function launchOSU(osu, beatmapid, version, opts) {
   }
   // prevent launching multiple times
   if (window.app) return;
+  // the skin's menuhit (scripts/skinsounds.js), as osu! starting a map
+  if (typeof window.playSkinSound === "function") window.playSkinSound("menuhit");
   // remember sets confirmed to ship a video (drives the VIDEO badge)
   try {
     if (typeof recordKnownVideo === "function" && osu && osu.tracks) {
