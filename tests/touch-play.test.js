@@ -411,6 +411,24 @@ test("keys: once a key's release went missing, it lets go when it stops auto-rep
   pb.destroy();
 });
 
+test("keys: in a stream, the other key's press lets go of a key whose releases go missing", async () => {
+  const { game, pb } = await boot();
+  const t = performance.now();
+  key("keydown", 88, false, "KeyX", t - 5000);
+  key("keydown", 88, false, "KeyX", t - 4900); // the release before it was lost
+  key("keyup", 88, false, "KeyX", t - 4800);
+  // Z X Z, X's release taken before the game
+  key("keydown", 90, false, "KeyZ", t - 300);
+  key("keyup", 90, false, "KeyZ", t - 260);
+  key("keydown", 88, false, "KeyX", t - 225);
+  H.eq(game.K2down, true, "X pressed");
+  key("keydown", 90, false, "KeyZ", t - 150);
+  H.eq([game.K1down, game.K2down].join(), "true,false", "Z's press: X let go, before the frame");
+  key("keyup", 90, false, "KeyZ", t - 110);
+  H.eq(game.K1down, false);
+  pb.destroy();
+});
+
 test("keys: a map gets its own per-frame updater; one left from a map before (Autoplay) does not run", async () => {
   let stale = 0;
   const { game, pb } = await boot({ updatePlayerActions() { stale++; } });

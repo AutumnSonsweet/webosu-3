@@ -14,6 +14,10 @@
 // Hit-error meter overlay (ES module).
 import * as PIXI from '../lib/pixi.mjs';
 import { hudText, textWidth } from './hudtext.js';
+
+// the unstable rate: number and label sizes (px), the space between them,
+// and how far above the bar the number's top is (clear of the ticks)
+const UR_PX = 16, UR_LABEL_PX = 10, UR_GAP = 3, UR_ABOVE = 42;
     class ErrorMeter extends PIXI.Container {
         constructor(r300, r100, r50) {
             super();
@@ -117,9 +121,11 @@ import { hudText, textWidth } from './hudtext.js';
             this.urValue = null;
             this.urNumber = null;
             if (opts.ur) {
-                // as tall as the meter is wide, over its ticks
-                this.urNumber = hudText(24, '700');
-                this.urLabel = hudText(13, '600', true, 0xbbbbbb);
+                // small and quiet, just over the ticks: a number and its
+                // unit on one baseline
+                this.urNumber = hudText(UR_PX, '600');
+                this.urNumber.alpha = 0.9;
+                this.urLabel = hudText(UR_LABEL_PX, '700', true, 0x9a9a9a);
                 this.urLabel.text = 'UR';
                 this.urNumber.visible = this.urLabel.visible = false;
                 this.addChild(this.urNumber, this.urLabel);
@@ -143,11 +149,12 @@ import { hudText, textWidth } from './hudtext.js';
         placeUr() {
             if (!this.urNumber) return;
             const wn = textWidth(this.urNumber), wl = textWidth(this.urLabel);
-            const left = this.bar.x - (wn + 4 + wl) / 2;
+            const left = this.bar.x - (wn + UR_GAP + wl) / 2;
             this.urNumber.x = left;
-            this.urNumber.y = this.bar.y - 66;
-            this.urLabel.x = left + wn + 4;
-            this.urLabel.y = this.bar.y - 56;
+            this.urNumber.y = this.bar.y - UR_ABOVE;
+            this.urLabel.x = left + wn + UR_GAP;
+            // the baseline sits about 0.9 of the size below the top
+            this.urLabel.y = this.urNumber.y + (UR_PX - UR_LABEL_PX) * 0.9;
         }
 
         hit(hiterror, time) {

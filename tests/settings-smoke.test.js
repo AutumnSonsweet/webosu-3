@@ -270,6 +270,15 @@ test("settings: dim, cursor size and hardware cursor saved at their old defaults
   H.eq([v3.dim, v3.cursorsize, v3.showhwmouse].join(), "60,1,false", "chosen after the change: kept");
 });
 
+test("settings: a statistics list saved with every key before version 3 gets the new default", () => {
+  const old = sanitizeSettings(migrateSettings({ hudStats: "pp,sspp,stars,bpm,ar,cs,od,hp", settingsVersion: 2 }));
+  H.eq("hudStats" in old, false, "the old default: the current one applies");
+  const own = sanitizeSettings(migrateSettings({ hudStats: "pp,ar", settingsVersion: 2 }));
+  H.eq(own.hudStats, "pp,ar", "a list chosen by hand is kept");
+  const v3 = sanitizeSettings(migrateSettings({ hudStats: "pp,sspp,stars,bpm,ar,cs,od,hp", settingsVersion: 3 }));
+  H.eq(v3.hudStats, "pp,sspp,stars,bpm,ar,cs,od,hp", "saved from version 3: chosen by hand, kept");
+});
+
 test("settings: only values that differ from the defaults are saved", () => {
   setOptionPanel();
   document.getElementById("restoredefault-btn").onclick();
@@ -294,8 +303,8 @@ test("settings: only values that differ from the defaults are saved", () => {
 
 test("settings: the statistics list is checked, toggled and reaches the game", () => {
   setOptionPanel();
-  H.eq(gamesettings.hudStats, "pp,sspp,stars,bpm,ar,cs,od,hp", "McOsu's numbers and pp by default");
-  H.eq(window.game.hudStats.join(), "pp,sspp,stars,bpm,ar,cs,od,hp", "reaches the game as a list");
+  H.eq(gamesettings.hudStats, "sspp,stars,bpm,ar,cs,od,hp", "McOsu's numbers by default; live pp is the pp counter's");
+  H.eq(window.game.hudStats.join(), "sspp,stars,bpm,ar,cs,od,hp", "reaches the game as a list");
   H.eq(sanitizeSettings({ hudStats: "hp,nope,pp" }).hudStats, "pp,hp", "unknown ids dropped, known ones in order");
   H.eq(sanitizeSettings({ hudStats: 5 }).hudStats, "", "garbage: nothing shown");
   const box = document.getElementById("hudstats-chips");
@@ -303,12 +312,13 @@ test("settings: the statistics list is checked, toggled and reaches the game", (
   H.eq(box.children.length, HUD_STAT_IDS.length, "a toggle per statistic");
   H.eq(chip("AR").getAttribute("aria-pressed"), "true", "on ones pressed");
   H.eq(chip("UR").getAttribute("aria-pressed"), "false", "off ones not");
+  H.eq(chip("PP").getAttribute("aria-pressed"), "false", "live pp off by default");
   chip("AR").onclick();
   chip("UR").onclick();
-  H.eq(gamesettings.hudStats, "pp,sspp,stars,bpm,cs,od,hp,ur", "toggled, kept in order");
+  H.eq(gamesettings.hudStats, "sspp,stars,bpm,cs,od,hp,ur", "toggled, kept in order");
   H.eq(window.game.hudStats.indexOf("ar"), -1, "the game follows");
   document.getElementById("restoredefault-btn").onclick();
-  H.eq(gamesettings.hudStats, "pp,sspp,stars,bpm,ar,cs,od,hp", "restored");
+  H.eq(gamesettings.hudStats, "sspp,stars,bpm,ar,cs,od,hp", "restored");
   H.eq(chip("AR").getAttribute("aria-pressed"), "true", "toggles follow the restore");
 });
 

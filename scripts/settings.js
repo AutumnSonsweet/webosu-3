@@ -114,7 +114,10 @@ function sanitizeSettings(s) {
 // was "auto"); background dim 80%, cursor size 0.6 and the hardware cursor
 // on in version 3 (they were 60%, 1.0 and off). From version 3 only the
 // values that differ from the
-// defaults are saved (saveToLocal), so later defaults apply by themselves.
+// defaults are saved (saveToLocal), so later defaults apply by themselves;
+// a statistics list saved before then was every key, the defaults of the
+// time included, and live pp has since left that default.
+var OLD_HUD_STATS = "pp,sspp,stars,bpm,ar,cs,od,hp";
 function migrateSettings(s) {
   if (!s || typeof s !== "object") return s;
   const version = Number(s.settingsVersion) || 1;
@@ -123,6 +126,7 @@ function migrateSettings(s) {
     if (Number(s.dim) === 60) s.dim = 80;
     if (Number(s.cursorsize) === 1) s.cursorsize = 0.6;
     if (s.showhwmouse === false) s.showhwmouse = true;
+    if (s.hudStats === OLD_HUD_STATS) delete s.hudStats;
   }
   s.settingsVersion = SETTINGS_VERSION;
   return s;
@@ -188,7 +192,7 @@ var defaultsettings = {
     keystyle: "bars", // bars: lanes with BPM (overlay/keybars.js) | skin: osu!'s (overlay/keycounter.js)
     ppcounter: true, // grade, pp, 100 / 50 / miss / slider breaks at the bottom right (overlay/ppcounter.js)
     showur: true, // unstable rate above the hit error meter
-    hudStats: "pp,sspp,stars,bpm,ar,cs,od,hp", // statistics at the left edge (overlay/stats.js)
+    hudStats: "sspp,stars,bpm,ar,cs,od,hp", // statistics at the left edge (overlay/stats.js); live pp is the pp counter's
     lowlatency: false, // desynchronized WebGL canvas (experimental)
 
     disableWheel: false,
