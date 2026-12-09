@@ -8,12 +8,84 @@
 // adds the methods below and the state (timedSounds, curtimingid).
 // Reads playback.track, .game, .osu, .offset, .playbackRate; `actx` is
 // sound.js's audio context, a global.
+//
+// Also the skin's sounds of the play (skinsounds.js): sectionpass or
+// sectionfail halfway through each break, and spinnerspin while a spinner
+// turns.
 import { TimedSounds, lookaheadMs, fxTimeFor, startSampleAt } from './timedsounds.js';
+import { playSkinSound, startLoop, setLoopRate, stopLoop } from './skinsounds.js';
+
+/**
+ * The map's breaks ([Events]: "2,start,end" or "Break,start,end"), in
+ * time order. events: the event lines split at commas (osu.js).
+ * @param {string[][]} events
+ * @returns {{start: number, end: number}[]}
+ */
+export function breaksOf(events) {
+    const out = [];
+    for (const ev of events || []) {
+        if (!ev || ev.length < 3) continue;
+        const type = String(ev[0]).trim().toLowerCase();
+        if (type !== "2" && type !== "break") continue;
+        const start = +ev[1], end = +ev[2];
+        if (Number.isFinite(start) && Number.isFinite(end) && end > start) out.push({ start, end });
+    }
+    return out.sort((a, b) => a.start - b.start);
+}
 
 export function installSounds(self) {
     // use separate timing for hitsounds, since volume may change inside a slider or spinner
     // note: time is expected time of object hit, not real time
     self.curtimingid = 0;
+
+    // Halfway through a break, sectionpass with at least half the HP
+    // left, else sectionfail (as osu!stable). Each frame of play; a break
+    // whose middle the clock jumped over (a skip, a seek) stays quiet.
+    self.breaks = breaksOf(self.track.events);
+    let nextBreak = 0;
+    let sectionsFrom = null;
+    self.updateSections = function (time) {
+        if (sectionsFrom === null || time < sectionsFrom) {
+            // the first frame, or the clock went back: start from here
+            nextBreak = 0;
+            while (nextBreak < self.breaks.length && (self.breaks[nextBreak].start + self.breaks[nextBreak].end) / 2 < time) nextBreak++;
+        }
+        sectionsFrom = time;
+        let due = false;
+        while (nextBreak < self.breaks.length) {
+            const b = self.breaks[nextBreak];
+            const middle = (b.start + b.end) / 2;
+            if (time < middle) break;
+            // just past it; further on, the clock jumped over it
+            due = time - middle < 500;
+            nextBreak++;
+        }
+        if (!due) return;
+        const hp = self.scoreOverlay ? self.scoreOverlay.HP : 1;
+        playSkinSound(hp >= 0.5 ? "sectionpass" : "sectionfail");
+    };
+
+    // spinnerspin while a spinner turns, from half speed up to 1.5x as it
+    // fills (osu!lazer's DrawableSpinner); quiet once it stops turning for
+    // a tenth of a second, at its end, and while paused.
+    let spinSoundOf = null;
+    self.updateSpinnerSound = function (hit, time) {
+        const turned = hit.rotationProgress > (hit.spinSoundProgress || 0);
+        hit.spinSoundProgress = hit.rotationProgress;
+        if (turned && time >= hit.time && time <= hit.endTime) hit.spinSoundAt = time;
+        const on = time <= hit.endTime && hit.spinSoundAt !== undefined && time - hit.spinSoundAt < 100;
+        if (on) {
+            const rate = 0.5 + Math.min(1, hit.rotationProgress / hit.rotationRequired);
+            if (startLoop("spinnerspin", rate)) setLoopRate("spinnerspin", rate);
+            spinSoundOf = hit;
+        } else if (spinSoundOf === hit) {
+            self.stopSpinnerSound();
+        }
+    };
+    self.stopSpinnerSound = function () {
+        stopLoop("spinnerspin");
+        spinSoundOf = null;
+    };
     // Slider ticks, repeats and ends started ahead on the audio clock
     // (timedsounds.js, scheduleSliderSounds below).
     self.timedSounds = new TimedSounds();

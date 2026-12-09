@@ -11,7 +11,7 @@ import setPlayerActions from './playerActions.js';
 import SliderMesh from './SliderMesh.js';
 import { installBackground } from './playbackground.js';
 import { installHud } from './playhud.js';
-import { playSkinSound } from './skinsounds.js';
+import { playSkinSound, startLoop, stopLoop } from './skinsounds.js';
 import { installJudgement } from './playjudgement.js';
 import { installSounds } from './playsounds.js';
 import { LiveStats } from './pp/live.js';
@@ -360,6 +360,9 @@ import {
                     if (self.mouseLock) self.mouseLock.wanted = false;
                     self.timedSounds.cancelAll();
                     self.stopVideoBG();
+                    // the skin's pause music (skinsounds.js), not the spinner
+                    if (self.stopSpinnerSound) self.stopSpinnerSound();
+                    startLoop("pause-loop");
                     // Clear held inputs: holding Z/X or mouse through pause
                     // must not keep spinning / hitting while in pause menu.
                     // (Fixes "spin the spinner while in the menu" exploit.)
@@ -387,6 +390,7 @@ import {
                         };
                     }
                     function doContinue() {
+                        playSkinSound("pause-continue-click");
                         self.resume();
                         btn_continue.onclick = null;
                         btn_retry.onclick = null;
@@ -394,11 +398,15 @@ import {
                         btn_continue.onkeydown = btn_retry.onkeydown = btn_quit.onkeydown = null;
                     }
                     function doRetry() {
+                        stopLoop("pause-loop");
+                        playSkinSound("pause-retry-click");
                         self.game.paused = false;
                         menu.setAttribute("hidden", "");
                         self.retry();
                     }
                     function doQuit() {
+                        stopLoop("pause-loop");
+                        playSkinSound("pause-back-click");
                         self.game.paused = false;
                         menu.setAttribute("hidden", "");
                         self.quit();
@@ -412,14 +420,19 @@ import {
                     // up and down choose a button; the pointer over one
                     // chooses it too (style/main.css draws the chosen one)
                     var buttons = [btn_continue, btn_retry, btn_quit];
+                    // the skin's pause-hover as another button is chosen
                     buttons.forEach(function (b) {
-                        b.onmouseenter = function () { try { b.focus({ preventScroll: true }); } catch (e) { console.debug("pause menu button not focused:", e); } };
+                        b.onmouseenter = function () {
+                            if (document.activeElement !== b) playSkinSound("pause-hover");
+                            try { b.focus({ preventScroll: true }); } catch (e) { console.debug("pause menu button not focused:", e); }
+                        };
                     });
                     menu.onkeydown = function (e) {
                         if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
                         e.preventDefault();
                         var at = buttons.indexOf(document.activeElement);
                         var next = at === -1 ? 0 : (at + (e.key === "ArrowDown" ? 1 : buttons.length - 1)) % buttons.length;
+                        playSkinSound("pause-hover");
                         try { buttons[next].focus(); } catch (err) { console.debug("pause menu button not focused:", err); }
                     };
                     self.showPauseInfo();
@@ -470,6 +483,7 @@ import {
                 } catch (e) { console.debug("spinners not let go:", e); }
                 this.osu.audio.play();
                 this.game.paused = false;
+                stopLoop("pause-loop");
                 // resumed by a key or click: the press lets the lock back
                 if (self.mouseLock) self.mouseLock.wanted = true;
                 document.getElementById("pause-menu").setAttribute("hidden", "");
@@ -1471,6 +1485,7 @@ import {
                     }
                 }
 
+                self.updateSpinnerSound(hit, time);
                 if (hit.stable) {
                     hit.stable.update(time, hit.time, hit.endTime, hit.rotation, hit.rotationProgress / hit.rotationRequired, self.spinnerFadeOutTime);
                     this.judgeSpinner(hit, time);
@@ -1604,6 +1619,7 @@ import {
                     if (!self.game.paused) {
                         let nextapproachtime = (waitinghitid < this.hits.length && this.hits[waitinghitid].time - (this.hits[waitinghitid].approachTime || this.approachTime) > time) ? this.hits[waitinghitid].time - (this.hits[waitinghitid].approachTime || this.approachTime) : -1;
                         this.breakOverlay.countdown(nextapproachtime, time);
+                        self.updateSections(time);
                         this.updateBackground(time);
                         this.updateHitObjects(time);
                         if (this.stableHud) this.stableHud.update(time);
@@ -1664,6 +1680,8 @@ import {
                 if (self.destroyed) return; // quitGame makes sure of it too
                 self.destroyed = true; // for loads still on their way
                 try { self.timedSounds.cancelAll(); } catch (e) { console.debug("scheduled sounds not cancelled:", e); }
+                stopLoop("pause-loop");
+                if (self.stopSpinnerSound) self.stopSpinnerSound();
                 // Fully stop gameplay audio so a retry/quit without reload
                 // can't leave a leaked source playing (the old "open a new
                 // tab to fix desync/echo" workaround).
