@@ -146,6 +146,10 @@ for e in ["spinner-spin", "spinner-clear", "spinner-rpm"]:
 # the skip button, and where it can be clicked
 add_animation("play-skip", bbox=True)
 
+# around breaks: the warning arrows, section-pass and section-fail
+for e in ["play-warningarrow", "section-pass", "section-fail"]:
+    add(e)
+
 # cursor + cursormiddle, centred (CursorCentre: 1), as one image
 cn, cs = pick("cursor")
 if cn:

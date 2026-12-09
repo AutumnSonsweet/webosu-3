@@ -15,6 +15,7 @@
 // .autopilot, .autoplay, .HP, .CS, .GreatTime, .GoodTime, .MehTime, .game.
 import * as PIXI from './lib/pixi.mjs';
 import ScoreOverlay from './overlay/score.js';
+import BreakSignals from './overlay/breaksignals.js';
 import VolumeMenu from './overlay/volume.js';
 import LoadingMenu from './overlay/loading.js';
 import BreakOverlay from './overlay/break.js';
@@ -43,6 +44,8 @@ export function installHud(self, game, track, scoreModMultiplier) {
     self.noticeOverlay = new NoticeOverlay(size());
     self.scrubOverlay = new ScrubTimeline(size());
     self.breakOverlay = new BreakOverlay(size());
+    // warning arrows before play resumes, section-pass or -fail in breaks
+    self.breakSignals = new BreakSignals(size(), window.SkinStable || null, self.hits);
     self.skipOverlay = new SkipButton(size(), window.SkinStable || null);
     self.progressOverlay = new ProgressOverlay(size(), self.hits[0].time - 1500, self.hits[self.hits.length - 1].endTime);
     self.keyCounter = game.showKeyCounter === false ? null
@@ -98,6 +101,7 @@ export function installHud(self, game, track, scoreModMultiplier) {
     // and timer
     self.addHud = function () {
         const stage = self.game.stage;
+        stage.addChild(self.breakSignals);
         stage.addChild(self.scoreOverlay);
         stage.addChild(self.errorMeter);
         stage.addChild(self.progressOverlay);
@@ -125,6 +129,7 @@ export function installHud(self, game, track, scoreModMultiplier) {
     self.resizeHud = function (windowfield) {
         self.scoreOverlay.resize(windowfield);
         self.errorMeter.resize(windowfield);
+        self.breakSignals.resize(windowfield);
         self.loadingMenu.resize(windowfield);
         self.volumeMenu.resize(windowfield);
         self.noticeOverlay.resize(windowfield);
@@ -159,6 +164,7 @@ export function installHud(self, game, track, scoreModMultiplier) {
     self.destroyHud = function (opt) {
         self.scoreOverlay.destroy(opt);
         self.errorMeter.destroy(opt);
+        self.breakSignals.destroy(opt);
         self.loadingMenu.destroy(opt);
         self.volumeMenu.destroy(opt);
         self.noticeOverlay.destroy(opt);
