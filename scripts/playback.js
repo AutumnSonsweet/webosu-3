@@ -1495,7 +1495,7 @@ import {
                             hit.judgements[hit.judgements.length - 1].defaultScore = 50;
                         }
                         else self.timedSounds.cancel(hit, "t" + hit.nexttick);
-                        self.scoreOverlay.hit(activated ? 10 : 0, 10, time);
+                        self.scoreOverlay.hit(activated ? 10 : 0, 10, time, true);
                         hit.nexttick++;
                     }
 
@@ -1808,7 +1808,10 @@ import {
                         if (!this.stableHud) this.progressOverlay.update(time);
                         this.errorMeter.update(time);
                         self.updateKeyCounter();
+                        // the statistics judge the objects for live pp; without them it's done here
                         if (this.statsOverlay) this.statsOverlay.update(time, this.scoreOverlay.maxcombo);
+                        else if (this.liveStats) this.liveStats.advance(this.scoreOverlay.maxcombo);
+                        if (this.ppCounter) this.ppCounter.update(time, this.liveStats, this.scoreOverlay);
                         self.syncVideoBG(false);
                     }
                     // the skip button while the first object is far away

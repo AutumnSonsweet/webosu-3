@@ -71,6 +71,9 @@ function sanitizeSettings(s) {
     delete out.renderScale; // keep the default
   if ("showfps" in out) out.showfps = out.showfps === true;
   if ("showkeys" in out) out.showkeys = out.showkeys !== false;
+  if ("keystyle" in out && out.keystyle !== "skin" && out.keystyle !== "bars") delete out.keystyle;
+  if ("ppcounter" in out) out.ppcounter = out.ppcounter !== false;
+  if ("showur" in out) out.showur = out.showur !== false;
   if ("hudStats" in out) out.hudStats = parseHudStats(out.hudStats).join(",");
   if ("adjustSpeed" in out) out.adjustSpeed = out.adjustSpeed < SPEED_MIN ? -1 : Math.min(SPEED_MAX, out.adjustSpeed);
   for (const k of ["adjustCS", "adjustAR", "adjustOD", "adjustHP"])
@@ -181,7 +184,10 @@ var defaultsettings = {
     language: "auto", // interface: auto (browser) | en | zh (scripts/i18n.js)
     renderScale: "1", // canvas resolution: 1 (native) | auto (max 1.5x) | 0.75 | 0.5 (x device pixels)
     showfps: false,
-    showkeys: true, // key counter at the right edge (overlay/keycounter.js)
+    showkeys: true, // key counter at the right edge
+    keystyle: "bars", // bars: lanes with BPM (overlay/keybars.js) | skin: osu!'s (overlay/keycounter.js)
+    ppcounter: true, // grade, pp, 100 / 50 / miss / slider breaks at the bottom right (overlay/ppcounter.js)
+    showur: true, // unstable rate above the hit error meter
     hudStats: "pp,sspp,stars,bpm,ar,cs,od,hp", // statistics at the left edge (overlay/stats.js)
     lowlatency: false, // desynchronized WebGL canvas (experimental)
 
@@ -308,6 +314,9 @@ function setOptionPanel() {
       window.game.renderScale = this.renderScale;
       window.game.showFps = !!this.showfps;
       window.game.showKeyCounter = this.showkeys !== false;
+      window.game.keyStyle = this.keystyle === "skin" ? "skin" : "bars";
+      window.game.ppCounter = this.ppcounter !== false;
+      window.game.showUR = this.showur !== false;
       window.game.hudStats = parseHudStats(this.hudStats);
       window.game.lowLatency = !!this.lowlatency;
 
@@ -598,6 +607,12 @@ function setOptionPanel() {
   ]);
   bindcheck("showfps-check", "showfps");
   bindcheck("showkeys-check", "showkeys");
+  bindselect("keystyle-select", "keystyle", [
+    { value: "bars", label: "Bars with BPM" },
+    { value: "skin", label: "osu! (skin)" },
+  ]);
+  bindcheck("ppcounter-check", "ppcounter");
+  bindcheck("showur-check", "showur");
   bindchips("hudstats-chips", "hudStats", HUD_STAT_IDS, HUD_STAT_NAMES);
   bindcheck("lowlatency-check", "lowlatency");
 

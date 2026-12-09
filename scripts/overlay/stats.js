@@ -19,27 +19,11 @@
 
 // Statistics overlay (ES module).
 import * as PIXI from '../lib/pixi.mjs';
+import { FONT_SIZE, textStyle } from './hudtext.js';
 
 // In McOsu's order. pp, sspp, stars, misses and ur need LiveStats.
 export const STAT_IDS = ['pp', 'sspp', 'stars', 'bpm', 'ar', 'cs', 'od', 'hp', 'ur', 'misses', 'window'];
 export const LIVE_STATS = ['pp', 'sspp', 'stars', 'ur', 'misses'];
-
-const FONT_SIZE = 48; // glyphs are made at this size, drawn scaled to the screen
-// A bitmap font Pixi makes from this style as glyphs are needed: changing
-// a line's text costs no texture upload.
-function textStyle() {
-    let family = 'Exo 2'; // the site's font, when the page has it
-    try {
-        if (typeof document !== 'undefined' && document.fonts && document.fonts.check && !document.fonts.check('16px "Exo 2"')) family = 'Arial';
-    } catch (e) { family = 'Arial'; }
-    return {
-        fontFamily: [family, 'Arial', 'sans-serif'],
-        fontSize: FONT_SIZE,
-        fontWeight: '600',
-        fill: 0xffffff,
-        dropShadow: { color: 0x000000, alpha: 0.85, blur: 3, distance: 2, angle: Math.PI / 2 },
-    };
-}
 
 // %g with two decimals, as McOsu prints AR / CS / OD / HP: 10.33, 9.5, 4
 function fmtValue(v) {

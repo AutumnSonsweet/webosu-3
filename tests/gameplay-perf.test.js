@@ -464,10 +464,10 @@ test("gameplay-perf: a retry is a new Playback; nothing of the play before carri
 });
 
 test("gameplay-perf: the key counter counts K1, K2, M1 and M2 apart, like osu!", async () => {
-  const { pb, game } = await boot({});
+  const { pb, game } = await boot({ keyStyle: "skin" });
   global.gfx = { width: 1024, height: 768, xoffset: 0, yoffset: 0 };
   const kc = pb.keyCounter;
-  H.assert(kc, "shown by default");
+  H.assert(kc, "shown when on");
   H.eq(kc.keys.map((k) => k.label.text).join(","), "K1,K2,M1,M2", "four keys, named until pressed");
   // osu!stable's place: 1/768 of the height a unit, hung from 64 units
   // above the middle of the right edge, 46-unit cells 1.2 apart from 7.35
@@ -574,23 +574,46 @@ test("gameplay-perf: the statistics at the left show live pp, reaching SS pp und
   H.eq(text()[9], "Miss: 0", "misses line");
   pb.destroy();
 
-  const none = await boot({ hudStats: [] });
+  const none = await boot({ hudStats: [], ppCounter: false });
   H.eq(none.pb.statsOverlay, null, "nothing asked for: no overlay");
   H.eq(none.pb.liveStats, null, "and no pp work");
   none.pb.destroy();
-  const plain = await boot({ hudStats: ["ar", "bpm"] });
+  const plain = await boot({ hudStats: ["ar", "bpm"], ppCounter: false });
   H.eq(plain.pb.liveStats, null, "no pp line: the difficulty isn't worked out");
   H.eq(plain.pb.statsOverlay.lines.length, 2, "just the lines asked for");
   plain.pb.destroy();
 
   // the results (and History) still get pp and stars: worked out at the end
-  const quiet = await boot({ autoplay: true, hudStats: [] });
+  const quiet = await boot({ autoplay: true, hudStats: [], ppCounter: false });
   runMap(quiet.pb, () => {});
   H.eq(quiet.pb.liveStats, null, "no pp work during play");
   const st = quiet.pb.finalStats();
   H.assert(st && st.pp > 0 && st.stars > 0, "pp and stars at the end: " + JSON.stringify(st));
   H.assert(st.pp <= st.ssPP + 1e-6, "no more than SS pp");
   quiet.pb.destroy();
+});
+
+test("gameplay-perf: by default the key bars, the pp counter and the unstable rate", async () => {
+  const { pb } = await boot({ autoplay: true });
+  const KeyBars = H.loadModule("scripts/overlay/keybars.js").default;
+  H.assert(pb.keyCounter instanceof KeyBars, "the key bars");
+  H.assert(pb.ppCounter && pb.liveStats, "the pp counter, with live pp");
+  H.assert(pb.errorMeter.urNumber, "the unstable rate");
+  H.assert(pb.game.stage.children.includes(pb.ppCounter), "on the stage");
+  runMap(pb, () => {});
+  const ls = pb.liveStats;
+  H.eq(ls.judged, pb.hits.length, "judged without the statistics' help too");
+  H.eq(pb.ppCounter.ppText.text, String(Math.round(ls.pp)), "the counter shows the pp");
+  H.eq(pb.ppCounter.counts.map((c) => c.n.text).join(), "0,0,0,0", "Autoplay: no 100s, 50s, misses or breaks");
+  const [k1, k2] = pb.keyCounter.keys.map((k) => k.count);
+  H.assert(k1 + k2 >= 4 && Math.abs(k1 - k2) <= 1, "Autoplay taps K1 and K2 in turn: " + k1 + "/" + k2);
+  H.eq(pb.errorMeter.urNumber.visible, true, "the unstable rate shown");
+  pb.destroy();
+  const plain = await boot({ hudStats: [], ppCounter: false, showUR: false, showKeyCounter: false });
+  H.eq(plain.pb.ppCounter, null, "each can be turned off");
+  H.eq(plain.pb.errorMeter.urNumber, null, "the unstable rate too");
+  H.eq(plain.pb.keyCounter, null, "and the key counter");
+  plain.pb.destroy();
 });
 
 test("gameplay-perf: a bundled osu! skin judges whole objects and shows its HUD and follow points", async () => {
@@ -617,7 +640,7 @@ test("gameplay-perf: a bundled osu! skin judges whole objects and shows its HUD 
   };
   const S = H.loadModule("scripts/stableplay.js");
   try {
-    const { pb } = await boot({ autoplay: true });
+    const { pb } = await boot({ autoplay: true, keyStyle: "skin" });
     H.assert(pb.stableHud, "the skin's HUD is up");
     H.eq(pb.scoreOverlay.renderable, false, "WebOsu's score line is hidden");
     H.eq(pb.progressOverlay.renderable, false, "and its timer");
