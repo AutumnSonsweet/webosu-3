@@ -8,7 +8,7 @@ Play a round of osu! anytime, anywhere, on your phone or computer
 
 [Play now](https://autumnsonsweet.github.io/webosu-3/) | [简体中文](README.zh-CN.md)
 
-[![CI](https://github.com/AutumnSonsweet/webosu-3/actions/workflows/js-syntax.yml/badge.svg)](https://github.com/AutumnSonsweet/webosu-3/actions/workflows/js-syntax.yml)
+[![CI](https://github.com/AutumnSonsweet/webosu-3/actions/workflows/checks.yml/badge.svg)](https://github.com/AutumnSonsweet/webosu-3/actions/workflows/checks.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 <img src="screenshots/gameplay.gif" width="640" alt="WebOsu-3 playing Harumachi Clover (Swing Arrangement) [Extra] on autoplay, with the OWC skin">
