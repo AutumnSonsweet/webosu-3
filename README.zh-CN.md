@@ -8,7 +8,7 @@
 
 [在线游玩](https://autumnsonsweet.github.io/webosu-3/) | [English](README.md)
 
-[![CI](https://github.com/AutumnSonsweet/webosu-3/actions/workflows/js-syntax.yml/badge.svg)](https://github.com/AutumnSonsweet/webosu-3/actions/workflows/js-syntax.yml)
+[![CI](https://github.com/AutumnSonsweet/webosu-3/actions/workflows/checks.yml/badge.svg)](https://github.com/AutumnSonsweet/webosu-3/actions/workflows/checks.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 <img src="screenshots/gameplay.gif" width="640" alt="WebOsu-3 自动演示 Harumachi Clover (Swing Arrangement) [Extra]，使用 OWC 皮肤">

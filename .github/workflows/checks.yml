@@ -1,5 +1,8 @@
-name: js-syntax
-run-name: JS syntax check
+# Every push to master and every pull request: the scripts parse, the
+# tests, the type check and the browser tests pass, and minifying keeps
+# the globals the pages use.
+name: checks
+run-name: Checks
 
 on:
   push:
