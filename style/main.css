@@ -5506,7 +5506,7 @@ html:lang(zh) .play-by > span + span::before {
 .local-best.grade-D, .lr-grade.grade-D { color: #ff5c5c; }
 
 .local-ranking {
-  margin: -2px 0 8px 12px;
+  margin: -2px 12px 8px; /* under its row, indented the same on both sides */
   padding: 4px 8px;
   border-radius: 5px;
   background: #0d1f25;
