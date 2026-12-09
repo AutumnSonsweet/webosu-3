@@ -526,3 +526,59 @@ test("headless: hitsounds pick the object's sounds and sample sets, at the timin
   H.deepEq(played, [set + ":slidertick@" + vol(tp.volume) + "x1.5"], "a tick, at the play's rate");
   pb.destroy();
 });
+
+test("headless: the wheel turns the master volume, or the meter the cursor is on, and keeps them", async () => {
+  const listeners = {};
+  const add = window.addEventListener;
+  window.addEventListener = (type, fn) => { (listeners[type] = listeners[type] || []).push(fn); };
+  let saved = null;
+  window.setVolumes = (v) => { saved = v; };
+  try {
+    const { game, pb } = await bootTrack("Normal", { allowMouseScroll: true, musicVolume: 0.5 });
+    pb.start();
+    const wheel = (dy) => listeners.wheel.forEach((f) => f({ deltaY: dy, deltaMode: 0 }));
+    let now = 1000;
+    const frame = (ms = 16) => { now += ms; ctx.currentTime += ms / 1000; pb.render(now); };
+    wheel(100);
+    H.near(game.masterVolume, 0.55, 1e-9, "a notch down: 5% off the master");
+    H.near(pb.osu.audio.gain.gain.value, 0.5 * 0.55, 1e-9, "the music follows at once");
+    frame();
+    H.eq(pb.volumeMenu.visible, true, "the meters come up");
+    H.eq(pb.volume.selected, "master", "the master chosen");
+
+    // the cursor on the music meter
+    const m = pb.volumeMenu.meters.music;
+    pb.volumePointer = () => ({ x: m.x, y: m.y });
+    frame();
+    H.eq(pb.volume.selected, "music", "the meter under the cursor is chosen");
+    wheel(-100);
+    wheel(-100);
+    H.near(game.musicVolume, 0.6, 1e-9, "two notches up: the music's");
+    H.near(game.masterVolume, 0.55, 1e-9, "the master left alone");
+    H.near(pb.osu.audio.gain.gain.value, 0.6 * 0.55, 1e-9, "applied");
+    // a touchpad's small steps add up
+    for (let i = 0; i < 10; ++i) wheel(-4);
+    H.near(game.musicVolume, 0.62, 1e-9, "forty pixels: two percent");
+
+    // they stay while the cursor is on them, and go once it leaves
+    frame(3000);
+    H.eq(pb.volumeMenu.visible, true, "kept up under the cursor");
+    pb.volumePointer = () => ({ x: 10, y: 10 });
+    frame(1000);
+    H.eq(pb.volumeMenu.visible, true, "still up a second after");
+    frame(600);
+    H.eq(pb.volumeMenu.visible, false, "gone 1.5 s after");
+    // shown again: the master first, wherever the cursor is
+    pb.volumePointer = () => ({ x: m.x, y: m.y });
+    wheel(100);
+    H.near(game.masterVolume, 0.5, 1e-9, "the master again");
+    H.near(game.musicVolume, 0.62, 1e-9, "not the music");
+
+    H.eq(saved, null, "kept a moment after the turning stops");
+    pb.destroy();
+    H.deepEq(saved, { mastervolume: 50, musicvolume: 62, effectvolume: 100 }, "in the settings by the end of the play");
+  } finally {
+    window.addEventListener = add;
+    delete window.setVolumes;
+  }
+});
