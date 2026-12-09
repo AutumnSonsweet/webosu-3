@@ -35,7 +35,8 @@ It is an unofficial implementation of [osu!](https://osu.ppy.sh). Only the stand
 
 - Mouse, tablet, keyboard and touch screens.
 - A mods screen (F1) with the usual mods and McOsu-style fine control over speed, CS, AR, OD and HP.
-- Live pp, star rating, unstable rate and more while you play, plus a key counter and a hit error meter.
+- A pp counter at the bottom right (grade, pp, 100s, 50s, misses and slider breaks), key bars with each key's count and BPM, and the unstable rate over the hit error meter.
+- McOsu's statistics at the left edge: SS pp, star rating, BPM, AR, CS, OD and HP by default, chosen under Settings > Display.
 - The map's own hitsounds. Hold `` ` `` to retry quickly.
 - Two built-in skins: WebOsu's default and [OWC Skin Remake](https://skins.osuck.net/skins/3301).
 - Tuned for performance.
@@ -61,6 +62,10 @@ Right after the map that stuttered, generate a performance report under Settings
 **Beatmaps won't load or download.**
 
 They come from public mirrors. Pick another one under Settings > Beatmaps.
+
+**A key stays held after I let go.**
+
+Sliders keep following and the key's count stays lit: a browser extension is taking the key's release before the game gets it. Play in an incognito window, where extensions are off unless you allowed them, or turn your extensions off one at a time to find it.
 
 **Are pp and star rating accurate?**
 
