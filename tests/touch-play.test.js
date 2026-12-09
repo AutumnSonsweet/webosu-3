@@ -374,58 +374,32 @@ test("keys: a release that comes as another keyCode (an input method's 229) stil
   pb.destroy();
 });
 
-test("keys: once a key's release went missing, it lets go when it stops auto-repeating", async () => {
+test("keys: a missing release is not guessed; an auto-repeat of a key let go holds again without a hit", async () => {
   const { game, pb } = await boot();
   const frame = () => { ctx.currentTime += 0.008; pb.render(performance.now()); };
-  const now = performance.now();
-  // X held for a slider: this system repeats after 500 ms, every 33 ms
-  key("keydown", 88, false, "KeyX", now - 9000);
-  key("keydown", 88, true, "KeyX", now - 8500);
-  key("keydown", 88, true, "KeyX", now - 8467);
-  key("keyup", 88, false, "KeyX", now - 8400);
-  frame();
-  H.eq(game.K2down, false);
-  // a tap whose release never came, then the next press
-  key("keydown", 88, false, "KeyX", now - 3000);
-  key("keydown", 88, false, "KeyX", now - 2000);
-  H.eq(game.K2down, true, "the new press holds");
-  frame();
-  H.eq(game.K2down, false, "no auto-repeat since its press: let go");
-  // held for real: the repeats keep it down
-  const t = performance.now();
-  key("keydown", 88, false, "KeyX", t - 600);
-  key("keydown", 88, true, "KeyX", t - 100);
-  key("keydown", 88, true, "KeyX", t - 67);
-  frame();
-  H.eq(game.K2down, true, "still repeating: held");
-  // a repeat after a guess holds again without a hit
   const presses = [];
   const counter = pb.keyCounter;
-  pb.keyCounter = { press: (i) => presses.push(i) };
-  key("keyup", 88, false, "KeyX", t);
-  key("keydown", 88, true, "KeyX", t + 1);
-  H.eq(game.K2down, true, "held again");
-  H.eq(presses.length, 0, "not a new hit");
-  key("keyup", 88, false, "KeyX", t + 2);
-  pb.keyCounter = counter;
-  pb.destroy();
-});
-
-test("keys: in a stream, the other key's press lets go of a key whose releases go missing", async () => {
-  const { game, pb } = await boot();
+  pb.keyCounter = { press: (i) => presses.push(i), update() {} };
   const t = performance.now();
   key("keydown", 88, false, "KeyX", t - 5000);
-  key("keydown", 88, false, "KeyX", t - 4900); // the release before it was lost
-  key("keyup", 88, false, "KeyX", t - 4800);
-  // Z X Z, X's release taken before the game
-  key("keydown", 90, false, "KeyZ", t - 300);
-  key("keyup", 90, false, "KeyZ", t - 260);
-  key("keydown", 88, false, "KeyX", t - 225);
-  H.eq(game.K2down, true, "X pressed");
-  key("keydown", 90, false, "KeyZ", t - 150);
-  H.eq([game.K1down, game.K2down].join(), "true,false", "Z's press: X let go, before the frame");
-  key("keyup", 90, false, "KeyZ", t - 110);
-  H.eq(game.K1down, false);
+  key("keydown", 88, false, "KeyX", t - 4000); // the release before it was lost
+  for (let f = 0; f < 3; f++) frame();
+  key("keydown", 90, false, "KeyZ", t - 100);
+  H.eq(game.K2down, true, "X stays held until its release or its next press");
+  key("keyup", 90, false, "KeyZ", t - 50);
+  key("keyup", 88, false, "KeyX", t - 40);
+  H.eq(game.K2down, false);
+  // held through a lost focus: its auto-repeat holds it again, no new hit
+  key("keydown", 88, false, "KeyX", t - 30);
+  pb.osu.audio.pause(); // the music stopped: losing focus lets go without pausing
+  (listeners.blur || []).slice().forEach((fn) => fn({ type: "blur" }));
+  H.eq(game.K2down, false, "losing focus lets go");
+  presses.length = 0;
+  key("keydown", 88, true, "KeyX", t - 20);
+  H.eq(game.K2down, true, "held again");
+  H.eq(presses.length, 0, "not a new hit");
+  key("keyup", 88, false, "KeyX", t - 10);
+  pb.keyCounter = counter;
   pb.destroy();
 });
 

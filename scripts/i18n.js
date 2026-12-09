@@ -358,6 +358,8 @@
         "Keyboard key plus mouse button M1.": "键盘按键，另加鼠标按键 M1。",
         "Right click": "右键",
         "Keyboard key plus mouse button M2.": "键盘按键，另加鼠标按键 M2。",
+        "If a key sticks": "按键卡住时",
+        "If a key still counts as held after you let go (sliders keep following, its count stays lit), a browser extension is taking its release. Play in an incognito window, where extensions are off unless you allowed them, or turn your extensions off one at a time to find it.": "如果松开后键仍算按着（滑条继续跟随，按键计数一直亮着），是某个浏览器扩展拦下了它的松开。可以在无痕窗口里玩（扩展默认不在无痕模式下运行，除非你允许过），或者逐个停用扩展找出是哪一个。",
         "Pause": "暂停",
         "Audio": "音频",
         "Master volume": "主音量",
