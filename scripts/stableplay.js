@@ -4,6 +4,7 @@
 // (osu.Game.Skinning.LegacyJudgementPieceOld / New, LegacyNewStyleSpinner,
 // FollowPointConnection). playback.js owns the sprites and calls these.
 import * as PIXI from './lib/pixi.mjs';
+import { GlyphText } from './overlay/stablehud.js';
 
 const easeIn = (t) => t * t;
 const easeOut = (t) => t * (2 - t);
@@ -141,9 +142,18 @@ export function updateJudgementSprite(judge, time, scale, unit) {
 const SPIN_Y = 116; // SPIN! this far below the centre (osu! pixels)
 const CLEAR_Y = -104; // CLEAR above it
 const GLOW = 0x0397ff;
+// The spins per minute under it (lazer's LegacySpinner): spinner-rpm's top
+// left and the number's top right, from the centre; they rise into place
+// from RPM_HIDE lower while the spinner fades in. The number is the score
+// font at 0.9 of osu!'s spinner sprite scale (0.625 per 1x pixel).
+const RPM_BOX = { x: -87, y: 197 };
+const RPM_TEXT = { x: 80, y: 200 };
+const RPM_HIDE = 50;
+const RPM_TEXT_SCALE = 0.625 * 0.9;
 
 // Sprites in the playfield at (x, y); depth for playback's ordering.
-// fadeIn: the spinner's fade-in time (ms).
+// fadeIn: the spinner's fade-in time (ms). opts.scoreFont, scoreOverlap:
+// the skin's score font (scripts/skin.js) for the spins per minute.
 export class StableSpinner {
     constructor(sp, x, y, depth, opts) {
         const sprite = (tex) => {
@@ -175,6 +185,19 @@ export class StableSpinner {
         this.fadeIn = opts.fadeIn;
 
         this.objects = [this.discs, this.approach, this.spin, this.clear];
+        this.rpm = null;
+        if (opts.scoreFont && opts.scoreFont['0']) {
+            this.rpm = new PIXI.Container();
+            this.rpm.position.set(x, y);
+            this.rpmBox = sprite(sp.rpm);
+            this.rpmBox.anchor.set(0, 0);
+            this.rpmBox.position.set(RPM_BOX.x, RPM_BOX.y);
+            this.rpmText = new GlyphText(opts.scoreFont, opts.scoreOverlap || 0);
+            this.rpmText.scale.set(RPM_TEXT_SCALE);
+            this.rpmText.y = RPM_TEXT.y;
+            this.rpm.addChild(this.rpmBox, this.rpmText);
+            this.objects.push(this.rpm);
+        }
         this.objects.forEach((o, i) => {
             o.depth = depth + 0.00001 * i;
             o.alpha = 0;
@@ -182,8 +205,9 @@ export class StableSpinner {
     }
 
     // start, end: the spinner's times; rotation (radians, signed) and
-    // progress (1: cleared) so far; fadeOut: ms after the end.
-    update(time, start, end, rotation, progress, fadeOut) {
+    // progress (1: cleared) so far; fadeOut: ms after the end; spm: the
+    // spins per minute.
+    update(time, start, end, rotation, progress, fadeOut, spm = 0) {
         const p = clamp01(progress);
         let alpha;
         if (time < start - this.fadeIn / 2) alpha = 0;
@@ -192,6 +216,16 @@ export class StableSpinner {
         else alpha = clamp01(1 - (time - end) / fadeOut);
         this.discs.alpha = alpha;
         this.approach.alpha = alpha;
+        if (this.rpm) {
+            this.rpm.alpha = alpha;
+            const rise = easeOut(clamp01((time - (start - this.fadeIn)) / Math.max(1, this.fadeIn)));
+            const drop = RPM_HIDE * (1 - rise);
+            this.rpmBox.y = RPM_BOX.y + drop;
+            this.rpmText.y = RPM_TEXT.y + drop;
+            this.rpmText.text = String(Math.max(0, Math.trunc(spm)));
+            // anchored at its top right
+            this.rpmText.x = RPM_TEXT.x - this.rpmText.textWidth * RPM_TEXT_SCALE;
+        }
         this.discs.scale.set(0.8 + 0.2 * easeOut(p));
         this.top.rotation = rotation * this.turnRatio;
         this.bottom.rotation = this.top.rotation / 3;
