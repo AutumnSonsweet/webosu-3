@@ -35,6 +35,7 @@ WebOsu-3 在 [WebOsu-2](https://github.com/WebOsu-2/webosu-2.github.io) 的基�
 - 支持鼠标、数位板、键盘和触屏
 - Mod 界面（F1）除了常规 Mod，还可以像 McOsu 一样细调速度和 CS、AR、OD、HP
 - 游玩时显示实时 pp、星级、UR 等数据，以及按键计数和打击误差条
+- 播放谱面自带的打击音效；按住 `` ` `` 快速重试
 - 内置 WebOsu 默认皮肤和 [OWC Skin Remake](https://skins.osuck.net/skins/3301)
 - 针对性能做了优化
 

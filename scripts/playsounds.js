@@ -9,6 +9,9 @@
 // Reads playback.track, .game, .osu, .offset, .playbackRate; `actx` is
 // sound.js's audio context, a global.
 //
+// The map's own hitsound files (beatmapsamples.js) replace the skin's
+// where the map asks for them, unless Settings turns them off.
+//
 // Also the skin's sounds of the play (skinsounds.js): sectionpass or
 // sectionfail halfway through each break, and spinnerspin while a spinner
 // turns.
@@ -37,6 +40,19 @@ export function installSounds(self) {
     // use separate timing for hitsounds, since volume may change inside a slider or spinner
     // note: time is expected time of object hit, not real time
     self.curtimingid = 0;
+
+    // the map's own hitsounds, once loaded (the skin's until then)
+    self.beatmapSamples = null;
+    if (self.game.beatmapHitsound !== false && self.osu && typeof self.osu.loadSamples === "function") {
+        self.osu.loadSamples(self.track).then(function (s) {
+            if (!self.destroyed && s && s.size) self.beatmapSamples = s;
+        }, function (e) { console.debug("map hitsounds not loaded:", e); });
+    }
+    // set 1 normal, 2 soft, 3 drum; index the custom sample index
+    function sampleOf(set, name, index) {
+        const own = self.beatmapSamples && self.beatmapSamples.get(set, name, index);
+        return own || self.game.sample[set][name];
+    }
 
     // Halfway through a break, sectionpass with at least half the HP
     // left, else sectionfail (as osu!stable). Each frame of play; a break
@@ -92,7 +108,7 @@ export function installSounds(self) {
     let scheduleAt = null; // effects-context time while scheduling
     let scheduled = null; // the handles started meanwhile
     function playRateAdjustedSample(sample) {
-        if (!sample) return;
+        if (!sample || sample.silent) return;
         if (scheduleAt !== null) {
             const h = startSampleAt(typeof actx !== "undefined" ? actx : null, sample, scheduleAt, self.playbackRate);
             if (h) scheduled.push(h);
@@ -156,9 +172,13 @@ export function installSounds(self) {
         let timing = self.track.timingPoints[self.curtimingid];
         let volume = self.game.masterVolume * self.game.effectVolume * (hit.hitSample.volume || timing.volume) / 100;
         let defaultSet = timing.sampleSet || self.game.sampleSet;
-        self.game.sample[defaultSet].slidertick.volume = volume;
-        playRateAdjustedSample(self.game.sample[defaultSet].slidertick);
+        playAt(sampleOf(defaultSet, "slidertick", hit.hitSample.index || timing.sampleIndex), volume);
     };
+    function playAt(sample, volume) {
+        if (!sample || sample.silent) return;
+        sample.volume = volume;
+        playRateAdjustedSample(sample);
+    }
     self.playHitsound = function playHitsound(hit, id, time) {
         while (self.curtimingid + 1 < self.track.timingPoints.length && self.track.timingPoints[self.curtimingid + 1].offset <= time)
             self.curtimingid++;
@@ -167,22 +187,16 @@ export function installSounds(self) {
         let timing = self.track.timingPoints[self.curtimingid];
         let volume = self.game.masterVolume * self.game.effectVolume * (hit.hitSample.volume || timing.volume) / 100;
         let defaultSet = timing.sampleSet || self.game.sampleSet;
+        // the object's custom sample index, else the timing point's; a
+        // file the object names replaces its normal sound
+        const index = hit.hitSample.index || timing.sampleIndex;
+        const file = self.beatmapSamples && hit.hitSample.filename ? self.beatmapSamples.file(hit.hitSample.filename) : undefined;
         function playHit(bitmask, normalSet, additionSet) {
             // The normal sound is always played
-            self.game.sample[normalSet].hitnormal.volume = volume;
-            playRateAdjustedSample(self.game.sample[normalSet].hitnormal);
-            if (bitmask & 2) {
-                self.game.sample[additionSet].hitwhistle.volume = volume;
-                playRateAdjustedSample(self.game.sample[additionSet].hitwhistle);
-            }
-            if (bitmask & 4) {
-                self.game.sample[additionSet].hitfinish.volume = volume;
-                playRateAdjustedSample(self.game.sample[additionSet].hitfinish);
-            }
-            if (bitmask & 8) {
-                self.game.sample[additionSet].hitclap.volume = volume;
-                playRateAdjustedSample(self.game.sample[additionSet].hitclap);
-            }
+            playAt(file || sampleOf(normalSet, "hitnormal", index), volume);
+            if (bitmask & 2) playAt(sampleOf(additionSet, "hitwhistle", index), volume);
+            if (bitmask & 4) playAt(sampleOf(additionSet, "hitfinish", index), volume);
+            if (bitmask & 8) playAt(sampleOf(additionSet, "hitclap", index), volume);
         }
         if (hit.type == 'circle' || hit.type == 'spinner') {
             let toplay = hit.hitSound;

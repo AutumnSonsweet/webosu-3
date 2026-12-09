@@ -2,6 +2,7 @@
 import OsuAudio from './osu-audio.js';
 import LinearBezier from './curves/LinearBezier.js';
 import CircumscribedCircle from './curves/CircumscribedCircle.js';
+import { loadBeatmapSamples } from './beatmapsamples.js';
 
 // What decode() makes of a .osu file. The types describe a decoded track:
 // while it parses, an object lacks what the later passes add (each says).
@@ -432,6 +433,20 @@ import CircumscribedCircle from './curves/CircumscribedCircle.js';
         this.song = null;
         /** @type {((track: Track) => void) | null} once every track is decoded, with the last one */
         this.ondecoded = null;
+        // the map's own hitsounds of a difficulty (beatmapsamples.js),
+        // loaded once: a retry plays the same
+        /** @type {Map<Track, Promise<import('./beatmapsamples.js').BeatmapSamples>>} */
+        const sampleLoads = new Map();
+        /** @param {Track} track */
+        this.loadSamples = function (track) {
+            let p = sampleLoads.get(track);
+            if (!p) {
+                // @ts-ignore sound.js's audio context, a global
+                p = loadBeatmapSamples(self.zip, track, typeof actx !== "undefined" ? actx : null);
+                sampleLoads.set(track, p);
+            }
+            return p;
+        };
         /** @type {(() => void) | null} once the audio is decoded (load_mp3) */
         this.onready = null;
         /** @type {Track[]} */
