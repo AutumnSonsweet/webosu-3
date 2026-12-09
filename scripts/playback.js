@@ -14,6 +14,7 @@ import { installHud } from './playhud.js';
 import { playSkinSound, startLoop, stopLoop } from './skinsounds.js';
 import { installJudgement } from './playjudgement.js';
 import { installSounds } from './playsounds.js';
+import { SpmCalculator } from './spinnerspm.js';
 import { LiveStats } from './pp/live.js';
 import { resolveGameplayMods, resolveDifficulty, scoreMultiplier, cloneHitForMods } from './mods.js';
 import { numberAnchors, NUMBER_SCALE, DEFAULT_COMBO_COLOURS, WEBOSU_COMBO_COLOURS } from './skin.js';
@@ -751,11 +752,13 @@ import {
                 let spinRequiredPerSec = this.OD < 5 ? 3 + 0.4 * this.OD : 2.5 + 0.5 * this.OD;
                 spinRequiredPerSec *= 0.7; // make it easier
                 hit.rotationRequired = 2 * Math.PI * spinRequiredPerSec * (hit.endTime - hit.time) / 1000;
+                hit.spm = new SpmCalculator(); // spins per minute, shown under it
 
                 if (stableSkin && stableSkin.spinner) {
                     hit.stable = new StableSpinner(stableSkin.spinner, hit.x, hit.y, 4.9999 - 0.0001 * (hit.hitIndex || 1), {
                         hidden: this.modhidden,
                         fadeIn: 400 * Math.min(1, this.approachTime / 450),
+                        scoreFont: stableSkin.scoreFont, scoreOverlap: stableSkin.scoreOverlap,
                     });
                     for (const o of hit.stable.objects) hit.objects.push(o);
                     hit.judgements.push(this.createJudgement(hit.x, hit.y, 4, hit.endTime + 233, hit));
@@ -778,6 +781,15 @@ import {
                     hit.progress.visible = false;
                     hit.base.visible = false;
                 }
+                // the spins per minute at the bottom of the playfield
+                hit.rpmText = new PIXI.BitmapText({ text: "0 RPM", style: { fontFamily: 'Venera', fontSize: 14 } });
+                hit.rpmText.anchor.set(0.5, 1);
+                hit.rpmText.tint = 0xddffff;
+                hit.rpmText.x = 512 / 2;
+                hit.rpmText.y = 384 - 4;
+                hit.rpmText.depth = 4.9999 - 0.0001 * (hit.hitIndex || 1);
+                hit.rpmText.alpha = 0;
+                hit.objects.push(hit.rpmText);
 
                 hit.judgements.push(this.createJudgement(hit.x, hit.y, 4, hit.endTime + 233, hit));
             }
@@ -1485,9 +1497,12 @@ import {
                     }
                 }
 
+                // spins per minute in real time: the turn times the rate
+                // against the map's clock
+                if (time >= hit.time && time <= hit.endTime) hit.spm.set(hit.rotationProgress * self.playbackRate, time);
                 self.updateSpinnerSound(hit, time);
                 if (hit.stable) {
-                    hit.stable.update(time, hit.time, hit.endTime, hit.rotation, hit.rotationProgress / hit.rotationRequired, self.spinnerFadeOutTime);
+                    hit.stable.update(time, hit.time, hit.endTime, hit.rotation, hit.rotationProgress / hit.rotationRequired, self.spinnerFadeOutTime, hit.spm.result);
                     this.judgeSpinner(hit, time);
                     return;
                 }
@@ -1502,6 +1517,9 @@ import {
                 hit.top.alpha = alpha;
                 hit.progress.alpha = alpha;
                 hit.base.alpha = alpha;
+                hit.rpmText.alpha = alpha;
+                const rpm = Math.max(0, Math.trunc(hit.spm.result)) + " RPM";
+                if (hit.rpmText.text !== rpm) hit.rpmText.text = rpm;
 
                 // calculate scales of components
                 if (time < hit.endTime) {

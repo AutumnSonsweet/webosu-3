@@ -71,11 +71,29 @@ test("stable-skin: follow points every 32 osu! pixels", () => {
   near(S.followPointPreempt(300), 800 * 300 / 450, "less below 450 ms of approach");
 });
 
+test("stable-skin: spins per minute as lazer counts them: the turn over the last 595 ms", () => {
+  const { SpmCalculator } = H.loadModule("scripts/spinnerspm.js");
+  const spm = new SpmCalculator();
+  // 5 turns a second, a frame every 10 ms
+  let r = 0;
+  for (let t = 0; t <= 1000; t += 10) { spm.set(r, t); r += 2 * Math.PI * 5 / 100; }
+  near(spm.result, 300, "300 a minute", 1e-6);
+  // it stops: the count falls as the window empties of turning
+  for (let t = 1010; t <= 1300; t += 10) spm.set(r, t);
+  H.assert(spm.result > 100 && spm.result < 200, "falling once it stops: " + spm.result);
+  for (let t = 1310; t <= 2000; t += 10) spm.set(r, t);
+  near(spm.result, 0, "0 once still for the window");
+  H.eq(spm.set(r, 2000), 0, "two records at one time: no 0 / 0");
+  spm.set(r + 2 * Math.PI, 1500);
+  H.assert(Number.isFinite(spm.result), "back in time: starts afresh");
+  H.assert(spm.records.length < 70, "old records go");
+});
+
 test("stable-skin: the newer spinner grows, turns and clears", () => {
   const sp = { glow: tex(10, 10), bottom: tex(10, 10), top: tex(10, 10), middle: tex(10, 10), middle2: tex(10, 10),
     approach: tex(10, 10), spin: tex(10, 10), clear: tex(10, 10) };
   const s = new S.StableSpinner(sp, 256, 192, 4, { hidden: false, fadeIn: 400 });
-  H.eq(s.objects.length, 4, "discs, approach circle, SPIN!, CLEAR");
+  H.eq(s.objects.length, 4, "discs, approach circle, SPIN!, CLEAR (no score font: no RPM)");
   s.update(800, 1000, 3000, 0, 0, 150);
   near(s.discs.alpha, 0, "hidden until fadeIn / 2 before it");
   s.update(1000, 1000, 3000, 0, 0, 150);
@@ -101,6 +119,20 @@ test("stable-skin: the newer spinner grows, turns and clears", () => {
   H.assert((s.middle.tint & 0xff) < 30, "the middle nearly red by the end");
   s.update(3075, 1000, 3000, 9, 1, 150);
   near(s.discs.alpha, 0.5, "fades out after the end");
+
+  // with the skin's score font: spinner-rpm and the number under it
+  const font = {};
+  for (let i = 0; i < 10; ++i) font[String(i)] = tex(30, 42);
+  const r = new S.StableSpinner({ ...sp, rpm: tex(180, 30) }, 256, 192, 4, { hidden: false, fadeIn: 400, scoreFont: font, scoreOverlap: 0 });
+  H.eq(r.objects.length, 5, "and the RPM");
+  r.update(600, 1000, 3000, 0, 0, 150, 0);
+  near(r.rpmBox.y, 197 + 50, "spinner-rpm starts 50 lower");
+  r.update(1000, 1000, 3000, 0, 0, 150, 0);
+  H.eq([r.rpmBox.x, r.rpmBox.y].join(), "-87,197", "risen into place by the start");
+  r.update(2000, 1000, 3000, 4, 0.5, 150, 312.7);
+  H.eq(r.rpmText.text, "312", "whole spins per minute");
+  near(r.rpmText.x + r.rpmText.textWidth * 0.5625, 80, "its right edge at 80");
+  near(r.rpm.alpha, 1, "shown with the spinner");
 });
 
 test("stable-skin: glyphs are laid out as osu! lays out its score font", () => {
