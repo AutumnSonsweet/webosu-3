@@ -13,6 +13,7 @@ import { installBackground } from './playbackground.js';
 import { installHud } from './playhud.js';
 import { playSkinSound, startLoop, stopLoop, refreshLoopVolume } from './skinsounds.js';
 import { VolumeControl, wheelNotches } from './volumecontrol.js';
+import { offsetKey, localOffset, setLocalOffset, offsetStep, offsetText } from './localoffset.js';
 import { installJudgement } from './playjudgement.js';
 import { installSounds } from './playsounds.js';
 import { SpmCalculator } from './spinnerspm.js';
@@ -531,7 +532,24 @@ import {
                 window.addEventListener('wheel', wheelCallback);
             }
 
+            // + and - move this difficulty's notes 5 ms later or earlier
+            // (1 ms with Alt), kept for the next time (scripts/localoffset.js)
+            self.offsetKey = offsetKey(self.track.metadata);
+            self.localOffset = localOffset(self.offsetKey);
+            self.nudgeOffset = function (step) {
+                self.localOffset = setLocalOffset(self.offsetKey, self.localOffset + step);
+                if (self.osu.audio && self.osu.audio.setLocalOffset) self.osu.audio.setLocalOffset(self.localOffset);
+                self.noticeOverlay.show("Local offset " + offsetText(self.localOffset));
+            };
+
             var pauseKeyCallback = function (e) {
+                // held, it goes on moving (as osu!); not when it is a hit key
+                var step = offsetStep(e);
+                if (step && e.keyCode !== self.game.K1keycode && e.keyCode !== self.game.K2keycode) {
+                    e.preventDefault();
+                    self.nudgeOffset(step);
+                    return;
+                }
                 // a held key repeats: the press already paused or skipped
                 if (e.repeat) return;
                 // Space skips the intro while the skip button shows (as in
@@ -1691,6 +1709,7 @@ import {
                 } else {
                     this.volumeMenu.update(timestamp, self.volume, false);
                 }
+                this.noticeOverlay.update(timestamp);
                 this.loadingMenu.update(timestamp);
 
                 if (time > this.endTime) {
@@ -1769,6 +1788,8 @@ import {
 
             this.start = function () {
                 self.started = true;
+                if (self.osu.audio.setLocalOffset) self.osu.audio.setLocalOffset(self.localOffset);
+                if (self.localOffset) self.noticeOverlay.show("Using local offset " + offsetText(self.localOffset));
                 self.osu.audio.gain.gain.value = self.game.musicVolume * self.game.masterVolume;
                 self.osu.audio.playbackRate = self.playbackRate;
                 self.osu.audio.preservePitch = self.mods.preservePitch;
