@@ -4,7 +4,8 @@
 // Part of Playback, set up on it: installHud(playback, ...) makes the
 // overlays and adds the methods below; the overlays stay on the playback
 // (scoreOverlay, errorMeter, progressOverlay, keyCounter, liveStats,
-// statsOverlay, breakOverlay, volumeMenu, loadingMenu, stableHud), where
+// statsOverlay, breakOverlay, skipOverlay, volumeMenu, loadingMenu,
+// stableHud), where
 // the play, the input and the tests use them. Their per-frame updates stay
 // in Playback.render, in its order: the score line drains HP as it
 // updates, so its place against the judging matters.
@@ -20,6 +21,7 @@ import ErrorMeterOverlay from './overlay/hiterrormeter.js';
 import StatsOverlay, { LIVE_STATS } from './overlay/stats.js';
 import { LiveStats } from './pp/live.js';
 import StableHud from './overlay/stablehud.js';
+import SkipButton from './overlay/skip.js';
 
 /**
  * Makes the overlays, once the difficulty and the timing windows are known.
@@ -30,6 +32,7 @@ export function installHud(self, game, track, scoreModMultiplier) {
     self.loadingMenu = new LoadingMenu(size(), track);
     self.volumeMenu = new VolumeMenu(size());
     self.breakOverlay = new BreakOverlay(size());
+    self.skipOverlay = new SkipButton(size(), window.SkinStable || null);
     self.progressOverlay = new ProgressOverlay(size(), self.hits[0].time - 1500, self.hits[self.hits.length - 1].endTime);
     self.keyCounter = game.showKeyCounter === false ? null
         : new KeyCounterOverlay(size(), window.SkinStable || null);
@@ -76,6 +79,7 @@ export function installHud(self, game, track, scoreModMultiplier) {
         if (self.keyCounter) stage.addChild(self.keyCounter);
         if (self.statsOverlay) stage.addChild(self.statsOverlay);
         stage.addChild(self.breakOverlay);
+        stage.addChild(self.skipOverlay);
         stage.addChild(self.volumeMenu);
         stage.addChild(self.loadingMenu);
         const stableSkin = window.SkinStable || null;
@@ -95,6 +99,7 @@ export function installHud(self, game, track, scoreModMultiplier) {
         self.loadingMenu.resize(windowfield);
         self.volumeMenu.resize(windowfield);
         self.breakOverlay.resize(windowfield);
+        self.skipOverlay.resize(windowfield);
         self.progressOverlay.resize(windowfield);
         if (self.keyCounter) self.keyCounter.resize(windowfield);
         if (self.statsOverlay) self.statsOverlay.resize(windowfield);
@@ -124,6 +129,7 @@ export function installHud(self, game, track, scoreModMultiplier) {
         self.loadingMenu.destroy(opt);
         self.volumeMenu.destroy(opt);
         self.breakOverlay.destroy(opt);
+        self.skipOverlay.destroy(opt);
         self.progressOverlay.destroy(opt);
         if (self.keyCounter) self.keyCounter.destroy(opt);
         if (self.stableHud) self.stableHud.destroy(opt);

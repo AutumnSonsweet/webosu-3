@@ -11,6 +11,7 @@ import setPlayerActions from './playerActions.js';
 import SliderMesh from './SliderMesh.js';
 import { installBackground } from './playbackground.js';
 import { installHud } from './playhud.js';
+import { playSkinSound } from './skinsounds.js';
 import { installJudgement } from './playjudgement.js';
 import { installSounds } from './playsounds.js';
 import { LiveStats } from './pp/live.js';
@@ -133,44 +134,88 @@ import {
             game.mouseY = 384 / 2;
             game.trailSnap = true; // a jump, not a movement: no trail across it
 
-            // Skip-intro button for maps with a long lead-in.
-            // (Feature request: "skip at start".)
-            self.skipButton = null;
-            self.skipShown = false; // mirrors the button's hidden attribute
+            // The skip button (overlay/skip.js) while the first object is
+            // far off: a click on it, a hit key with the cursor over it, a
+            // tap on it, or Space skips.
+            self.skipShown = false; // set each frame (render)
             // Jump to 2 s before the first object; false when there is
-            // nothing to skip. The button and the Space key use it.
+            // nothing to skip.
             self.skipIntro = function () {
                 if (!self.audioReady || self.game.paused || self.ended) return false;
                 var target = self.hits[0].time - 2000;
                 if (!(target > 0 && self.osu && self.osu.audio && typeof self.osu.audio.skipTo === "function")) return false;
                 self.osu.audio.skipTo(target);
                 if (self.timedSounds) self.timedSounds.cancelAll(); // the music's timeline moved
-                try { if (self.skipButton) self.skipButton.setAttribute("hidden", ""); } catch (err) { console.debug("skip button not hidden:", err); }
                 self.skipShown = false;
+                playSkinSound("menuhit");
                 return true;
             };
-            try {
-                var skipBtn = document.createElement("div");
-                skipBtn.id = "skip-intro-btn";
-                skipBtn.innerText = "Skip intro »";
-                skipBtn.setAttribute("hidden", "");
-                skipBtn.setAttribute("tabindex", "0");
-                skipBtn.setAttribute("role", "button");
-                skipBtn.setAttribute("aria-label", "Skip intro");
-                skipBtn.style.cssText = "position:fixed;right:24px;bottom:72px;z-index:50;padding:10px 18px;background:rgba(20,20,30,.82);color:#fff;border:2px solid #fff;border-radius:12px;font-size:18px;cursor:pointer;user-select:none;";
-                skipBtn.onclick = function (e) {
-                    try { if (e) e.stopPropagation(); } catch (err) { console.debug("skip click not stopped:", err); }
-                    self.skipIntro();
-                };
-                skipBtn.onkeydown = function (e) {
-                    if (e.key === "Enter" || e.key === " ") {
-                        e.preventDefault();
-                        skipBtn.onclick(e);
+            // Where the player points, on the screen: the game's cursor
+            // while the player moves it, else the system pointer (Autoplay
+            // and Autopilot move the game's cursor themselves).
+            self.pointerX = -1;
+            self.pointerY = -1;
+            self.cursorOnScreen = function () {
+                if (!self.autoplay && !self.autopilot) {
+                    return { x: gfx.xoffset + self.game.mouseX / 512 * gfx.width, y: gfx.yoffset + self.game.mouseY / 384 * gfx.height };
+                }
+                return { x: self.pointerX, y: self.pointerY };
+            };
+            self.overSkip = function (x, y) {
+                return !!(self.skipShown && self.skipOverlay && self.skipOverlay.contains(x, y));
+            };
+            // the system pointer: where a locked pointer is held otherwise
+            var pointerOf = function (e) {
+                var lock = self.mouseLock;
+                if (lock && lock.locked) return { x: lock.x, y: lock.y };
+                return { x: e.clientX, y: e.clientY };
+            };
+            // Listening first (the capture phase, before playerActions.js):
+            // what skips is not a hit.
+            var skipPointerMove = function (e) {
+                var p = pointerOf(e);
+                self.pointerX = p.x;
+                self.pointerY = p.y;
+            };
+            var skipMouseDown = function (e) {
+                if (self.game.paused || self.ended || !self.skipShown) return;
+                var p = pointerOf(e);
+                if (!self.overSkip(p.x, p.y)) return;
+                e.preventDefault();
+                e.stopImmediatePropagation();
+                self.skipIntro();
+            };
+            // a hit key pressed with the cursor on it (playerActions.js
+            // asks first, in every mode): true when it skipped
+            self.skipByKey = function () {
+                if (self.game.paused || self.ended || !self.skipShown) return false;
+                var c = self.cursorOnScreen();
+                return self.overSkip(c.x, c.y) && self.skipIntro();
+            };
+            // A finger landing on it skips; the game leaves that finger
+            // alone until it lifts (playerActions.js asks skipTouches).
+            self.skipTouches = new Set();
+            var skipTouchStart = function (e) {
+                if (self.game.paused || self.ended || !self.skipShown) return;
+                var list = e.changedTouches || [];
+                var hit = false;
+                for (var i = 0; i < list.length; ++i) {
+                    if (self.overSkip(list[i].clientX, list[i].clientY)) {
+                        self.skipTouches.add(list[i].identifier);
+                        hit = true;
                     }
-                };
-                document.body.appendChild(skipBtn);
-                self.skipButton = skipBtn;
-            } catch (e) { console.debug("skip button not created:", e); }
+                }
+                if (hit) self.skipIntro();
+            };
+            var skipTouchEnd = function (e) {
+                var list = e.changedTouches || [];
+                for (var i = 0; i < list.length; ++i) self.skipTouches.delete(list[i].identifier);
+            };
+            window.addEventListener("mousemove", skipPointerMove, true);
+            window.addEventListener("mousedown", skipMouseDown, true);
+            window.addEventListener("touchstart", skipTouchStart, true);
+            window.addEventListener("touchend", skipTouchEnd, true);
+            window.addEventListener("touchcancel", skipTouchEnd, true);
 
             // what happened in play, for the performance report
             var playNote = function (kind, detail) {
@@ -1570,22 +1615,16 @@ import {
                         if (this.statsOverlay) this.statsOverlay.update(time, this.scoreOverlay.maxcombo);
                         self.syncVideoBG(false);
                     }
-                    // Show "Skip intro" while the first object is far away.
-                    // (DOM touched only when the state flips, not per frame)
-                    try {
-                        if (self.skipButton) {
-                            var showSkip = !!(self.audioReady && !self.game.paused && !self.ended &&
-                                self.hits.length && (self.hits[0].time - time > 4000));
-                            if (showSkip !== self.skipShown) {
-                                self.skipShown = showSkip;
-                                if (showSkip) self.skipButton.removeAttribute("hidden");
-                                else self.skipButton.setAttribute("hidden", "");
-                            }
-                        }
-                    } catch (e) { if (!self.skipFailed) { self.skipFailed = true; console.debug("skip button not updated:", e); } }
+                    // the skip button while the first object is far away
+                    self.skipShown = !!(self.audioReady && !self.game.paused && !self.ended &&
+                        self.hits.length && (self.hits[0].time - time > 4000));
                 }
                 else {
                     this.updateBackground(-100000);
+                }
+                if (this.skipOverlay) {
+                    var cursor = self.cursorOnScreen();
+                    this.skipOverlay.update(timestamp, self.skipShown, self.overSkip(cursor.x, cursor.y));
                 }
                 this.volumeMenu.update(timestamp);
                 this.loadingMenu.update(timestamp);
@@ -1646,15 +1685,13 @@ import {
                 self.destroyHud(opt);
                 self.gamefield.destroy(opt);
                 self.destroyBackground();
-                // remove skip-intro button
-                try {
-                    if (self.skipButton && self.skipButton.parentNode) {
-                        self.skipButton.parentNode.removeChild(self.skipButton);
-                    }
-                    self.skipButton = null;
-                } catch (e) { console.debug("skip button not removed:", e); }
                 // clean up event listeners
                 window.onresize = null;
+                window.removeEventListener("mousemove", skipPointerMove, true);
+                window.removeEventListener("mousedown", skipMouseDown, true);
+                window.removeEventListener("touchstart", skipTouchStart, true);
+                window.removeEventListener("touchend", skipTouchEnd, true);
+                window.removeEventListener("touchcancel", skipTouchEnd, true);
                 window.removeEventListener("blur", blurCallback);
                 window.removeEventListener('wheel', wheelCallback);
                 window.removeEventListener('keydown', pauseKeyCallback);

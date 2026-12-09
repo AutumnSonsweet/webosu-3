@@ -203,7 +203,7 @@ var sounds = {
   loaded: 0,
 
   //File extensions for different types of sounds.
-  audioExtensions: ["mp3", "ogg", "wav", "webm"],
+  audioExtensions: ["mp3", "ogg", "wav", "webm", "m4a"],
 
   //The callback function that should run when all assets have loaded.
   //Assign this when you load the fonts, like this: `assets.whenLoaded = makeSprites;`.

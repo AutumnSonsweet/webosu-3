@@ -8,6 +8,9 @@ import { makeSliderBallData } from './sliderBall.js';
 import { makeTrailData } from './sliderBall.js';
 import { flushSliderTexturePool } from './SliderMesh.js';
 import { SKINS, loadSkin } from './skin.js';
+import { setSkinSounds, playSkinSound } from './skinsounds.js';
+// launchgame.js (a classic script) plays the skin's menuhit as a map starts
+window.playSkinSound = playSkinSound;
 // Procedural cursor-trail dots for the game view (classic launchgame.js
 // reads them off window: it cannot import this ESM module).
 window.makeTrailData = makeTrailData;
@@ -196,12 +199,31 @@ function main() {
     // textures in window.SkinStable (read when a map builds its sprites),
     // its hitsounds in game.sample, WebOsu's for whatever it lacks.
     const skinCache = {};
+    // The skin's other sounds (scripts/skinsounds.js) load after its
+    // hitsounds and hold nothing up: a map started before they are in
+    // plays without them. WebOsu's own skin has none.
+    function loadGameSounds(skin, my) {
+        setSkinSounds(null);
+        const names = Object.keys(skin.gameSounds || {});
+        if (!names.length) return;
+        if (!skin.gameSoundsLoaded) {
+            skin.gameSoundsLoaded = loadSounds(names.map((n) => skin.gameSounds[n]));
+            skin.gameSoundsLoaded.catch(() => { skin.gameSoundsLoaded = null; }); // try again next time
+        }
+        skin.gameSoundsLoaded.then(() => {
+            if (my !== skinRequest) return; // another skin since
+            const map = {};
+            for (const n of names) if (sounds[skin.gameSounds[n]]) map[n] = sounds[skin.gameSounds[n]];
+            setSkinSounds(map);
+        }, (e) => { console.warn("skin sounds:", e); });
+    }
     let skinRequest = 0;
     window.applySkin = function (id) {
         const my = ++skinRequest;
         const base = SKINS[id];
         if (!base) {
             window.SkinStable = null;
+            setSkinSounds(null);
             return loadDefaultSounds(SAMPLE_NAMES).then(() => {
                 if (my === skinRequest) assignSamples(defaultSampleUrl);
             });
@@ -218,6 +240,7 @@ function main() {
             if (my !== skinRequest) return; // another choice since
             window.SkinStable = skin;
             assignSamples((name) => skin.sounds[name] || defaultSampleUrl(name));
+            loadGameSounds(skin, my);
         });
     };
 

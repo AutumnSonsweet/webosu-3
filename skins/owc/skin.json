@@ -274,6 +274,22 @@
       "file": "spinner-clear@2x.webp",
       "scale": 2
     },
+    "spinner-rpm": {
+      "blank": true,
+      "scale": 1,
+      "width": 1,
+      "height": 1
+    },
+    "play-skip": {
+      "file": "play-skip@2x.webp",
+      "scale": 2,
+      "bbox": [
+        14,
+        239,
+        400,
+        533
+      ]
+    },
     "cursor": {
       "file": "cursor@2x.webp",
       "scale": 2
@@ -300,6 +316,19 @@
     "drum-hitclap",
     "drum-slidertick",
     "combobreak"
+  ],
+  "gameSounds": [
+    "menuhit",
+    "menuback",
+    "pause-loop",
+    "pause-hover",
+    "pause-continue-click",
+    "pause-retry-click",
+    "pause-back-click",
+    "applause",
+    "sectionpass",
+    "sectionfail",
+    "spinnerspin"
   ],
   "hitCircleOverlap": 170.0,
   "scoreOverlap": 0.0,

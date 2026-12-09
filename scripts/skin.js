@@ -120,6 +120,7 @@ const SPINNER_UNITS = 0.625;
 const SPINNER = {
     approach: 'spinner-approachcircle', glow: 'spinner-glow', bottom: 'spinner-bottom', top: 'spinner-top',
     middle: 'spinner-middle', middle2: 'spinner-middle2', spin: 'spinner-spin', clear: 'spinner-clear',
+    rpm: 'spinner-rpm',
 };
 const SCORE_GLYPHS = { 0: '0', 1: '1', 2: '2', 3: '3', 4: '4', 5: '5', 6: '6', 7: '7', 8: '8', 9: '9', ',': 'comma', '.': 'dot', '%': 'percent', x: 'x' };
 // osu!'s default skin colours, for maps and skins without their own
@@ -144,11 +145,16 @@ const rgb = (c) => (c[0] << 16) | (c[1] << 8) | c[2];
 //     scoreOverlap, comboOverlap (1x pixels),
 //   scorebar: {bg, colour} | null, inputOverlay: {background, key,
 //     textColour} | null,
-//   spinner: {approach, glow, bottom, top, middle, middle2, spin, clear} |
-//     null (osu!'s newer spinner),
+//   spinner: {approach, glow, bottom, top, middle, middle2, spin, clear,
+//     rpm} | null (osu!'s newer spinner),
+//   playSkip: {frames: [textures] (1x pixels), frameMs, box: [left, top,
+//     right, bottom] (1x pixels: the part shown, which takes a click) |
+//     null (all of it)} | null,
 //   cursorUrl | null, cursorTrail: texture | null, cursorTrailLong,
 //   combos: [colour] | null, sliderBorder, sliderTrackOverride: colour |
-//     null, sounds: {name: url}, allowSliderBallTint }.
+//     null, sounds: {name: url} (hitsounds), gameSounds: {name: url}
+//     (menus, results, breaks, spinner: scripts/skinsounds.js),
+//     allowSliderBallTint }.
 export async function loadSkin(base, opts = {}) {
     const res = await fetch(base + 'skin.json', { cache: 'no-cache' });
     if (!res.ok) throw new Error(base + 'skin.json: HTTP ' + res.status);
@@ -170,6 +176,7 @@ export async function loadSkin(base, opts = {}) {
         scorebar: null,
         inputOverlay: null,
         spinner: null,
+        playSkip: null,
         cursorUrl: null,
         cursorTrail: null,
         cursorTrailLong: !!manifest.cursorTrailLong,
@@ -177,6 +184,7 @@ export async function loadSkin(base, opts = {}) {
         sliderBorder: Array.isArray(manifest.sliderBorder) ? rgb(manifest.sliderBorder) : null,
         sliderTrackOverride: Array.isArray(manifest.sliderTrackOverride) ? rgb(manifest.sliderTrackOverride) : null,
         sounds: {},
+        gameSounds: {},
         allowSliderBallTint: !!manifest.allowSliderBallTint,
     };
     const jobs = [];
@@ -239,6 +247,22 @@ export async function loadSkin(base, opts = {}) {
             else sp[key] = PIXI.Texture.EMPTY;
         }
     }
+    const skip = images['play-skip'];
+    if (skip && !skip.blank) {
+        const list = skip.frames || [skip];
+        // AnimationFramerate frames a second, else the frames over a second
+        const fps = manifest.animationFramerate > 0 ? manifest.animationFramerate : list.length;
+        let box = null;
+        if (list.every((f) => Array.isArray(f.bbox))) {
+            box = [Infinity, Infinity, -Infinity, -Infinity];
+            for (const f of list) {
+                const s = f.scale || 1;
+                box = [Math.min(box[0], f.bbox[0] / s), Math.min(box[1], f.bbox[1] / s),
+                    Math.max(box[2], f.bbox[2] / s), Math.max(box[3], f.bbox[3] / s)];
+            }
+        }
+        job(frameTextures(base, skip, 1), (frames) => { skin.playSkip = { frames, frameMs: 1000 / fps, box }; });
+    }
     let cursorUnitsPerPixel = 0;
     if (images.cursor) {
         const url = base + images.cursor.file;
@@ -265,6 +289,8 @@ export async function loadSkin(base, opts = {}) {
     if (!skin.comboFont) skin.comboFont = skin.scoreFont;
     const ext = opts.wav ? '.wav' : '.ogg';
     for (const name of manifest.sounds || []) skin.sounds[name] = base + name + ext;
+    // Safari's copies of these are AAC
+    for (const name of manifest.gameSounds || []) skin.gameSounds[name] = base + name + (opts.wav ? '.m4a' : '.ogg');
     return skin;
 }
 
