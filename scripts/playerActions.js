@@ -296,14 +296,6 @@ import { ReleaseGuess } from './releaseguess.js';
       if (e.type === "keydown" && (e.keyCode === 27 || e.repeat || e.ctrlKey || e.metaKey || e.altKey)) return;
       lock.tryAcquire();
     };
-    // While locked, real clicks can't reach the page: the skip button takes
-    // a click at the virtual cursor.
-    var overElement = function (el, x, y) {
-      if (!el || typeof el.getBoundingClientRect !== "function" || el.hasAttribute("hidden")) return false;
-      var r = el.getBoundingClientRect();
-      return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
-    };
-
     var movehistory = [{ x: 512 / 2, y: 384 / 2, t: new Date().getTime() }];
 
     playback.game.mouse = function (t) {
@@ -376,12 +368,6 @@ import { ReleaseGuess } from './releaseguess.js';
     };
     var mousedownCallback = function (e) {
       if (playback.game.paused || playback.ended) return;
-      if (lock && lock.locked && playback.skipShown && overElement(playback.skipButton, lock.x, lock.y)) {
-        e.preventDefault();
-        e.stopPropagation();
-        playback.skipIntro();
-        return;
-      }
       mousemoveCallback(e);
       var b = e.button == 0 ? "M1" : e.button == 2 ? "M2" : null;
       if (!b) return;
@@ -520,18 +506,16 @@ import { ReleaseGuess } from './releaseguess.js';
       touchPlaces.length = n;
       return touchPlaces;
     };
-    // The touches of an event the game takes: not those on the Skip intro
-    // button, which takes its own taps.
+    // The touches of an event the game takes: not those that landed on the
+    // skip button, which took them (playback.js).
     var gameTouches = function (list) {
       var out = [];
       if (!list) return out;
+      var skip = playback.skipTouches;
       for (var i = 0; i < list.length; ++i) {
         var t = list[i];
-        var onSkip = false;
-        for (var el = t.target; el; el = el.parentNode) {
-          if (el === playback.skipButton) { onSkip = true; break; }
-        }
-        if (!onSkip) out.push({ id: t.identifier, x: t.clientX, y: t.clientY });
+        if (skip && skip.has(t.identifier)) continue;
+        out.push({ id: t.identifier, x: t.clientX, y: t.clientY });
       }
       return out;
     };
@@ -693,10 +677,19 @@ import { ReleaseGuess } from './releaseguess.js';
     // the physical key (e.code) that pressed each: its release lets go even
     // when it comes with another keyCode (229 from an input method)
     var pressedBy = { K1: "", K2: "" };
+    // Hit keys hit in Normal mode and Autopilot mode; in every mode a press
+    // with the cursor on the skip button skips the intro instead.
+    var keysHit = !playback.autoplay && !playback.relax;
     var keydownCallback = function (e) {
       if (playback.game.paused || playback.ended) return;
       var k1 = e.keyCode == playback.game.K1keycode;
       if (!k1 && e.keyCode != playback.game.K2keycode) return;
+      if (!e.repeat && playback.skipByKey && playback.skipByKey()) {
+        e.preventDefault();
+        e.stopPropagation();
+        return;
+      }
+      if (!keysHit) return;
       // auto-repeat of a held key is the game's too
       e.preventDefault();
       e.stopPropagation();
@@ -722,6 +715,7 @@ import { ReleaseGuess } from './releaseguess.js';
       checkClickdown(e);
     };
     var keyupCallback = function (e) {
+      if (!keysHit) return;
       var code = e.code || "";
       if (e.keyCode == playback.game.K1keycode || (code && code === pressedBy.K1)) buttons.release("K1", KEY);
       else if (e.keyCode == playback.game.K2keycode || (code && code === pressedBy.K2)) buttons.release("K2", KEY);
@@ -754,22 +748,23 @@ import { ReleaseGuess } from './releaseguess.js';
       playback.game.window.addEventListener("touchcancel", touchendCallback, { passive: false });
     }
 
-    // Mouse buttons and hit keys hit in Normal mode and Autopilot mode.
+    // Mouse buttons hit in Normal mode and Autopilot mode.
     if (!playback.autoplay && !playback.relax) {
       if (playback.game.allowMouseButton) {
         playback.game.window.addEventListener("mousedown", mousedownCallback);
         playback.game.window.addEventListener("mouseup", mouseupCallback);
       }
+    }
 
-      // Keyboard Clicking: see the comment on keydownCallback. Without the
-      // gate (a page that doesn't load keygate.js), listen on window in the
-      // capture phase from now on, after any extension already listening there.
-      if (keyGate) {
-        keyGate.handler = keyHandler;
-      } else {
-        playback.game.window.addEventListener("keydown", keyHandler, true);
-        playback.game.window.addEventListener("keyup", keyHandler, true);
-      }
+    // Hit keys (keydownCallback says when they hit): see the comment on
+    // keydownCallback. Without the gate (a page that doesn't load
+    // keygate.js), listen on window in the capture phase from now on, after
+    // any extension already listening there.
+    if (keyGate) {
+      keyGate.handler = keyHandler;
+    } else {
+      playback.game.window.addEventListener("keydown", keyHandler, true);
+      playback.game.window.addEventListener("keyup", keyHandler, true);
     }
 
     if (lock) {

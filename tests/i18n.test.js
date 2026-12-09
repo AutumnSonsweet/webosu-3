@@ -185,7 +185,6 @@ test("i18n: literal UI strings in the scripts are translated", () => {
       "下载的文件中没有可播放的音频（missing file）。请尝试重新下载谱面。"],
     ["3 favourited map(s) could not be loaded (deleted or network error).", "有 3 张收藏的谱面无法加载（已删除或网络错误）。"],
     ["4 Dec 14:05", "12月4日 14:05"],
-    ["Skip intro »", "跳过前奏 »"],
     ["Copied set ID 1510388.", "已复制谱面集 ID 1510388。"],
     ["3 selected", "已选 3 张"],
     ["Downloading 2 of 5", "正在下载 2/5"],

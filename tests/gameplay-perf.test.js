@@ -319,6 +319,33 @@ test("gameplay-perf: Space skips the intro while the skip button shows, and neve
   pb.destroy();
 });
 
+test("gameplay-perf: a hit key with the cursor on the skip button skips, elsewhere it hits", async () => {
+  for (const relax of [false, true]) {
+    const { pb, game } = await boot({ relax });
+    const key = (type, keyCode) => {
+      const evt = { type, keyCode, repeat: false, timeStamp: fakeNow, preventDefault() {}, stopPropagation() {}, stopImmediatePropagation() {} };
+      for (const fn of (listeners[type] || []).slice()) fn(evt);
+    };
+    const gfx = global.window.gfx;
+    let skipped = 0;
+    pb.skipIntro = () => { skipped++; pb.skipShown = false; return true; };
+    pb.skipShown = true;
+    const r = pb.skipOverlay.rect;
+    game.mouseX = ((r.left + r.right) / 2 - gfx.xoffset) / gfx.width * 512;
+    game.mouseY = ((r.top + r.bottom) / 2 - gfx.yoffset) / gfx.height * 384;
+    key("keydown", 90);
+    H.eq([skipped, game.K1down].join(), "1,false", (relax ? "Relax: " : "") + "skipped, not a hit");
+    key("keyup", 90);
+    pb.skipShown = true;
+    game.mouseX = game.mouseY = 10;
+    key("keydown", 88);
+    H.eq(skipped, 1, (relax ? "Relax: " : "") + "the cursor elsewhere does not skip");
+    if (!relax) H.eq(game.K2down, true, "and the press hits");
+    key("keyup", 88);
+    pb.destroy();
+  }
+});
+
 // Plays the first `count` sliders with the cursor on the ball the whole
 // time; `hold(slider, t)` says whether the hit key is down.
 async function followSliders(count, hold, opts = {}) {
@@ -700,8 +727,10 @@ test("gameplay-perf: high precision mouse aims by raw movement and lets go to pa
   global.gfx = { width: 1024, height: 768, xoffset: 0, yoffset: 0 };
   const flush = () => new Promise((r) => setTimeout(r, 0));
   const send = (type, props) => {
-    const evt = { type, button: 0, buttons: 0, clientX: 5, clientY: 5, timeStamp: fakeNow, preventDefault() {}, stopPropagation() {}, ...props };
-    for (const fn of (listeners[type] || []).slice()) fn(evt);
+    let stopped = false;
+    const evt = { type, button: 0, buttons: 0, clientX: 5, clientY: 5, timeStamp: fakeNow, preventDefault() {}, stopPropagation() {},
+      stopImmediatePropagation() { stopped = true; }, ...props };
+    for (const fn of (listeners[type] || []).slice()) { if (stopped) break; fn(evt); }
   };
   try {
     const { pb, game } = await boot({ highPrecisionMouse: true, mouseSensitivity: 1.5 });
@@ -746,11 +775,13 @@ test("gameplay-perf: high precision mouse aims by raw movement and lets go to pa
     // the skip button takes a click at the virtual cursor
     let skipped = 0;
     pb.skipShown = true;
-    pb.skipButton = { hasAttribute: () => false, getBoundingClientRect: () => ({ left: 350, right: 450, top: 250, bottom: 350 }) };
+    pb.skipOverlay.rect = { left: 350, right: 450, top: 250, bottom: 350 };
+    const skipIntro = pb.skipIntro;
     pb.skipIntro = () => { skipped++; return true; };
     send("mousedown", { button: 0, buttons: 1 });
     H.eq([skipped, game.M1down].join(), "1,false", "skipped, not a hit");
     send("mouseup", { button: 0 });
+    pb.skipIntro = skipIntro;
     pb.skipShown = false;
 
     // a lost lock comes back with the next hit key press

@@ -1,6 +1,7 @@
 # Bundles an extracted osu! skin for WebOsu: copies the elements WebOsu draws
 # into skins/<id>/ of the site as lossless WebP, composes the cursor, converts
-# hitsounds to WAV for Safari, and writes skin.json (format: skins/README.md).
+# hitsounds to WAV and the other game sounds to AAC for Safari, and writes
+# skin.json (format: skins/README.md).
 #
 # usage: python -I bundle_skin.py <extracted skin dir> <site skins/<id> dir>
 # needs Pillow and ffmpeg.
@@ -32,8 +33,10 @@ def blank(path):
     return im.getchannel("A").getbbox() is None
 
 
-def entry(name, out_name=None):
-    """{file, scale} for an element (copied), {blank: true}, or None."""
+def entry(name, out_name=None, bbox=False):
+    """{file, scale} for an element (copied), {blank: true}, or None. bbox:
+    also the part of the image that is not transparent, [left, top, right,
+    bottom] in the file's pixels (what takes a click)."""
     n, scale = pick(name)
     if not n:
         return None
@@ -42,31 +45,35 @@ def entry(name, out_name=None):
         w, h = Image.open(os.path.join(src, n)).size
         return {"blank": True, "scale": scale, "width": w, "height": h}
     out = (out_name or name) + ("@2x.webp" if scale == 2 else ".webp")
-    save_webp(Image.open(os.path.join(src, n)), os.path.join(dst, out))
-    return {"file": out, "scale": scale}
+    im = Image.open(os.path.join(src, n))
+    save_webp(im, os.path.join(dst, out))
+    e = {"file": out, "scale": scale}
+    if bbox:
+        e["bbox"] = list(im.convert("RGBA").getchannel("A").getbbox())
+    return e
 
 
 images = {}
 
 
-def add(name, out_name=None):
-    e = entry(name, out_name)
+def add(name, out_name=None, bbox=False):
+    e = entry(name, out_name, bbox)
     if e:
         images[out_name or name] = e
     return e
 
 
-def add_animation(name):
+def add_animation(name, bbox=False):
     """osu! plays name-0, name-1... when name-0 exists, else name."""
     frames = []
     i = 0
     while pick("%s-%d" % (name, i))[0]:
-        frames.append(entry("%s-%d" % (name, i)))
+        frames.append(entry("%s-%d" % (name, i), bbox=bbox))
         i += 1
     if frames:
         images[name] = {"frames": frames}
     else:
-        add(name)
+        add(name, bbox=bbox)
 
 
 ini = {}
@@ -133,8 +140,11 @@ if not pick("spinner-background")[0]:
     for e in ["spinner-approachcircle", "spinner-glow", "spinner-bottom", "spinner-top",
               "spinner-middle", "spinner-middle2"]:
         add(e)
-for e in ["spinner-spin", "spinner-clear"]:
+for e in ["spinner-spin", "spinner-clear", "spinner-rpm"]:
     add(e)
+
+# the skip button, and where it can be clicked
+add_animation("play-skip", bbox=True)
 
 # cursor + cursormiddle, centred (CursorCentre: 1), as one image
 cn, cs = pick("cursor")
@@ -171,11 +181,33 @@ for s in sounds:
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", p, "-c:a", "pcm_s16le", os.path.join(dst, s + ".wav")], check=True)
     have.append(s)
 
+# the other sounds WebOsu plays (scripts/skinsounds.js): menus, results,
+# breaks, the spinner. Ogg Vorbis, and AAC for Safari (WAV copies of these
+# longer sounds would be large). osu! finds a skin's files whatever their
+# case, and as .wav or .mp3 too.
+GAME_SOUNDS = ["menuhit", "menuback", "pause-loop", "pause-hover", "pause-continue-click",
+               "pause-retry-click", "pause-back-click", "applause", "sectionpass", "sectionfail",
+               "spinnerspin"]
+files = {f.lower(): f for f in os.listdir(src)}
+game_sounds = []
+for s in GAME_SOUNDS:
+    found = next((files[s + ext] for ext in (".ogg", ".wav", ".mp3") if s + ext in files), None)
+    if not found:
+        continue
+    p = os.path.join(src, found)
+    if found.lower().endswith(".ogg"):
+        shutil.copyfile(p, os.path.join(dst, s + ".ogg"))
+    else:
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", p, "-c:a", "libvorbis", "-q:a", "5", os.path.join(dst, s + ".ogg")], check=True)
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", p, "-c:a", "aac", "-b:a", "128k", os.path.join(dst, s + ".m4a")], check=True)
+    game_sounds.append(s)
+
 manifest = {
     "name": ini.get("Name", ""),
     "author": ini.get("Author", ""),
     "images": images,
     "sounds": have,
+    "gameSounds": game_sounds,
     "hitCircleOverlap": num("HitCircleOverlap", -2),
     "scoreOverlap": num("ScoreOverlap", 0),
     "comboOverlap": num("ComboOverlap", num("ScoreOverlap", 0)),
@@ -186,6 +218,8 @@ manifest = {
     "inputOverlayText": colour("InputOverlayText") or [0, 0, 0],
     "particles": particles,
 }
+if num("AnimationFramerate", -1) > 0:
+    manifest["animationFramerate"] = num("AnimationFramerate", -1)
 combos = [c for c in (colour("Combo%d" % i) for i in range(1, 9)) if c]
 if combos:
     manifest["combos"] = combos

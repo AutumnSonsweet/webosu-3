@@ -46,8 +46,6 @@
         "Song progress:": "歌曲进度：",
         "Accuracy:": "准确率：",
         "Ranking": "评级",
-        "Skip intro »": "跳过前奏 »",
-        "Skip intro": "跳过前奏",
 
         // home and lists
         "Random Beatmaps": "随机谱面",

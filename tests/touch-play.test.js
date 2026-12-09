@@ -125,8 +125,9 @@ function fire(type, touches) {
 
 test("touch play: every finger hits, the cursor stays with its finger, the pause button", async () => {
   const { game, pb } = await boot();
+  // the game's, and the skip button's (not touchmove)
   for (const t of ["touchstart", "touchmove", "touchend", "touchcancel"])
-    H.eq((listeners[t] || []).length, 1, t + " listened to");
+    H.eq((listeners[t] || []).length, t === "touchmove" ? 1 : 2, t + " listened to");
   // 844 x 390 sideways: the playfield is 416 x 312 from (214, 39)
   H.near(gfx.xoffset, 214, 1e-9, "playfield left");
   const sx = (x) => 214 + x * 416 / 512, sy = (y) => 39 + y * 312 / 384;
@@ -190,9 +191,19 @@ test("touch play: every finger hits, the cursor stays with its finger, the pause
   mouse("mouseup", 0);
   H.assert(!game.down, "all up");
 
-  // the Skip intro button takes its own taps
-  e = fire("touchstart", [[4, 700, 300, pb.skipButton]]);
-  H.assert(!e.prevented && !game.down, "not a hit, and the click goes through");
+  // a tap on the skip button skips, and the finger is no hit until it lifts
+  let skipped = 0;
+  const skipIntro = pb.skipIntro;
+  pb.skipIntro = () => { skipped++; pb.skipShown = false; return true; };
+  pb.skipShown = true;
+  pb.skipOverlay.rect = { left: 650, top: 250, right: 844, bottom: 390 };
+  e = fire("touchstart", [[4, 700, 300]]);
+  H.assert(skipped === 1 && !game.down, "skipped, not a hit");
+  fire("touchmove", [[4, 710, 300]]);
+  H.assert(!game.down, "the finger stays out of the game");
+  fire("touchend", [[4, 710, 300]]);
+  H.eq(pb.skipTouches.size, 0, "let go of once it lifts");
+  pb.skipIntro = skipIntro;
 
   // the pause button, top right: a tap pauses
   const btn = dom.body.children.find((c) => c.className === "touch-pause");
@@ -231,11 +242,23 @@ test("touch play: every finger hits, the cursor stays with its finger, the pause
 });
 
 test("touch play: Autoplay keeps the pause button; touches do not play", async () => {
-  const { pb } = await boot({ autoplay: true });
+  const { pb, game } = await boot({ autoplay: true });
   const btn = pb.touchPauseButton;
   H.assert(btn && dom.body.children.includes(btn), "pause button");
-  H.eq((listeners.touchstart || []).length, 0, "Autoplay: touches do not play");
+  H.eq((listeners.touchstart || []).length, 1, "Autoplay: only the skip button listens");
+  fire("touchstart", [[1, 400, 200]]);
+  H.assert(!game.M1down && !game.M2down, "Autoplay: touches do not play");
+  fire("touchend", [[1, 400, 200]]);
+  // the skip button still takes a tap
+  let skipped = 0;
+  pb.skipIntro = () => { skipped++; return true; };
+  pb.skipShown = true;
+  pb.skipOverlay.rect = { left: 650, top: 250, right: 844, bottom: 390 };
+  fire("touchstart", [[2, 700, 300]]);
+  H.eq(skipped, 1, "Autoplay: a tap on the skip button skips");
   pb.destroy();
+  for (const t of ["touchstart", "touchend", "touchcancel"])
+    H.eq((listeners[t] || []).length, 0, t + " listener removed");
 });
 
 // play on until song time t (ms)
