@@ -411,6 +411,10 @@ import { playSkinSound } from '../skinsounds.js';
                     if (err) console.error("Error saving play history");
                 });
             }
+            // where it ranks among this difficulty's plays (scripts/leaderboard.js)
+            const lb = window.webosuLeaderboard;
+            const place = lb && lb.rankOf(window.playHistory1000, summary);
+            if (place) newdiv(info, "version local-rank", place.rank === 1 && place.of > 1 ? "New local best!" : "Local ranking #" + place.rank + " of " + place.of);
         }
 
         // Optionally override destroy if you need to clean up custom properties

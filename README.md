@@ -29,6 +29,7 @@ It is an unofficial implementation of [osu!](https://osu.ppy.sh). Only the stand
 - Downloaded beatmaps are cached in the browser (256 MB by default).
 - Batch download, into the cache or as `.osz` files.
 - Play history with the grade, mods, pp and accuracy of every play. Filter it, sort it, or play a map again.
+- A local ranking for each difficulty: its best grade shows in the difficulty list, and a click shows the top plays.
 
 ### Gameplay
 

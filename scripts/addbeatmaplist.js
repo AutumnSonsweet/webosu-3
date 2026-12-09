@@ -385,6 +385,11 @@ function createDifficultyList(boxclicked, event) {
     difficultyBox.onclick = function (e) {
         e.stopPropagation();
     }
+    // the best grade of each difficulty played, opening its local ranking
+    // (scripts/leaderboard.js)
+    if (window.webosuLeaderboard) {
+        try { window.webosuLeaderboard.decorate(difficultyBox); } catch (e) { console.debug("local ranking not shown:", e); }
+    }
     // over the cards after it (style/main.css: .beatmapbox.open), on screen
     // sideways: a card near the right edge opens it leftwards
     boxclicked.classList.add("open");

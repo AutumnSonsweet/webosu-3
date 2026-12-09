@@ -124,3 +124,29 @@ test("counters: the pp counter shows grade, pp and the counts, rolling the pp", 
   H.eq(c.ppText.text !== "", true, "without live pp it still draws");
   c.destroy();
 });
+
+test("counters: the results screen tells where the play ranks in this browser", () => {
+  const fs = require("fs");
+  global.document = H.createDom().document;
+  window.setTimeout = () => 0;
+  eval(fs.readFileSync(global.ROOT + "/scripts/leaderboard.js", "utf8"));
+  const meta = { BeatmapSetID: 10, BeatmapID: 100, Title: "T", Artist: "A", Creator: "C", Version: "Hard" };
+  const old = { sid: 10, bid: 100, version: "Hard", mods: "", v: 2, grade: "A", score: "1", pp: 50, time: 1 };
+  const shown = (o) => {
+    document.body.children.length = 0;
+    o.showSummary(meta, [0], () => {}, () => {}, o.stats, false);
+    const info = document.body.children[0].children[0].children[0];
+    return info.children.map((c) => c.innerText).filter((t) => /local/i.test(t));
+  };
+  const o = new ScoreOverlay(field, 5, 1);
+  o.hit(300, 300, 0);
+  window.playHistory1000 = [old];
+  o.stats = { pp: 80, stars: 3 };
+  H.deepEq(shown(o), ["New local best!"], "better than the play before");
+  o.stats = { pp: 10, stars: 3 };
+  H.deepEq(shown(o), ["Local ranking #3 of 3"], "below both");
+  window.game.autoplay = true;
+  H.deepEq(shown(o), [], "Autoplay doesn't rank");
+  window.game.autoplay = false;
+  H.eq(window.playHistory1000.length, 4, "each kept");
+});
