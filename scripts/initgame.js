@@ -60,8 +60,6 @@ function main() {
         mouseSensitivity: 1.0,
         K1keycode: 90,
         K2keycode: 88,
-        ESCkeycode: 27,
-        ESC2keycode: 27,
 
         // mods
         autoplay: false,

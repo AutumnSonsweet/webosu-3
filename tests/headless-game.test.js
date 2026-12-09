@@ -46,7 +46,7 @@ function makeGame(over) {
     backgroundDimRate: 0.6, backgroundBlurRate: 0, cursorSize: 1, showhwmouse: false,
     snakein: true, snakeout: true, autofullscreen: false,
     allowMouseButton: true, allowMouseScroll: false,
-    K1keycode: 90, K2keycode: 88, ESCkeycode: 27, ESC2keycode: 27,
+    K1keycode: 90, K2keycode: 88,
     masterVolume: 0.6, effectVolume: 1, musicVolume: 1, beatmapHitsound: true,
     globalOffset: 0, backgroundVideo: false,
     easy: false, daycore: false, hardrock: false, nightcore: false, hidden: false,

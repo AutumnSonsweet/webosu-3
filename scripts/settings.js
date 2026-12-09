@@ -48,7 +48,7 @@ function sanitizeSettings(s) {
   const numericKeys = ["dim", "blur", "cursorsize", "sensitivity", "adjustSpeed",
     "adjustCS", "adjustAR", "adjustOD", "adjustHP", "mastervolume",
     "effectvolume", "musicvolume", "audiooffset",
-    "K1keycode", "K2keycode", "Kpausekeycode", "Kpause2keycode"];
+    "K1keycode", "K2keycode"];
   const modKeys = ["easy", "hardrock", "doubletime", "nightcore",
     "halftime", "daycore", "hidden", "autoplay", "relax", "autopilot"];
   const out = {};
@@ -177,12 +177,8 @@ var defaultsettings = {
     sensitivity: 1.0,
     K1name: "Z",
     K2name: "X",
-    Kpausename: "SPACE",
-    Kpause2name: "ESC",
     K1keycode: 90,
     K2keycode: 88,
-    Kpausekeycode: 32,
-    Kpause2keycode: 27,
 
     mastervolume: 60,
     effectvolume: 100,
@@ -307,8 +303,6 @@ function setOptionPanel() {
       window.game.mouseSensitivity = parseFloat(this.sensitivity) || 1;
       window.game.K1keycode = this.K1keycode;
       window.game.K2keycode = this.K2keycode;
-      window.game.ESCkeycode = this.Kpausekeycode;
-      window.game.ESC2keycode = this.Kpause2keycode;
 
       window.game.masterVolume = this.mastervolume / 100;
       window.game.effectVolume = this.effectvolume / 100;
@@ -602,8 +596,6 @@ function setOptionPanel() {
   });
   bindkeyselector("lbutton1select", "K1name", "K1keycode");
   bindkeyselector("rbutton1select", "K2name", "K2keycode");
-  bindkeyselector("pausebutton2select", "Kpause2name", "Kpause2keycode");
-  bindkeyselector("pausebuttonselect", "Kpausename", "Kpausekeycode");
 
   // audio settings
   bindrange("mastervolume-range", "mastervolume", function (v) {

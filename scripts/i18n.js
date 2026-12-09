@@ -352,7 +352,6 @@
         "Right click": "右键",
         "Keyboard key plus mouse button M2.": "键盘按键，另加鼠标按键 M2。",
         "Pause": "暂停",
-        "Primary and secondary pause keys.": "主、副暂停键。",
         "Audio": "音频",
         "Master volume": "主音量",
         "Sound effect volume": "音效音量",

@@ -54,7 +54,7 @@ function makeGame(over) {
     backgroundDimRate: 0.6, backgroundBlurRate: 0, cursorSize: 1, showhwmouse: false,
     snakein: true, snakeout: true, autofullscreen: false,
     allowMouseButton: true, allowMouseScroll: false,
-    K1keycode: 90, K2keycode: 88, ESCkeycode: 27, ESC2keycode: 27,
+    K1keycode: 90, K2keycode: 88,
     masterVolume: 0.6, effectVolume: 1, musicVolume: 1, beatmapHitsound: true,
     globalOffset: 0, backgroundVideo: false,
     easy: false, daycore: false, hardrock: false, nightcore: false, hidden: false,
@@ -291,8 +291,8 @@ test("gameplay-perf: without the gate, hit keys are taken at window capture", as
   H.eq(keyListeners().length, 0, "cleanup removes the capture listeners");
 });
 
-test("gameplay-perf: Space skips the intro while Skip intro shows, pauses otherwise", async () => {
-  const { pb, game } = await boot({ ESCkeycode: 32 }); // Space is also a pause key
+test("gameplay-perf: Space skips the intro while the skip button shows, and never pauses", async () => {
+  const { pb, game } = await boot({});
   const key = (type, keyCode, repeat) => {
     const evt = { type, keyCode, repeat: !!repeat, timeStamp: fakeNow, preventDefault() {}, stopPropagation() {} };
     for (const fn of (listeners[type] || []).slice()) fn(evt);
@@ -311,9 +311,11 @@ test("gameplay-perf: Space skips the intro while Skip intro shows, pauses otherw
   key("keyup", 32);
   H.eq(game.paused, false, "the release does nothing");
   key("keydown", 32);
-  H.eq(game.paused, true, "with nothing to skip, Space pauses");
+  H.eq(game.paused, false, "with nothing to skip, Space does nothing");
   H.eq(skips.length, 1, "and does not skip again");
   key("keyup", 32);
+  key("keydown", 27);
+  H.eq(game.paused, true, "Esc pauses");
   pb.destroy();
 });
 
@@ -783,7 +785,7 @@ test("gameplay-perf: Space on the focused Continue button resumes", async () => 
   const doc = global.document;
   const btns = {};
   for (const id of ["pausebtn-continue", "pausebtn-retry", "pausebtn-quit"]) doc._byId.set(id, (btns[id] = H.makeElement("div")));
-  const { pb, game } = await boot({ ESCkeycode: 32 }); // Space is the first pause key by default
+  const { pb, game } = await boot({});
   // a key on the focused button, then on window unless stopped
   const keyOn = (el, type, keyCode, k) => {
     let stopped = false;
@@ -793,7 +795,10 @@ test("gameplay-perf: Space on the focused Continue button resumes", async () => 
   };
   keyOn(null, "keydown", 32, " ");
   keyOn(null, "keyup", 32, " ");
-  H.eq(game.paused, true, "Space paused");
+  H.eq(game.paused, false, "Space does not pause");
+  keyOn(null, "keydown", 27, "Escape");
+  keyOn(null, "keyup", 27, "Escape");
+  H.eq(game.paused, true, "Esc paused");
   keyOn(btns["pausebtn-continue"], "keydown", 32, " ");
   H.eq(game.paused, false, "Space on Continue resumes");
   keyOn(btns["pausebtn-continue"], "keyup", 32, " ");
