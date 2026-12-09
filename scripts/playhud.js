@@ -5,8 +5,8 @@
 // Part of Playback, set up on it: installHud(playback, ...) makes the
 // overlays and adds the methods below; the overlays stay on the playback
 // (scoreOverlay, errorMeter, progressOverlay, keyCounter, liveStats,
-// statsOverlay, breakOverlay, skipOverlay, volumeMenu, noticeOverlay,
-// loadingMenu, stableHud), where
+// statsOverlay, breakOverlay, skipOverlay, scrubOverlay, volumeMenu,
+// noticeOverlay, loadingMenu, stableHud), where
 // the play, the input and the tests use them. Their per-frame updates stay
 // in Playback.render, in its order: the score line drains HP as it
 // updates, so its place against the judging matters.
@@ -24,6 +24,7 @@ import { LiveStats } from './pp/live.js';
 import StableHud from './overlay/stablehud.js';
 import SkipButton from './overlay/skip.js';
 import NoticeOverlay from './overlay/notice.js';
+import ScrubTimeline from './overlay/scrub.js';
 
 /**
  * Makes the overlays, once the difficulty and the timing windows are known.
@@ -34,6 +35,7 @@ export function installHud(self, game, track, scoreModMultiplier) {
     self.loadingMenu = new LoadingMenu(size(), track);
     self.volumeMenu = new VolumeMenu(size());
     self.noticeOverlay = new NoticeOverlay(size());
+    self.scrubOverlay = new ScrubTimeline(size());
     self.breakOverlay = new BreakOverlay(size());
     self.skipOverlay = new SkipButton(size(), window.SkinStable || null);
     self.progressOverlay = new ProgressOverlay(size(), self.hits[0].time - 1500, self.hits[self.hits.length - 1].endTime);
@@ -83,6 +85,7 @@ export function installHud(self, game, track, scoreModMultiplier) {
         if (self.statsOverlay) stage.addChild(self.statsOverlay);
         stage.addChild(self.breakOverlay);
         stage.addChild(self.skipOverlay);
+        stage.addChild(self.scrubOverlay);
         stage.addChild(self.volumeMenu);
         stage.addChild(self.noticeOverlay);
         stage.addChild(self.loadingMenu);
@@ -103,6 +106,7 @@ export function installHud(self, game, track, scoreModMultiplier) {
         self.loadingMenu.resize(windowfield);
         self.volumeMenu.resize(windowfield);
         self.noticeOverlay.resize(windowfield);
+        self.scrubOverlay.resize(windowfield);
         self.breakOverlay.resize(windowfield);
         self.skipOverlay.resize(windowfield);
         self.progressOverlay.resize(windowfield);
@@ -134,6 +138,7 @@ export function installHud(self, game, track, scoreModMultiplier) {
         self.loadingMenu.destroy(opt);
         self.volumeMenu.destroy(opt);
         self.noticeOverlay.destroy(opt);
+        self.scrubOverlay.destroy(opt);
         self.breakOverlay.destroy(opt);
         self.skipOverlay.destroy(opt);
         self.progressOverlay.destroy(opt);

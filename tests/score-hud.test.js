@@ -50,3 +50,22 @@ test("score-hud: a play's mods as its record keeps them; DA only when something 
   H.eq(modsText({ adjust: { ...off, odLock: true } }), "DA", "a lock alone");
   H.eq(modsText({ easy: true, nightcore: true, relax: true }), "EZ+NC+RL", "no adjust at all");
 });
+
+test("score-hud: a seek starts the score from nothing at once; a clock going back eases nothing", () => {
+  const o = makeOverlay();
+  for (let t = 1000; t < 3000; t += 100) o.hit(t % 300 ? 300 : 0, 300, t);
+  o.update(3000);
+  H.assert(o.score > 0 && o.judgecnt.great > 0 && o.judgecnt.miss > 0, "played");
+  o.reset(500);
+  H.eq([o.score, o.combo, o.maxcombo, o.HP, o.fullcombo, o.judgecnt.great, o.judgecnt.miss].join(), "0,0,0,1,true,0,0", "from nothing, HP full");
+  o.update(516);
+  H.eq(o.scoreDigits.useLength, 6, "000000");
+  H.eq(Math.round(o.score4display.value), 0, "shown at once, not rolled down");
+  // the song's clock falls back after its end: the shown score stays put
+  o.hit(300, 300, 9000);
+  o.update(9300);
+  const shown = o.score4display.value;
+  o.update(4700);
+  H.eq(o.score4display.value, shown, "4.6 s back: unchanged");
+  H.assert(o.scoreDigits.useLength <= o.scoreDigits.length, "within its digits");
+});

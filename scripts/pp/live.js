@@ -128,7 +128,7 @@ export class LiveStats {
     // stars of the map up to the last judged object, and of all of it
     get liveStars() {
         const n = this.judged;
-        return n > 0 && this.timed.length ? this.timed[Math.min(n, this.timed.length) - 1].starRating : 0;
+        return n > 0 && this.timed.length ? this.timed[Math.min(this.next, this.timed.length) - 1].starRating : 0;
     }
     get totalStars() { return this.full ? this.full.starRating : 0; }
 
@@ -145,6 +145,15 @@ export class LiveStats {
         this.errSum += ms;
         this.errSq += ms * ms;
         this.errN++;
+    }
+
+    // A seek (playback.js): counted again from nothing, from object k on.
+    seek(k) {
+        this.next = k;
+        this.great = this.ok = this.meh = this.miss = 0;
+        this.maxCombo = 0;
+        this.pp = 0;
+        this.errSum = this.errSq = this.errN = 0;
     }
 
     // Judge the objects that have ended since the last call; true when
@@ -170,10 +179,11 @@ export class LiveStats {
     }
 
     // pp of the judgements so far against the map up to the last of them
+    // (after a seek, those since it: as McOsu counts them)
     value() {
         const n = this.judged;
         if (!n || !this.timed.length) return 0;
-        const attr = this.timed[Math.min(n, this.timed.length) - 1];
+        const attr = this.timed[Math.min(this.next, this.timed.length) - 1];
         return calculatePerformance(attr, {
             accuracy: (300 * this.great + 100 * this.ok + 50 * this.meh) / (300 * n),
             maxCombo: Math.min(this.maxCombo, attr.maxCombo),

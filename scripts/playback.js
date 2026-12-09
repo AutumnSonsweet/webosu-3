@@ -14,6 +14,7 @@ import { installHud } from './playhud.js';
 import { playSkinSound, startLoop, stopLoop, refreshLoopVolume } from './skinsounds.js';
 import { VolumeControl, wheelNotches } from './volumecontrol.js';
 import { offsetKey, localOffset, setLocalOffset, offsetStep, offsetText } from './localoffset.js';
+import { playableEnd, seekIndex, SEEK_STEP_MS } from './seek.js';
 import { installJudgement } from './playjudgement.js';
 import { installSounds } from './playsounds.js';
 import { SpmCalculator } from './spinnerspm.js';
@@ -220,6 +221,108 @@ import {
             window.addEventListener("touchend", skipTouchEnd, true);
             window.addEventListener("touchcancel", skipTouchEnd, true);
 
+            // McOsu's seeking (scripts/seek.js): Shift held shows the
+            // timeline; the left button with it moves the play to the
+            // cursor's place across the screen, and keeps the score at
+            // nothing while held still (McOsu keeps the player safe there);
+            // Left and Right jump 5 s. Not when Shift is a hit key.
+            self.playableEnd = playableEnd(self.hits);
+            self.seekFrom = 0; // the objects before it were left out by a seek
+            self.seekKey = false;
+            self.seekDragging = false;
+            self.seekLastX = NaN;
+            var shiftIsHitKey = function () { return self.game.K1keycode === 16 || self.game.K2keycode === 16; };
+            self.canSeek = function () {
+                return !!(self.started && self.audioReady && !self.game.paused && !self.ended);
+            };
+            var seekMouseDown = function (e) {
+                if (e.button !== 0 || !(e.shiftKey || self.seekKey) || shiftIsHitKey() || !self.canSeek()) return;
+                e.preventDefault();
+                e.stopImmediatePropagation();
+                self.seekDragging = true;
+                self.seekLastX = NaN;
+            };
+            var seekMouseUp = function (e) {
+                if (e.button !== 0 || !self.seekDragging) return;
+                e.preventDefault();
+                e.stopImmediatePropagation();
+                self.seekDragging = false;
+            };
+            window.addEventListener("mousedown", seekMouseDown, true);
+            window.addEventListener("mouseup", seekMouseUp, true);
+
+            // what a hit picks up in play, dropped when it starts afresh
+            var HIT_STATE = ["culled", "destroyed", "flashDone", "followPointsDone", "lastAngle", "clickTime",
+                "resultShown", "spinSoundAt", "spinSoundProgress", "currentRepeat", "followLasttime"];
+            var dropHitObjects = function (hit) {
+                if (!hit.destroyed && hit.body && typeof hit.body.releaseTexture === "function") hit.body.releaseTexture();
+                var all = (hit.objects || []).concat(hit.judgements || []);
+                for (var i = 0; i < all.length; ++i) {
+                    var o = all[i];
+                    if (o.parent) o.parent.removeChild(o);
+                    if (!o.destroyed) o.destroy();
+                }
+            };
+            // the score from nothing, HP full (McOsu's resetScoreInt); the
+            // objects before `from` no longer count
+            self.resetScore = function (time, from) {
+                self.scoreOverlay.reset(time);
+                self.errorMeter.reset();
+                if (self.liveStats) self.liveStats.seek(from);
+                self.seekFrom = from;
+            };
+            // The play moves to t (ms): the song jumps there, what is on the
+            // field goes, the objects after t start afresh and those before
+            // it are left out unjudged, and the score starts again.
+            self.seekTo = function (t) {
+                if (!self.canSeek()) return false;
+                var audio = self.osu.audio;
+                if (!audio || typeof audio.skipTo !== "function") return false;
+                t = Math.max(0, Math.min(t, self.playableEnd));
+                // the game clock is the song's less its offsets
+                if (audio.skipTo(Math.max(0, t + (audio.posoffset || 0) - self.offset)) === false) return false;
+                if (self.timedSounds) self.timedSounds.cancelAll();
+                if (self.stopSpinnerSound) self.stopSpinnerSound();
+                var k = seekIndex(self.hits, t);
+                for (var i = 0; i < self.upcomingHits.length; ++i) dropHitObjects(self.upcomingHits[i]);
+                self.upcomingHits.length = 0; // playerActions.js holds this array
+                for (var j = k; j <= self.populatedUpTo; ++j) dropHitObjects(self.hits[j]);
+                for (var j = k; j < self.hits.length; ++j) {
+                    var hit = self.hits[j];
+                    for (var f = 0; f < HIT_STATE.length; ++f) delete hit[HIT_STATE[f]];
+                    hit.objects = [];
+                    hit.judgements = [];
+                    hit.score = -1;
+                }
+                // made again from k as they come (hitIndex and depth as before)
+                self.populatedUpTo = k - 1;
+                self.currentHitIndex = k;
+                self.restartUpcoming(k);
+                if (self.auto) {
+                    self.auto.curid = k;
+                    self.auto.currentObject = null;
+                    self.auto.lasttime = t;
+                }
+                self.resetScore(t, k);
+                self.skipShown = false;
+                if (self.syncVideoBG) self.syncVideoBG(true);
+                return true;
+            };
+            // each frame the button is held: a move seeks, holding still
+            // keeps the score at nothing
+            self.scrubStep = function () {
+                if (!self.canSeek()) return;
+                var x = Math.round(self.cursorOnScreen().x);
+                var w = self.game.window.innerWidth || 1;
+                if (x !== self.seekLastX) {
+                    self.seekLastX = x;
+                    self.seekTo(Math.max(0, Math.min(1, x / w)) * self.playableEnd);
+                } else {
+                    var now = self.osu.audio.getPosition() * 1000 + self.offset;
+                    self.resetScore(now, seekIndex(self.hits, now));
+                }
+            };
+
             // what happened in play, for the performance report
             var playNote = function (kind, detail) {
                 if (window.perfReport && window.perfReport.note) window.perfReport.note(kind, detail);
@@ -243,6 +346,8 @@ import {
             var blurCallback = function (e) {
                 playNote("blur", "the window lost focus");
                 releaseHeldInputs();
+                self.seekKey = false;
+                self.seekDragging = false;
                 if (self.audioReady)
                     self.pause("blur");
             };
@@ -550,6 +655,14 @@ import {
                     self.nudgeOffset(step);
                     return;
                 }
+                if (e.keyCode === 16 && !shiftIsHitKey()) self.seekKey = true;
+                // Left and Right jump 5 s (held, they go on)
+                if ((e.keyCode === 37 || e.keyCode === 39) && !e.ctrlKey && !e.altKey && !e.metaKey && self.canSeek()) {
+                    e.preventDefault();
+                    var at = self.osu.audio.getPosition() * 1000 + self.offset;
+                    self.seekTo(at + (e.keyCode === 39 ? SEEK_STEP_MS : -SEEK_STEP_MS));
+                    return;
+                }
                 // a held key repeats: the press already paused or skipped
                 if (e.repeat) return;
                 // Space skips the intro while the skip button shows (as in
@@ -565,6 +678,7 @@ import {
                 }
             };
             var resumeKeyCallback = function (e) {
+                if (e.keyCode === 16) self.seekKey = false;
                 // The Esc that broke the pointer lock paused the game; its
                 // release (if the browser passes it on) must not resume.
                 if (e.keyCode === 27 && self.mouseLock && self.mouseLock.lostWithin(1000)) return;
@@ -1040,6 +1154,11 @@ import {
             // hit object updating
             var current = 0;
             var waitinghitid = 0; // the first object that's not ended
+            // after a seek (self.seekTo): the objects come again from k
+            self.restartUpcoming = function (k) {
+                current = k;
+                waitinghitid = k;
+            };
             this.updateUpcoming = function (time) {
                 while (waitinghitid < self.hits.length && self.hits[waitinghitid].endTime < time)
                     waitinghitid++;
@@ -1667,6 +1786,8 @@ import {
                     window.currentFrameInterval = this.realtime - window.lastPlaybackRenderTime;
                 }
                 window.lastPlaybackRenderTime = this.realtime;
+                // seeking before the frame reads the clock
+                if (self.seekDragging) self.scrubStep();
 
                 var time;
                 if (this.audioReady) {
@@ -1710,6 +1831,8 @@ import {
                     this.volumeMenu.update(timestamp, self.volume, false);
                 }
                 this.noticeOverlay.update(timestamp);
+                var scrubAt = self.seekKey && typeof time === "number" && self.canSeek() ? self.cursorOnScreen() : null;
+                this.scrubOverlay.update(!!scrubAt, scrubAt ? scrubAt.y : 0, time, self.hits[0].time, self.playableEnd, self.breaks);
                 this.loadingMenu.update(timestamp);
 
                 if (time > this.endTime) {
@@ -1722,7 +1845,8 @@ import {
                         try { if (self.osu.audio && self.osu.audio.finish) self.osu.audio.finish(); } catch (e) { console.debug("song not finished:", e); }
                         this.scoreOverlay.visible = false;
                         if (this.stableHud) this.stableHud.visible = false;
-                        this.scoreOverlay.showSummary(this.track.metadata, this.errorMeter.record, this.retry, this.quit, this.finalStats());
+                        // seeked into the middle, it isn't kept (as McOsu)
+                        this.scoreOverlay.showSummary(this.track.metadata, this.errorMeter.record, this.retry, this.quit, this.finalStats(), self.seekFrom > 0);
                     }
                     self.undimBackground();
                 }
@@ -1774,6 +1898,8 @@ import {
                 window.onresize = null;
                 window.removeEventListener("mousemove", skipPointerMove, true);
                 window.removeEventListener("mousedown", skipMouseDown, true);
+                window.removeEventListener("mousedown", seekMouseDown, true);
+                window.removeEventListener("mouseup", seekMouseUp, true);
                 window.removeEventListener("touchstart", skipTouchStart, true);
                 window.removeEventListener("touchend", skipTouchEnd, true);
                 window.removeEventListener("touchcancel", skipTouchEnd, true);

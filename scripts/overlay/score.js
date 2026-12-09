@@ -69,6 +69,13 @@ import { playSkinSound } from '../skinsounds.js';
         }
         static get lag() { return 200; }
         update(time) {
+            // the clock went back (a seek, or the song's clock after its
+            // end): nothing to ease over; easing a negative time ran away
+            // to 11-digit scores
+            if (time < this.lasttime) {
+                this.lasttime = time;
+                return;
+            }
             this.value += (this.target - this.value) * (1 - Math.exp((this.lasttime - time) / LazyNumber.lag));
             this.lasttime = time;
         }
@@ -156,6 +163,24 @@ import { playSkinSound } from '../skinsounds.js';
             this.HPbar[0].y = -7 * this.scaleMul;
             this.HPbar[1].y = -7 * this.scaleMul;
             this.HPbar[2].y = -7 * this.scaleMul;
+        }
+
+        // The score from nothing and HP full, shown at once: a seek
+        // (playback.js, as McOsu's resetScoreInt).
+        reset(time) {
+            this.score = 0;
+            this.combo = 0;
+            this.maxcombo = 0;
+            this.judgeTotal = 0;
+            this.maxJudgeTotal = 0;
+            this.HP = 1;
+            this.fullcombo = true;
+            for (const k of Object.keys(this.judgecnt)) this.judgecnt[k] = 0;
+            const shown = [[this.score4display, 0], [this.combo4display, 0], [this.accuracy4display, 1], [this.HP4display, 1]];
+            for (const [n, v] of shown) {
+                n.value = n.target = v;
+                if (Number.isFinite(time)) n.lasttime = time;
+            }
         }
 
         HPincreasefor(result) {
@@ -270,7 +295,9 @@ import { playSkinSound } from '../skinsounds.js';
         }
 
         // stats: { pp, stars, ssPP } of the play (playback.js finalStats), or null
-        showSummary(metadata, hiterrors, retryCallback, quitCallback, stats) {
+        // seeked: the play was seeked into the middle, so it is not kept in
+        // History (McOsu keeps only plays with every object judged)
+        showSummary(metadata, hiterrors, retryCallback, quitCallback, stats, seeked) {
             // Note: For clarity, this method code has been kept similar to your original.
             function errortext(a) {
                 let sum = 0;
@@ -309,6 +336,7 @@ import { playSkinSound } from '../skinsounds.js';
             newdiv(info, "version", metadata.Version);
             newdiv(info, "mapper", "mapped by " + metadata.Creator);
             newdiv(info, "version", modsText(window.game));
+            if (seeked) newdiv(info, "version", "Seeked: not saved to History");
             newdiv(top, "ranking", "Ranking");
             newdiv(top, "grade " + rank, rank);
             let left = newdiv(grading, "left");
@@ -369,6 +397,7 @@ import { playSkinSound } from '../skinsounds.js';
                 summary.pp = Math.round(stats.pp * 100) / 100;
                 if (Number.isFinite(stats.stars)) summary.stars = Math.round(stats.stars * 100) / 100;
             }
+            if (seeked) return;
             // Add play history...
             if (!window.playHistory1000) window.playHistory1000 = [];
             window.playHistory1000.push(summary);

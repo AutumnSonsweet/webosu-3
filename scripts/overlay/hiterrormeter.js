@@ -123,6 +123,18 @@ import * as PIXI from '../lib/pixi.mjs';
             this.bar.update(time);
         }
 
+        // nothing hit yet: a seek starts the score again
+        reset() {
+            this.record = [];
+            for (const tick of this.bar.ticks) {
+                tick.alpha = 0;
+                tick.faded = true;
+                tick.t0 = -23333;
+            }
+            this.bar.avgerror = 0;
+            this.bar.avgmarker.y = 0;
+        }
+
         destroy(options) {
             super.destroy(options);
         }
