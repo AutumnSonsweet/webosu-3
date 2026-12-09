@@ -13,8 +13,8 @@
 // where the map asks for them, unless Settings turns them off.
 //
 // Also the skin's sounds of the play (skinsounds.js): sectionpass or
-// sectionfail halfway through each break, and spinnerspin while a spinner
-// turns.
+// sectionfail halfway through each break (with its image,
+// overlay/breaksignals.js), and spinnerspin while a spinner turns.
 import { TimedSounds, lookaheadMs, fxTimeFor, startSampleAt } from './timedsounds.js';
 import { playSkinSound, startLoop, setLoopRate, stopLoop } from './skinsounds.js';
 
@@ -67,18 +67,20 @@ export function installSounds(self) {
             while (nextBreak < self.breaks.length && (self.breaks[nextBreak].start + self.breaks[nextBreak].end) / 2 < time) nextBreak++;
         }
         sectionsFrom = time;
-        let due = false;
+        let due = null;
         while (nextBreak < self.breaks.length) {
             const b = self.breaks[nextBreak];
             const middle = (b.start + b.end) / 2;
             if (time < middle) break;
             // just past it; further on, the clock jumped over it
-            due = time - middle < 500;
+            due = time - middle < 500 ? middle : null;
             nextBreak++;
         }
-        if (!due) return;
+        if (due === null) return;
         const hp = self.scoreOverlay ? self.scoreOverlay.HP : 1;
         playSkinSound(hp >= 0.5 ? "sectionpass" : "sectionfail");
+        // and its image (overlay/breaksignals.js)
+        if (self.breakSignals) self.breakSignals.showSection(due, hp >= 0.5);
     };
 
     // spinnerspin while a spinner turns, from half speed up to 1.5x as it

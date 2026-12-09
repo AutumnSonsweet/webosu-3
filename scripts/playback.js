@@ -1851,6 +1851,9 @@ import {
                         this.game.updatePlayerActions(time);
                         if (!this.stableHud) this.progressOverlay.update(time);
                         this.errorMeter.update(time);
+                        this.breakSignals.update(time);
+                        // the break countdown gives way to section-pass or -fail
+                        if (this.breakSignals.cover > 0 && this.breakOverlay.visible) this.breakOverlay.alpha *= 1 - this.breakSignals.cover;
                         self.updateKeyCounter();
                         // the statistics judge the objects for live pp; without them it's done here
                         if (this.statsOverlay) this.statsOverlay.update(time, this.scoreOverlay.maxcombo);

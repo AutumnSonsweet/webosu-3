@@ -247,6 +247,15 @@ export async function loadSkin(base, opts = {}) {
             else sp[key] = PIXI.Texture.EMPTY;
         }
     }
+    // around breaks (overlay/breaksignals.js): a blank one hides the signal
+    const breakImages = {};
+    skin.breakImages = breakImages;
+    for (const [key, element] of [['warningArrow', 'play-warningarrow'], ['sectionPass', 'section-pass'], ['sectionFail', 'section-fail']]) {
+        const e = images[element];
+        if (!e) continue;
+        if (e.blank) breakImages[key] = 'blank';
+        else job(entryTexture(base, e, 1), (t) => { breakImages[key] = t; });
+    }
     const skip = images['play-skip'];
     if (skip && !skip.blank) {
         const list = skip.frames || [skip];

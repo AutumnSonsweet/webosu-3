@@ -65,6 +65,8 @@ test("playsounds: sectionpass or sectionfail halfway through each break, once", 
   S.setSkinSounds({ sectionpass: pass, sectionfail: fail });
   const self = { track: { events: [["2", "1000", "5000"], ["2", "10000", "14000"], ["2", "20000", "24000"]], timingPoints: [] }, scoreOverlay: { HP: 0.8 }, game: {} };
   installSounds(self);
+  const shown = [];
+  self.breakSignals = { showSection: (at, pass) => shown.push(at + (pass ? " pass" : " fail")) };
   self.updateSections(0);
   self.updateSections(2999);
   H.eq(pass.plays + fail.plays, 0, "not before the middle");
@@ -83,6 +85,7 @@ test("playsounds: sectionpass or sectionfail halfway through each break, once", 
   self.updateSections(9000);
   self.updateSections(12000);
   H.eq(fail.plays, 2, "after going back");
+  H.deepEq(shown, ["3000 pass", "12000 fail", "12000 fail"], "the image with each sound, from the break's middle");
   S.setSkinSounds(null);
 });
 
