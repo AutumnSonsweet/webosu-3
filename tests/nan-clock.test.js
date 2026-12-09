@@ -39,7 +39,7 @@ test("nan: poisoned stored settings fall back to defaults", () => {
         "hidenumbers-check", "hidegreat-check", "hidefollowpoints-check"]) {
       byId.set(id, H.makeElement(id.endsWith("-select") ? "select" : "input"));
     }
-    for (const id of ["lbutton1select", "rbutton1select", "pausebuttonselect", "pausebutton2select", "restoredefault-btn", "settings-panel"]) {
+    for (const id of ["lbutton1select", "rbutton1select", "restoredefault-btn", "settings-panel"]) {
       byId.set(id, H.makeElement("input"));
     }
     global.document = dom.document;

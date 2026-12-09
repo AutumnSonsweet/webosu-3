@@ -13,7 +13,7 @@ const IDS = [
   "showhwmouse-check", "snakein-check", "snakeout-check", "cursortrail-check", "cursorpulse-check", "autofullscreen-check",
   "renderscale-select", "showfps-check", "showkeys-check", "hudstats-chips", "lowlatency-check", "language-select",
   "disable-wheel-check", "disable-button-check",
-  "lbutton1select", "rbutton1select", "pausebuttonselect", "pausebutton2select",
+  "lbutton1select", "rbutton1select",
   "mastervolume-range", "mastervolume-range-indicator", "mastervolume-range-value",
   "effectvolume-range", "effectvolume-range-indicator", "effectvolume-range-value",
   "musicvolume-range", "musicvolume-range-indicator", "musicvolume-range-value",

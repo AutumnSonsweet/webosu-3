@@ -334,8 +334,8 @@ import {
                         return function (e) {
                             if (e.key === "Enter" || e.key === " ") {
                                 e.preventDefault();
-                                // Space is also a pause key: past the button
-                                // it would pause again what it just resumed
+                                // past the button the game's keys would
+                                // take it too
                                 e.stopPropagation();
                                 handler();
                             }
@@ -451,14 +451,14 @@ import {
             var pauseKeyCallback = function (e) {
                 // a held key repeats: the press already paused or skipped
                 if (e.repeat) return;
-                // Space skips the intro while "Skip intro" shows, even when
-                // it is also a pause key (as in osu!)
+                // Space skips the intro while the skip button shows (as in
+                // osu!), and does nothing else
                 if (e.keyCode === 32 && self.skipShown && self.skipIntro()) {
                     e.preventDefault();
                     return;
                 }
-                // press esc to pause
-                if ((e.keyCode === game.ESCkeycode || e.keyCode == game.ESC2keycode) && !self.game.paused) {
+                // Esc pauses, as in osu!
+                if (e.keyCode === 27 && !self.game.paused) {
                     self.pause("key");
                     self.pausing = true; // to prevent resuming at end of first key press
                 }
@@ -467,8 +467,8 @@ import {
                 // The Esc that broke the pointer lock paused the game; its
                 // release (if the browser passes it on) must not resume.
                 if (e.keyCode === 27 && self.mouseLock && self.mouseLock.lostWithin(1000)) return;
-                // press and release esc to pause
-                if ((e.keyCode === game.ESCkeycode || e.keyCode == game.ESC2keycode) && self.game.paused) {
+                // Esc pressed and let go again resumes
+                if (e.keyCode === 27 && self.game.paused) {
                     if (self.pausing)
                         self.pausing = false;
                     else
