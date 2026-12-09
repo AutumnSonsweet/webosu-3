@@ -12,7 +12,7 @@ global.Skin = new Proxy({}, { get: () => new PIXI.Texture() });
 global.window.game = { sampleComboBreak: { play() {} }, masterVolume: 1, effectVolume: 1 };
 const ScoreOverlay = H.loadModule("scripts/overlay/score.js").default;
 const PpCounter = H.loadModule("scripts/overlay/ppcounter.js").default;
-const { GRADE_COLOURS } = H.loadModule("scripts/overlay/ppcounter.js");
+const { GRADE_COLOURS, lighten } = H.loadModule("scripts/overlay/ppcounter.js");
 const KB = H.loadModule("scripts/overlay/keybars.js");
 const ErrorMeterOverlay = H.loadModule("scripts/overlay/hiterrormeter.js").default;
 const Skip = H.loadModule("scripts/overlay/skip.js");
@@ -104,7 +104,7 @@ test("counters: the pp counter shows grade, pp and the counts, rolling the pp", 
   H.eq(c.gradeText.text, "SS", "nothing judged: SS");
   H.eq(c.ppText.text, "0", "0pp");
   H.near(c.x + c.w, 1920 - 22, 1e-6, "ends a margin from the right edge");
-  H.near(c.y + 56, 1080 - 30, 1e-6, "and from the bottom");
+  H.near(c.y + c.h, 1080 - 30, 1e-6, "and from the bottom");
   live.pp = 100;
   c.update(16, live, score);
   const mid = Number(c.ppText.text);
@@ -115,7 +115,7 @@ test("counters: the pp counter shows grade, pp and the counts, rolling the pp", 
   Object.assign(live, { ok: 3, meh: 1, miss: 4 });
   c.update(1016, live, score);
   H.eq(c.gradeText.text, "A", "90%: A");
-  H.eq(c.gradeText.tint, GRADE_COLOURS.A, "in its colour");
+  H.eq(c.badge.tint, GRADE_COLOURS.A, "on a badge of its colour");
   H.eq(c.counts.map((k) => k.l.text + "=" + k.n.text).join(), "100=3,50=1,Miss=4,SB=2", "the counts over their labels");
   const w = c.w;
   live.pp = 12345; c.update(5000, live, score);
@@ -125,6 +125,39 @@ test("counters: the pp counter shows grade, pp and the counts, rolling the pp", 
   c.update(5016, null, score);
   H.eq(c.ppText.text !== "", true, "without live pp it still draws");
   c.destroy();
+});
+
+test("counters: the pp counter dims a count at 0, makes each grade once, and pops a new one", () => {
+  const c = new PpCounter(field);
+  const score = { judgeTotal: 0, maxJudgeTotal: 0, sliderBreaks: 0 };
+  const live = { pp: 0, ok: 0, meh: 0, miss: 0 };
+  c.update(0, live, score);
+  const ss = c.gradeText;
+  H.eq(ss.scale.x, 1, "the grade a play starts on doesn't pop");
+  H.assert(c.counts.every((k) => k.n.alpha < 1 && k.l.alpha < 1), "the counts at 0 are dimmed");
+  live.miss = 1; score.judgeTotal = 270; score.maxJudgeTotal = 300;
+  c.update(16, live, score);
+  const miss = c.counts.find((k) => k.id === "miss");
+  H.eq(miss.n.alpha, 1, "a miss shows");
+  H.eq(miss.l.alpha, 1, "with its label");
+  H.assert(c.counts.filter((k) => k.id !== "miss").every((k) => k.n.alpha < 1), "the others stay dimmed");
+  H.eq(c.gradeText.text, "A", "90%: A");
+  H.eq(ss.visible, false, "the old grade hides");
+  const a = c.gradeText;
+  c.update(16 + 60, live, score);
+  H.assert(a.scale.x > 1.01, "the new grade pops: " + a.scale.x);
+  c.update(16 + 400, live, score);
+  H.eq(a.scale.x, 1, "and settles");
+  score.judgeTotal = 300; c.update(500, live, score);
+  score.judgeTotal = 270; c.update(520, live, score);
+  H.eq(c.gradeText, a, "a grade seen before is the same letter");
+  H.eq(c.letters.children.length, 2, "one letter per grade seen");
+  score.judgeTotal = 240; c.update(5000, live, score); // a seek
+  H.eq(c.gradeText.text, "B", "80%: B");
+  H.eq(c.gradeText.scale.x, 1, "what a seek lands on doesn't pop");
+  H.eq(lighten(0x000000, 0.5), 0x808080, "lighten: half way to white");
+  H.eq(lighten(0xff0000, 1), 0xffffff, "all the way");
+  c.destroy({ children: true, texture: false });
 });
 
 test("counters: the results screen tells where the play ranks in this browser", () => {
