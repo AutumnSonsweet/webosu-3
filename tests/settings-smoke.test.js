@@ -382,3 +382,14 @@ test("settings: the Mods screen's choice written as a play's mods (History's men
   H.eq(modsTextOf(Object.assign({}, defaultsettings, { lockOD: true })), "DA", "a lock");
   H.eq(modsTextOf(Object.assign({}, defaultsettings, { adjustSpeed: 1.5, hidden: true })), "HD+1.50x", "the speed after the rate mods");
 });
+
+test("settings: the volumes the wheel set during play are kept and shown on their sliders", () => {
+  setOptionPanel();
+  setVolumes({ mastervolume: 45, musicvolume: 80, effectvolume: 100 });
+  H.eq([gamesettings.mastervolume, gamesettings.musicvolume, gamesettings.effectvolume].map(String).join(), "45,80,100", "in the settings");
+  H.eq(String(document.getElementById("musicvolume-range").value), "80", "the slider moved");
+  H.eq(document.getElementById("musicvolume-range-value").innerText, "80%", "and its number");
+  const saved = JSON.parse(window.localStorage.getItem("osugamesettings"));
+  H.eq([saved.mastervolume, saved.musicvolume, "effectvolume" in saved].map(String).join(), "45,80,false", "saved, the default left out");
+  document.getElementById("restoredefault-btn").onclick();
+});

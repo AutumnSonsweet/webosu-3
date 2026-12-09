@@ -151,6 +151,20 @@ function saveToLocal() {
   storageSet("osugamesettings", JSON.stringify(out));
 }
 
+// The volumes the wheel set during play (scripts/playback.js), kept as
+// their sliders would: {mastervolume, musicvolume, effectvolume}, 0..100.
+function setVolumes(values) {
+  for (const k of Object.keys(values)) {
+    gamesettings[k] = values[k];
+    const range = document.getElementById(k + "-range");
+    if (range) {
+      range.value = values[k];
+      if (range.oninput) range.oninput();
+    }
+  }
+  saveToLocal();
+}
+
 // give inputs initial value; set their callback on change
 // give range inputs a visual feedback (a hovering indicator that shows on drag)
 

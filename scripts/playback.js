@@ -11,7 +11,8 @@ import setPlayerActions from './playerActions.js';
 import SliderMesh from './SliderMesh.js';
 import { installBackground } from './playbackground.js';
 import { installHud } from './playhud.js';
-import { playSkinSound, startLoop, stopLoop } from './skinsounds.js';
+import { playSkinSound, startLoop, stopLoop, refreshLoopVolume } from './skinsounds.js';
+import { VolumeControl, wheelNotches } from './volumecontrol.js';
 import { installJudgement } from './playjudgement.js';
 import { installSounds } from './playsounds.js';
 import { SpmCalculator } from './spinnerspm.js';
@@ -491,19 +492,41 @@ import {
                 self.syncVideoBG(true);
             };
 
-            // adjust volume
+            // The wheel turns the master volume, the music's or the effects'
+            // (scripts/volumecontrol.js), kept in the settings.
+            self.volume = new VolumeControl(self.game);
+            var volumeSaveTimer = 0;
+            var saveVolume = function () {
+                clearTimeout(volumeSaveTimer);
+                volumeSaveTimer = 0;
+                if (typeof window.setVolumes === "function") window.setVolumes(self.volume.settings());
+            };
+            // where the cursor is: the pointer on the pause menu
+            self.volumePointer = function () {
+                return self.game.paused ? { x: self.pointerX, y: self.pointerY } : self.cursorOnScreen();
+            };
+            self.applyVolume = function () {
+                self.osu.audio.gain.gain.value = self.game.musicVolume * self.game.masterVolume;
+                refreshLoopVolume();
+            };
             var wheelCallback;
             if (game.allowMouseScroll) {
                 wheelCallback = function (e) {
-                    self.game.masterVolume -= e.deltaY * 0.002;
-                    if (self.game.masterVolume < 0) {
-                        self.game.masterVolume = 0;
+                    // the master first; then the meter under the cursor
+                    var over = null;
+                    if (self.volumeMenu.visible) {
+                        var c = self.volumePointer();
+                        over = self.volumeMenu.meterAt(c.x, c.y);
+                    } else {
+                        self.volume.select("master");
                     }
-                    if (self.game.masterVolume > 1) {
-                        self.game.masterVolume = 1;
+                    if (over) self.volume.select(over);
+                    if (self.volume.turn(wheelNotches(e))) {
+                        self.applyVolume();
+                        clearTimeout(volumeSaveTimer);
+                        volumeSaveTimer = setTimeout(saveVolume, 500);
                     }
-                    self.osu.audio.gain.gain.value = self.game.musicVolume * self.game.masterVolume;
-                    self.volumeMenu.setVolume(self.game.masterVolume * 100);
+                    self.volumeMenu.show();
                 };
                 window.addEventListener('wheel', wheelCallback);
             }
@@ -1660,7 +1683,14 @@ import {
                     var cursor = self.cursorOnScreen();
                     this.skipOverlay.update(timestamp, self.skipShown, self.overSkip(cursor.x, cursor.y));
                 }
-                this.volumeMenu.update(timestamp);
+                if (this.volumeMenu.visible) {
+                    var vp = self.volumePointer();
+                    var overVolume = this.volumeMenu.meterAt(vp.x, vp.y);
+                    if (overVolume) self.volume.select(overVolume);
+                    this.volumeMenu.update(timestamp, self.volume, !!overVolume);
+                } else {
+                    this.volumeMenu.update(timestamp, self.volume, false);
+                }
                 this.loadingMenu.update(timestamp);
 
                 if (time > this.endTime) {
@@ -1730,6 +1760,7 @@ import {
                 window.removeEventListener("touchcancel", skipTouchEnd, true);
                 window.removeEventListener("blur", blurCallback);
                 window.removeEventListener('wheel', wheelCallback);
+                if (volumeSaveTimer) saveVolume();
                 window.removeEventListener('keydown', pauseKeyCallback);
                 window.removeEventListener('keyup', resumeKeyCallback);
                 self.game.cleanupPlayerActions();
