@@ -3090,9 +3090,16 @@ body.gaming .statuslines {
 
 .site-footer {
   display: flex;
+  flex-wrap: wrap;
   justify-content: center;
-  gap: 16px;
+  gap: 4px 16px;
+  padding: 0 12px;
+  color: #8a8a96;
   font-size: 12px;
+}
+
+.site-footer span a {
+  color: #c8c8d2;
 }
 
 .site-footer a {
