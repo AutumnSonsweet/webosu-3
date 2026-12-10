@@ -1,0 +1,1 @@
+!function(){var e={handler:null,recent:[]};function n(n){var d=e.recent;d.push(("keyup"===n.type?"u ":"d ")+(n.code||"?")+" "+n.keyCode+(n.repeat?" r":"")),d.length>8&&d.shift(),e.handler&&e.handler(n)}window.addEventListener("keydown",n,!0),window.addEventListener("keyup",n,!0),window.hitKeyGate=e}();
