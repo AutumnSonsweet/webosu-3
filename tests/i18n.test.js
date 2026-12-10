@@ -92,7 +92,7 @@ function boot({ lang, stored }) {
 // ---------- coverage: every page string has a translation ----------
 // Proper nouns, sample data and test pages stay as they are.
 const KEEP = new Set([
-  "WebOsu 3.0!", "SayoBot", "GitHub", "bemuse sync", "M1", "M2", "oops",
+  "WebOsu 3.0!", "SayoBot", "GitHub", "Pad2Tab", "bemuse sync", "M1", "M2", "oops",
   "Language / 语言",
   "R1gel", // a skin author's name
 ]);

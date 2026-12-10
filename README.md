@@ -34,6 +34,7 @@ It is an unofficial implementation of [osu!](https://osu.ppy.sh). Only the stand
 ### Gameplay
 
 - Mouse, tablet, keyboard and touch screens.
+- On a laptop it goes well with [Pad2Tab](https://github.com/AutumnSonsweet/Pad2Tab), which turns the touchpad into a pen tablet.
 - A mods screen (F1) with the usual mods and McOsu-style fine control over speed, CS, AR, OD and HP.
 - A pp counter at the bottom right (grade, pp, 100s, 50s, misses and slider breaks), key bars with each key's count and BPM, and the unstable rate over the hit error meter.
 - McOsu's statistics at the left edge: SS pp, star rating, BPM, AR, CS, OD and HP by default, chosen under Settings > Display.

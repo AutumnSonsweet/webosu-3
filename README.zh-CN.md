@@ -34,6 +34,7 @@ WebOsu-3 在 [WebOsu-2](https://github.com/WebOsu-2/webosu-2.github.io) 的基�
 ### 游玩
 
 - 支持鼠标、数位板、键盘和触屏
+- 笔记本上可以和 [Pad2Tab](https://github.com/AutumnSonsweet/Pad2Tab) 搭配食用，把触控板变成数位板
 - Mod 界面（F1）除了常规 Mod，还可以像 McOsu 一样细调速度和 CS、AR、OD、HP
 - 右下角的 PP 计数器显示评级、pp、100、50、Miss 和断滑条次数；按键条显示每个键的次数和 BPM；打击误差条上方显示 UR
 - 屏幕左边缘显示 McOsu 式的统计信息，默认为 SS pp、星级、BPM、AR、CS、OD、HP，可在“设置 > 显示”中选择

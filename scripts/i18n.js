@@ -36,6 +36,9 @@
         "404 - Page Not Found": "404 - 页面不存在",
         "The page you are looking for was not found.": "找不到你要访问的页面。",
         "Back to home": "回到首页",
+        // the footer
+        "Goes well with": "可以和 ",
+        ", which turns a laptop touchpad into a pen tablet.": " 搭配食用，把笔记本触控板变成数位板。",
 
         // pause menu, results
         "paused": "已暂停",
