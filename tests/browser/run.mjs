@@ -11,6 +11,7 @@
 //   2. a map picked from the list downloads, opens and plays
 //   3. after a reload, the same map opens from the copy kept in the cache,
 //      without a second download
+//   4. in a browser without WebGL, the launch says so and the list stays
 import { spawn } from "node:child_process";
 import { createServer } from "node:http";
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
@@ -128,6 +129,8 @@ const watchdog = setTimeout(() => { console.log("not ok - the run took over 5 mi
 const proc = spawn(chrome, ["--headless=new", "--remote-debugging-pipe", `--user-data-dir=${profile}`,
   "--no-first-run", "--no-default-browser-check", "--disable-extensions", "--disable-background-networking",
   "--autoplay-policy=no-user-gesture-required", "--mute-audio", "--window-size=1280,800",
+  // WebGL in software where there is no GPU (GitHub's runners): Chrome 159 no longer falls back to it by itself
+  "--enable-unsafe-swiftshader",
   // GitHub's Ubuntu runners have no user namespaces for Chrome's sandbox
   ...(process.env.CI ? ["--no-sandbox"] : []), "about:blank"],
   // the DevTools protocol over a pipe: commands to fd 3, messages from fd 4,
@@ -221,7 +224,7 @@ async function open() {
 }
 const TEST_SET_LISTED = `[...document.querySelectorAll(".beatmapbox")].some((b) => b.sid === ${SID})`;
 /** picks the test map's difficulty in the list, as a click would */
-async function pickTheMap() {
+async function openTheDifficulty() {
   await until(TEST_SET_LISTED, "the test set in the beatmap list");
   await js(`(() => {
     const box = [...document.querySelectorAll(".beatmapbox")].find((b) => b.sid === ${SID});
@@ -230,6 +233,9 @@ async function pickTheMap() {
   })()`);
   await until(`!!document.querySelector(".difficulty-item")`, "its difficulty list");
   await js(`document.querySelector(".difficulty-item").click()`);
+}
+async function pickTheMap() {
+  await openTheDifficulty();
   await until(`!!(window.playback && window.playback.audioReady)`, "the map starts", 45000);
 }
 /** the song plays: its clock moves */
@@ -258,6 +264,20 @@ const tests = [
     await pickTheMap();
     if (net.downloads !== 1) throw new Error("downloaded again: " + net.downloads);
     await songPlays();
+  }],
+  ["without WebGL the launch says so, and the list stays", async () => {
+    const { identifier } = await send("Page.addScriptToEvaluateOnNewDocument", { source: `for (const C of [HTMLCanvasElement, OffscreenCanvas]) {
+      const get = C.prototype.getContext;
+      C.prototype.getContext = function (kind, ...rest) { return /webgl/.test(kind) ? null : get.call(this, kind, ...rest); };
+    }` });
+    await open();
+    await until(`!!(window.scriptReady && window.skinReady && window.soundReady && window.oszCache && oszCache.isReady())`, "ready again", 45000);
+    await openTheDifficulty();
+    await until(`[...document.querySelectorAll("[role=alert]")].some((n) => n.innerText.includes("WebGL"))`, "the notice", 45000);
+    await sleep(500);
+    if (await js(`!!window.app || !!window.playback`)) throw new Error("a game was started");
+    if (!await js(TEST_SET_LISTED)) throw new Error("the list is gone");
+    await send("Page.removeScriptToEvaluateOnNewDocument", { identifier });
   }],
 ];
 

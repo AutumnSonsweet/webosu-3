@@ -25,7 +25,7 @@ window.PIXI = PIXI;
 main();
 function main() {
     // NOTE: no WebGL probe here; v8 removed PIXI.utils. launchgame awaits
-    // app.init({ preference: 'webgl' }) and shows a banner on failure.
+    // app.init({ preference: ['webgl'] }) and shows a banner on failure.
     window.Osu = Osu;
     window.Playback = Playback;
     // setup compatible audio context

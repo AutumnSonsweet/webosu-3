@@ -469,7 +469,10 @@ async function launchOSU(osu, beatmapid, version, opts) {
       resolution: renderResolution(),
       autoDensity: true,
       backgroundColor: 0x111111,
-      preference: 'webgl',
+      // WebGL only, which is what a list says: with a plain 'webgl' Pixi
+      // goes on to WebGPU and then to a 2D canvas. The slider shaders are
+      // GLSL only, and on the canvas the first frames threw.
+      preference: ['webgl'],
       // The game loop below renders game.stage itself. With the default
       // autoStart the app's own ticker also rendered (and cleared) the
       // empty app.stage every frame: a second full-screen pass for nothing.
