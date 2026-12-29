@@ -19,7 +19,10 @@ function inlineScripts(html) {
   const re = /<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script\s*>/gi;
   let m;
   while ((m = re.exec(html)) !== null) {
-    if (m[1].trim()) out.push(m[1]);
+    // Linked data is JSON, not executable JavaScript. Validate both formats.
+    if (/^<script\b[^>]*\btype\s*=\s*["']application\/ld\+json["']/i.test(m[0])) {
+      JSON.parse(m[1]);
+    } else if (m[1].trim()) out.push(m[1]);
   }
   return out;
 }
