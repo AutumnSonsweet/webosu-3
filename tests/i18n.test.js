@@ -68,13 +68,20 @@ function makeWalker(root, what, filter) {
 }
 
 // Boot the script in a fresh global environment
-function boot({ lang, stored }) {
+function boot({ lang, stored, href = "https://osu.test/", session = {} }) {
   const observers = [];
   const html = el("html", {});
   const store = {};
   if (stored) store.osugamesettings = JSON.stringify(stored);
   const win = {
     localStorage: { getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = v; } },
+    sessionStorage: {
+      getItem: (k) => (k in session ? session[k] : null),
+      setItem: (k, v) => { session[k] = v; },
+      removeItem: (k) => { delete session[k]; },
+    },
+    location: new URL(href),
+    history: { state: null, replaceState(state, title, url) { win.location = new URL(url); } },
   };
   const doc = {
     documentElement: html,
@@ -86,7 +93,7 @@ function boot({ lang, stored }) {
   const fn = new Function("window", "document", "navigator", "MutationObserver", SRC);
   fn(win, doc, { languages: [lang], language: lang }, MO);
   const mutate = (records) => { for (const o of observers) if (o.on) o.cb(records); };
-  return { i18n: win.i18n, html, doc, observers, mutate };
+  return { i18n: win.i18n, html, doc, observers, mutate, win };
 }
 
 // ---------- coverage: every page string has a translation ----------
@@ -271,6 +278,19 @@ test("i18n: pages, inserted nodes and attributes swap; user content is skipped; 
   i18n.setLanguage("zh");
   H.eq(text(nav.childNodes[0]), "首页", "re-translated");
   H.eq(i18n.t("Quit"), "退出", "t() for script use");
+});
+
+test("i18n: a link's ?lang= holds for the visit, until the setting is changed", () => {
+  const session = {}, zh = { lang: "zh-CN", stored: { language: "zh" }, session };
+  H.eq(boot({ ...zh, href: "https://osu.test/?lang=xx" }).i18n.lang, "zh", "an unknown one is ignored");
+  const first = boot({ ...zh, href: "https://osu.test/?lang=en&q=a" });
+  H.eq(first.i18n.lang, "en", "the link goes before the setting");
+  const next = boot({ ...zh, href: "https://osu.test/latest.html" });
+  H.eq(next.i18n.lang, "en", "and holds on the next page");
+  first.i18n.setLanguage("zh");
+  H.eq(first.i18n.lang, "zh", "the setting takes over");
+  H.eq(first.win.location.href, "https://osu.test/?q=a", "and the address no longer asks");
+  H.eq(boot({ ...zh, href: "https://osu.test/latest.html" }).i18n.lang, "zh", "nor the visit");
 });
 
 test("i18n: the views of index.html and the search filters are translated", () => {

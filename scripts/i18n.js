@@ -12,6 +12,8 @@
 //
 // Choice: gamesettings.language ("auto" | "en" | "zh"); auto follows the
 // browser language. Settings > Display > Language changes it live.
+// A link can ask for a language with ?lang=en or ?lang=zh: it holds on
+// every page of that visit (sessionStorage), until the setting is changed.
 (function () {
     "use strict";
 
@@ -510,12 +512,37 @@
         return null;
     }
 
+    var ASKED = "osulanguage";
     function readPref() {
+        var asked = askedFor();
+        if (asked) return asked;
         try {
             var s = JSON.parse(window.localStorage.getItem("osugamesettings") || "null");
             if (s && typeof s.language === "string") return s.language;
         } catch (e) { console.debug("language setting not read (blocked storage), automatic then:", e); }
         return "auto";
+    }
+    // the language the link here asked for, on this page or an earlier one of the visit
+    function askedFor() {
+        var asked = null;
+        try {
+            asked = new URLSearchParams(window.location.search).get("lang");
+            if (asked !== "en" && asked !== "zh") asked = null;
+            if (asked) window.sessionStorage.setItem(ASKED, asked);
+            else asked = window.sessionStorage.getItem(ASKED);
+        } catch (e) { console.debug("language of the link not kept:", e); }
+        return asked;
+    }
+    // the setting takes over, also when this page is loaded again
+    function forgetAsked() {
+        try {
+            var url = new URL(window.location.href);
+            if (url.searchParams.has("lang")) {
+                url.searchParams.delete("lang");
+                window.history.replaceState(window.history.state, "", url);
+            }
+            window.sessionStorage.removeItem(ASKED);
+        } catch (e) { console.debug("language of the link not forgotten:", e); }
     }
     function resolve(pref) {
         if (pref === "en" || pref === "zh") return pref;
@@ -624,6 +651,7 @@
     }
 
     function setLanguage(pref) {
+        forgetAsked();
         var next = resolve(pref);
         if (next === lang) return;
         lang = next;
